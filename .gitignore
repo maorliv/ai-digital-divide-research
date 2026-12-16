@@ -1,0 +1,50 @@
+# Secrets and local configuration (only .env.example may be committed)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Kiro local settings (may contain MCP tokens); steering, specs and hooks are tracked
+.kiro/settings/
+
+# Research and participant data must never be committed
+research-data/
+exports/
+*.dump
+*.bak
+
+# Python / uv (lockfile uv.lock is committed)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / frontend (package-lock.json is committed; generated API types are committed)
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Local database and Docker volumes
+pgdata/
+postgres-data/
+*.sqlite3
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+tmp/
+*.tmp
+
+# Editor and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,26 @@
+# Contract: Shared Conventions
+
+**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Applies to:** all modules and all boundary contracts in this directory.
+
+Only conventions not already defined elsewhere. Timestamps, durations (`duration_ms`), error shape of HTTP APIs and module ownership are defined in `tech.md` and `structure.md` and are not repeated here.
+
+## Proposed decisions
+
+1. **Public interface.** Each module exposes its cross-module interface through its `service.py` functions, with typed DTOs from its `schemas.py`. Consumers import nothing else from another module.
+2. **No ORM objects across boundaries.** Providers return DTOs only.
+3. **Errors.** Providers raise the named domain exceptions listed in each contract. Routers map them to HTTP responses. Consumers do not catch generic exceptions to handle them.
+4. **Reads and writes.** Operations are side-effect free unless a contract marks them as writes. The only cross-module write in these contracts is `lock_assignment`.
+5. **Opaque references.** Identifiers and `definition_ref` are opaque to consumers, share one type across modules, and are stored and passed back unchanged.
+6. **Unknown ids.** Batch lookups omit unknown ids. Single-id lookups raise the named not-found error.
+7. **Allowed dependency directions** (no reverse or circular calls):
+   - `participants` to `experiments`
+   - `runtime` to `participants` and `experiments`
+   - `ai_interaction` to `runtime` and `participants`
+   - `monitoring` to `experiments`, `participants`, `runtime` and `ai_interaction`
+
+## Open decisions
+
+1. Identifier type and format (UUID or integer).
+2. Whether cross-module service calls share the caller's database session and transaction or use their own. Resolve before the shared foundation batch. The exclusivity required by `lock_assignment` applies either way.
+3. How retried client writes, notably submission, avoid duplicates (for example an idempotency key). The requirement is in `research-guardrails.md`. The mechanism is a `runtime` design decision and needs peer review.

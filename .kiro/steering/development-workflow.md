@@ -48,7 +48,7 @@ If a contract is missing or inadequate:
 2. Obtain both developers' approval before making the change.
 3. Update code, contracts, specs, and tests together.
 
-Prefer actual available implementation plus synthetic seed data. Mock only unavailable dependencies or for test isolation, consistent with the contract. Never bypass module boundaries even in mocks. Contract minimum content requirements are defined in `structure.md`.
+Prefer actual available implementation plus synthetic seed data. Mock only unavailable dependencies or for test isolation, consistent with the contract. Never bypass module boundaries even in mocks. Contract minimum content requirements are defined in `structure.md`. Contract ownership, approval, status, and spec synchronization tracking are defined in `contracts/README.md`; the synchronization mechanism must be built and tested before parallel implementation begins.
 
 ## Task Groups and Approval
 

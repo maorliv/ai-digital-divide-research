@@ -1,8 +1,8 @@
 # Contract: Runtime Results Access
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Status:** Provisional
 **Owner:** `runtime`
-**Consumer:** `monitoring`
+**Consumers:** `monitoring`
 **V1 scope:** Minimum V1 and Full V1.
 
 Operation names and shapes are logical, not final code. See `shared-conventions.md` for identifiers, errors and DTOs. Durations and timestamps follow `tech.md`.

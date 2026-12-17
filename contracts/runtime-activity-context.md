@@ -1,8 +1,8 @@
 # Contract: Runtime Activity Context
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Status:** Provisional
 **Owner:** `runtime`
-**Consumer:** `ai_interaction`
+**Consumers:** `ai_interaction`
 **V1 scope:** Full V1 only. Minimum V1 has no chat, so `runtime` simply exposes no AI functionality in any condition.
 
 Operation names and shapes are logical, not final code. See `shared-conventions.md` for identifiers, errors and DTOs.

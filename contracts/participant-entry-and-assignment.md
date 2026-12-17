@@ -1,6 +1,6 @@
 # Contract: Participant Entry and Assignment
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Status:** Provisional
 **Owner:** `participants`
 **Consumers:** `runtime` (entry, assignment, lock), `ai_interaction` (participant identification), `monitoring` (participant listing)
 **V1 scope:** Minimum V1 and Full V1.

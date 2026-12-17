@@ -65,6 +65,21 @@ Avoid unrelated refactoring or edits to other modules. Do not rely on the agent'
 - Merge incrementally and sync workspaces; no long-lived isolated developer branches
 - Review integration checkpoints against the plan
 
+### Pull Request Guidelines
+
+- Each pull request should address one logical, clearly defined objective.
+- Prefer small, focused, independently verifiable pull requests.
+- Use the following approximate size guidelines:
+  - Up to 200 changed lines: preferred.
+  - 200–400 changed lines: reasonable.
+  - 400–1,000 changed lines: consider splitting.
+  - Over 1,000 changed lines: split whenever practical.
+- These thresholds are guidelines, not strict limits. Logical cohesion and reviewability take priority over line count.
+- Include relevant tests and documentation in each pull request.
+- Prefer short-lived branches and frequent integration into `main`.
+- Split large features into incremental pull requests with explicit dependencies when necessary.
+- Explain the justification for unusually large pull requests.
+
 ## Peer Review Policy
 
 **Mandatory peer review before merge** for any change that affects:

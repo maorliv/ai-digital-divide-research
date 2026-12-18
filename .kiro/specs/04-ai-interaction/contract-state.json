@@ -1,0 +1,12 @@
+{
+  "modules": [
+    "ai_interaction"
+  ],
+  "contracts": {
+    "ai-interaction-records-access": null,
+    "participant-entry-and-assignment": null,
+    "runtime-activity-context": null,
+    "shared-conventions": null
+  },
+  "steering_hash": null
+}

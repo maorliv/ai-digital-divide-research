@@ -91,6 +91,8 @@ Version control: GitHub. CI: GitHub Actions.
 
 Linters/formatters: Ruff, ESLint, Prettier, TypeScript compiler. CI includes relevant tests, an API generation drift check, and migration verification. Exact scripts and configs are to be implemented; do not claim they exist. Python static type checking (mypy or pyright) is under consideration for V2, not mandatory in V1.
 
+Markdown documentation is linted using markdownlint-cli2. The repository-root `.markdownlint-cli2.jsonc` is the single source of truth for Markdown lint rules and shared linting scope. The same configuration applies to local development and CI.
+
 ### Testing strategy
 
 - pytest unit and integration tests for critical behavior: assignment, runtime flow, submissions, timing, condition enforcement, shared contracts, and failure cases

@@ -17,7 +17,7 @@ Work on exactly one spec: the one named in the hook line or by the developer. Ke
 ## Steps
 
 1. Run `python scripts/contract_sync.py review SPEC --status draft`.
-   If it says the review is already complete, stop: tell the developer the analysis exists in `.kiro/specs/SPEC/impact-review.md`. If it lists `added` or `removed` lines, only those changes need reassessment; keep the earlier findings for unchanged ones.
+   If it says the review is already complete, do not analyze again (resume path): read `.kiro/specs/SPEC/impact-review.md`. If `## Corrective tasks added` is empty, go to step 8 and present the existing plan for approval. If the developer already approved and the section lists partial work, continue step 9 with the remaining edits only, then give the record template. If it lists `added` or `removed` lines, only those changes need reassessment; keep the earlier findings for unchanged ones.
 2. Run `python scripts/contract_sync.py context SPEC` (one line of JSON). Stop if `action` is `no_changes` or `already_complete`. Remember `trigger`.
 3. For each change, read only what the JSON says:
    - `basis: verified`: the `diff` and `sections` show what changed. Read the current text of a changed section only by its `lines` range, and only if the diff is not enough. If `diff_truncated` is true, ask the developer which changes to take first instead of reading everything.

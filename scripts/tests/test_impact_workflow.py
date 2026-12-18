@@ -49,6 +49,8 @@ class WorkflowCase(base.RepoTestCase):
         return self.root / f".kiro/specs/{spec}/impact-review.md"
 
     def complete_review(self, spec):
+        if not (self.root / CONFIG).exists():
+            self.owned(spec)  # review requires a valid local ownership configuration
         self.assertEqual(self.cli("review", spec, "--status", "draft")[0], 0)
         path = self.review_path(spec)
         path.write_bytes(path.read_bytes().replace(b"_pending_", b"analysis done"))
@@ -191,6 +193,7 @@ class ReviewCommandTests(WorkflowCase):
         super().setUp()
         self.init_specs()
         self.edit_contract()
+        self.owned("03-runtime")
         self.path = self.review_path("03-runtime")
 
     def test_draft_creates_script_owned_header_and_skeleton(self):

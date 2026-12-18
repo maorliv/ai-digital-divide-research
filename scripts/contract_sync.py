@@ -880,16 +880,50 @@ def _one_line(value: str, limit: int = 200) -> Optional[str]:
 
 def run_tests(command: str, root: Path, timeout: int) -> Tuple[bool, str]:
     """Run the developer-supplied test command. Returns (passed, detail on failure)."""
+    # The command runs in its own process group so a timeout can end the shell and every descendant.
+    options: Dict[str, object] = {}
+    if os.name == "nt":
+        options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        options["start_new_session"] = True
     try:
-        done = subprocess.run(command, shell=True, cwd=str(root), capture_output=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return False, f"timed out after {timeout}s"
+        proc = subprocess.Popen(
+            command, shell=True, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **options
+        )
     except OSError as exc:
         return False, str(exc)
-    if done.returncode == 0:
+    try:
+        output, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        try:
+            proc.communicate(timeout=10)
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            pass
+        return False, f"timed out after {timeout}s"
+    if proc.returncode == 0:
         return True, ""
-    tail = (done.stdout + done.stderr).decode("utf-8", "replace").splitlines()[-20:]
-    return False, f"exit code {done.returncode}\n" + "\n".join(tail)
+    tail = output.decode("utf-8", "replace").splitlines()[-20:]
+    return False, f"exit code {proc.returncode}\n" + "\n".join(tail)
+def _kill_tree(proc: "subprocess.Popen") -> None:
+    """Terminate the shell and all its descendants, then reap the shell."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+    else:
+        import signal
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def cmd_record(args, out, err) -> int:
@@ -996,6 +1030,20 @@ def cmd_record(args, out, err) -> int:
         passed, detail = run_tests(args.tests, root, args.tests_timeout)
         if not passed:
             emit(err, f"ERROR tests failed, nothing recorded: {detail}")
+            return 2
+        # The tests may take long; refuse if the reviewed files or the spec state moved meanwhile.
+        after = analyze(root, spec=args.spec)
+        state_after = after.states.get(args.spec)
+        same = (
+            not after.has("ERROR")
+            and state_after == state
+            and after.steering_hash == result.steering_hash
+            and all(name in after.contracts and after.contracts[name].hash == value for name, value in expected.items())
+            and trigger_set(spec_changes(state_after, after.contracts, after.steering_hash, after.steering_files))
+            == trigger_set(changes)
+        )
+        if not same:
+            emit(err, "ERROR reviewed files or spec state changed while the tests ran, nothing recorded; review again")
             return 2
 
     updated = dict(state.contracts)
@@ -1261,22 +1309,23 @@ def _baseline(root: Path, state: State, change: Change, git) -> Tuple[str, Optio
         return "unknown_files", None
     if change.old == "none":
         return "none", None
-    if change.new == "absent":
-        return "removed", None
+    removed = change.new == "absent"
     key = f"contracts/{change.id}.md" if change.kind == "contract" else change.id
     blobs = state.reviewed.get("blobs")
     blob = blobs.get(key) if isinstance(blobs, dict) else None
     if not blob:
-        return "no_locator", None
+        return ("removed", None) if removed else ("no_locator", None)
     data = git.read_blob(root, blob) if git is not None else None
     if data is None:
-        return "unavailable", None
+        return ("removed", None) if removed else ("unavailable", None)
     try:
         text = normalize(data)
     except UnicodeDecodeError:
-        return "mismatch", None
+        return ("removed", None) if removed else ("mismatch", None)
     digest = contract_hash_of(text) if change.kind == "contract" else sha256_hex(text.encode("utf-8"))
-    return ("verified", text) if digest == change.old else ("mismatch", None)
+    if digest == change.old:
+        return "verified", text
+    return ("removed", None) if removed else ("mismatch", None)
 
 
 def build_context(root: Path, result: "Analysis", state: State, max_diff_lines: int) -> Dict[str, object]:
@@ -1323,7 +1372,7 @@ def build_context(root: Path, result: "Analysis", state: State, max_diff_lines: 
             "basis": basis,
         }
         new_lines = split_lines(current) if current is not None else []
-        if old_text is not None and current is not None:
+        if old_text is not None and (current is not None or change.new == "absent"):
             old_lines = split_lines(old_text)
             if change.kind == "contract":
                 delta = {
@@ -1424,7 +1473,10 @@ def cmd_review(args, out, err) -> int:
         emit(err, f"ERROR cannot review spec '{args.spec}'")
         return 2
     owned = owned_specs(load_local_config(root))
-    if owned is not None and args.spec not in owned:
+    if owned is None:
+        emit(err, f"ERROR owned_specs is missing or invalid; create {LOCAL_CONFIG} with " + '{"owned_specs": ["<spec-name>"]}')
+        return 2
+    if args.spec not in owned:
         emit(err, f"ERROR spec '{args.spec}' is not in owned_specs of this workspace; it belongs to another developer")
         return 2
     changes = spec_changes(state, result.contracts, result.steering_hash, result.steering_files)
@@ -1447,7 +1499,7 @@ def cmd_review(args, out, err) -> int:
         body = old.body
     else:
         if old is not None and old.status == "complete" and old.trigger_set == trigger:
-            emit(out, f"review for '{args.spec}' is already complete for these changes (trigger {trigger[:12]}); nothing to analyze")
+            emit(out, f"review for '{args.spec}' is already complete for these changes (trigger {trigger[:12]}); nothing to analyze; resume approval or corrective work from the existing review")
             return 0
         body = old.body if old is not None else REVIEW_SKELETON.format(spec=args.spec)
     atomic_write(spec_dir / REVIEW_FILE, render_review(args.spec, args.status, trigger, changes, body).encode("utf-8"))

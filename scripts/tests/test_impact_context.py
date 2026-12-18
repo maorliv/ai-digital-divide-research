@@ -292,7 +292,7 @@ class ContextTests(GitCase):
     def test_removed_contract_is_reported(self):
         (self.root / f"contracts/{CHANGED}.md").unlink()
         change = self.change(self.context(), ident=CHANGED)
-        self.assertEqual((change["type"], change["basis"]), ("removed", "removed"))
+        self.assertEqual((change["type"], change["basis"]), ("removed", "verified"))  # verified baseline is kept
 
     def test_steering_change_names_the_file_and_diffs_it(self):
         self.edit(".kiro/steering/tech.md", "steering tech", "steering tech changed")

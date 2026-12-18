@@ -1,7 +1,8 @@
 # Contract: Shared Conventions
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
-**Applies to:** all modules and all boundary contracts in this directory.
+**Status:** Provisional
+**Owner:** Joint
+**Consumers:** all modules
 
 Only conventions not already defined elsewhere. Timestamps, durations (`duration_ms`), error shape of HTTP APIs and module ownership are defined in `tech.md` and `structure.md` and are not repeated here.
 
@@ -13,7 +14,7 @@ Only conventions not already defined elsewhere. Timestamps, durations (`duration
 4. **Reads and writes.** Operations are side-effect free unless a contract marks them as writes. The only cross-module write in these contracts is `lock_assignment`.
 5. **Opaque references.** Identifiers and `definition_ref` are opaque to consumers, share one type across modules, and are stored and passed back unchanged.
 6. **Unknown ids.** Batch lookups omit unknown ids. Single-id lookups raise the named not-found error.
-7. **Allowed dependency directions** (no reverse or circular calls):
+7. **Allowed dependency directions.** This list states what is permitted. Contract headers state what is used. Every Owner-Consumer pair in a contract header must appear here, there are no reverse or circular calls, and a new direction is a change to this file:
    - `participants` to `experiments`
    - `runtime` to `participants` and `experiments`
    - `ai_interaction` to `runtime` and `participants`

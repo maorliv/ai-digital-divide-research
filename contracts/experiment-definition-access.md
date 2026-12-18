@@ -1,6 +1,6 @@
 # Contract: Experiment Definition Access
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Status:** Provisional
 **Owner:** `experiments`
 **Consumers:** `participants` (assignment validity), `runtime` (execution path and task content), `monitoring` (display labels)
 **V1 scope:** Minimum V1 and Full V1.

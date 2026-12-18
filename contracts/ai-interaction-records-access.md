@@ -1,8 +1,8 @@
 # Contract: AI Interaction Records Access
 
-**Status:** Provisional, pending Yehli's review. Not authorized for independent implementation.
+**Status:** Provisional
 **Owner:** `ai_interaction`
-**Consumer:** `monitoring`
+**Consumers:** `monitoring`
 **V1 scope:** Full V1 only. Interactions in V1 come from the mocked chat; no real LLM calls.
 
 Operation names and shapes are logical, not final code. See `shared-conventions.md` for identifiers, errors and DTOs. Timestamps follow `tech.md`.

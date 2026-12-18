@@ -46,9 +46,9 @@ If a contract is missing or inadequate:
 
 1. Propose the gap and affected interfaces.
 2. Obtain both developers' approval before making the change.
-3. Update code, contracts, specs, and tests together.
+3. Update code, contracts, specs, and tests together. The owning spec and the contract change in the same PR. Other specs' `contract-state.json` files are not edited there; their leads synchronize them in follow-up PRs (`contracts/README.md` rule 5).
 
-Prefer actual available implementation plus synthetic seed data. Mock only unavailable dependencies or for test isolation, consistent with the contract. Never bypass module boundaries even in mocks. Contract minimum content requirements are defined in `structure.md`.
+Prefer actual available implementation plus synthetic seed data. Mock only unavailable dependencies or for test isolation, consistent with the contract. Never bypass module boundaries even in mocks. Contract minimum content requirements are defined in `structure.md`. Contract ownership, approval, status, and spec synchronization tracking are defined in `contracts/README.md`; the synchronization mechanism must be built and tested before parallel implementation begins.
 
 ## Task Groups and Approval
 
@@ -108,4 +108,4 @@ Do not mark tasks done unless they are verified. Do not report unrun checks as p
 
 ## Hooks and Automation
 
-Agent Hooks are deferred. Prefer simple deterministic scripts and CI checks; consider targeted hooks for recurrent work later.
+Agent Hooks are deferred, with one exception: the enabled contract-sync hook (`.kiro/hooks/contract-sync-check.json`) runs `python scripts/contract_sync.py hook` and only prints an instruction when a spec owned by this developer needs impact analysis. Prefer simple deterministic scripts and CI checks; consider targeted hooks for recurrent work later.

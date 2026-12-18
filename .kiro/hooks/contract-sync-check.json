@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "contract-sync-check",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "python scripts/contract_sync.py hook"
+      },
+      "enabled": true
+    }
+  ]
+}

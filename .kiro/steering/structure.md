@@ -16,6 +16,7 @@ docs/release-scope.md
 docs/integration-plan.md        # future
 docs/decisions.md               # future; only when useful
 contracts/                      # future cross-module agreements
+scripts/{contract_sync.py,tests/}  # contract/spec sync check (provisional, pending Yehli's approval)
 backend/
   app/
     main.py

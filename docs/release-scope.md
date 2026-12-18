@@ -87,13 +87,13 @@ The following work split was proposed and approved in planning. It belongs in fu
 
 **Spec ownership (proposed, pending Yehli's confirmation):**
 
-| Spec | Topic | Lead |
-|---|---|---|
-| 01 | Experiment definition | Maor |
-| 02 | Participant management and assignment | Maor |
-| 03 | Experiment runtime | Yehli |
-| 04 | AI interaction | Yehli |
-| 05 | Monitoring | Maor |
+| Spec | Topic | Module | Lead |
+|---|---|---|---|
+| 01 | Experiment definition | `experiments` | Maor |
+| 02 | Participant management and assignment | `participants` | Maor |
+| 03 | Experiment runtime | `runtime` | Yehli |
+| 04 | AI interaction | `ai_interaction` | Yehli |
+| 05 | Monitoring | `monitoring` | Maor |
 
 Each spec covers a vertical slice: UI, backend, data, and tests as relevant.
 

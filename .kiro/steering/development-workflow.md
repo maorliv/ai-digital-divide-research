@@ -121,6 +121,15 @@ Distinguish **locally implemented** from **merged and integrated**.
 
 Do not mark tasks done unless they are verified. Do not report unrun checks as passed. Report actual commands, results, failures, and skipped checks honestly. Update task and spec status only to reflect evidence.
 
+## Markdown Documentation Quality
+
+- Follow the repository's shared Markdown lint configuration when creating or updating Markdown files.
+- Preserve Kiro's required spec structure, acceptance-criteria numbering, steering front matter, and document semantics.
+- Run the shared Markdown lint check after creating or modifying Markdown documentation and before reporting completion.
+- Resolve lint violations in affected files without changing their intended meaning.
+- Do not disable lint rules or modify the shared configuration merely to suppress warnings without developer approval.
+- Report any remaining violations or checks that could not be executed.
+
 ## Hooks and Automation
 
 Agent Hooks are deferred, with one exception: the enabled contract-sync hook (`.kiro/hooks/contract-sync-check.json`) runs `python scripts/contract_sync.py hook` and only prints an instruction when a spec owned by this developer needs impact analysis. Prefer simple deterministic scripts and CI checks; consider targeted hooks for recurrent work later.

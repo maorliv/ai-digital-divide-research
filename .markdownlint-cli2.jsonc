@@ -1,0 +1,25 @@
+{
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD024": {
+      "siblings_only": true
+    },
+    "MD060": {
+      "style": "compact"
+    }
+  },
+  "globs": [
+    "**/*.md",
+    ".kiro/**/*.md",
+    ".github/**/*.md"
+  ],
+  "ignores": [
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/dist/**",
+    "**/build/**",
+    ".git/**"
+  ],
+  "gitignore": true
+}

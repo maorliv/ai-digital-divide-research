@@ -1,0 +1,10 @@
+{
+  "modules": [
+    "experiments"
+  ],
+  "contracts": {
+    "experiment-definition-access": null,
+    "shared-conventions": null
+  },
+  "steering_hash": null
+}

@@ -1,0 +1,13 @@
+{
+  "modules": [
+    "runtime"
+  ],
+  "contracts": {
+    "experiment-definition-access": null,
+    "participant-entry-and-assignment": null,
+    "runtime-activity-context": null,
+    "runtime-results-access": null,
+    "shared-conventions": null
+  },
+  "steering_hash": null
+}

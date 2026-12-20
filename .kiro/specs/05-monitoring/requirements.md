@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**Status:** Provisional. Drafted 2026-12-20, revised 2026-12-20 after Maor's local decisions. Not approved by Yehli. This document does not change any contract, steering file or other spec, and it does not authorize design or implementation. All five tracked contracts have the status `Provisional`, so nothing here relies on an agreed interface. Every status label below is a claim about approval, and the labels are defined here:
+**Status:** Provisional. Drafted 2026-12-20, revised 2026-12-20 after Maor's local decisions and revised again after the data-integrity comments of the peer review of PR #9. Not approved by Yehli. This document does not change any contract, steering file or other spec, and it does not authorize design or implementation. All five tracked contracts have the status `Provisional`, so nothing here relies on an agreed interface. Every status label below is a claim about approval, and the labels are defined here:
 
 - **Local:** a choice inside the Monitoring Module that Maor approved. The approval is stated by the developer and cannot be verified from repository sources. It still goes through peer review. A local approval never approves a contract change.
 - **Baseline:** consistent with the current provisional contracts and with Specs 01 to 04. It is still provisional, because every tracked contract is `Provisional`.
@@ -51,6 +51,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | Row indicators beside the four list fields (2.9, 10.8, 17.2) | Approved (OD-13) | None |
 | Participant Code as identifier and no login, for restricted synthetic demonstrations only (13.1, 13.7, 13.8) | Approved (OD-10, OD-14) | Shared routing and infrastructure (OD-14) |
 | Testable Hebrew message semantics (21) | Approved | None |
+| Full configuration matching before counting, and experiment isolation of unmatched and out-of-scope records (1.3, 6.1, 6.5, 6.16, 6.17, 8.8, 12.4, 12.13 to 12.15, 16.8, MC-22 to MC-24), applied in response to the peer review of PR #9 | Applied by Maor. Display safeguards only | None. The peer reviewer states that no provider or contract change is required |
 
 **Outside V1 for this spec.** Live model calls, real participants, automatic abandonment detection, live polling, advanced filtering, data export, population quotas and imbalance warnings, questionnaires, judging, scores, statistical analysis, aggregate timing statistics, ticking clocks, inactivity metrics, blinded evaluator views, a separate research identifier and automatic data exclusion are not part of this spec (see Deferred Scope). No new participant autosave, timeout enforcement or recovery mechanism follows from this view. Layout, caching, request orchestration and storage belong to design.
 
@@ -89,14 +90,14 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | AI Permission | The value of `ai_access_allowed` for a Planned Occurrence. It describes assigned access and says nothing about use. |
 | Recorded AI Use | Messages persisted by the AI Interaction Module for a participant and occurrence. It is evidence of persisted messages, not of receipt or reading. |
 | Confirmed Submission | A confirmed final submission returned by `list_submissions`, with raw output, `submitted_at` and `duration_ms`. |
-| Confirmed Count, Planned Count | The number of Planned Occurrences with a matching Confirmed Submission, and the number of Planned Occurrences of the resolved plan. Both are defined in Requirement 6. |
+| Confirmed Count, Planned Count | The number of Planned Occurrences with a Confirmed Submission that has a Full Configuration Match, and the number of Planned Occurrences of the resolved plan. Both are defined in Requirement 6. |
 | Partial Output | Output that Runtime retained for an occurrence that did not end in a Confirmed Submission and returned as `partial_output`. It is never a submission. |
 | Occurrence State | The state of an occurrence as reported by Runtime in `get_progress`: `not_started`, `in_progress`, `completed`, `timed_out`, `incomplete` or `failed`. Whether `not_started` rows exist, and whether the absence of a row establishes that an occurrence did not start, is open (CG-4). |
 | Technical Failure Indication | The Occurrence State `failed`, or other documented technical failure data that a Runtime contract exposes. |
 | Participation-Level Evidence | A statement by Runtime about the participation as a whole. The current contracts expose none (CG-5). Minimum V1 proposes only a completion indication, which is the session-finished fact that Spec 03 criteria 2.6 and 10.10 already produce, with a server timestamp. An indication of an ended participation, such as explicit withdrawal, belongs to the Full V1 additions of Spec 03. |
 | Completeness Guarantee | A statement in a provider contract that a successful read returns a record for every started occurrence of the participant, so that the absence of a record establishes that the occurrence did not start. No current contract gives it (CG-4). |
 | Participation Display State | One of the states shown for a participant: unassigned (טרם הוקצה), assigned but not started (הוקצה אך טרם התחיל), in progress (בביצוע), completed (הושלם), ended without completion (הסתיים ללא השלמה) and unknown (מצב לא ידוע). In Full V1, where Participants supplies a cancellation indication, cancelled (בוטל) is a seventh state. Unknown means that evidence is insufficient. It is not a synonym for cancelled, withdrawn or failed. |
-| Verified Submitted Occurrence | A distinct `activity_id` of a Roster participant for which at least one Confirmed Submission, and only a Confirmed Submission, has the participant identifier of that Roster Row, the Selected Experiment and a consistent path and Definition Reference. Partial Output and progress records never qualify. It is evidence that something was submitted. It is not validated against a plan. |
+| Verified Submitted Occurrence | A distinct `activity_id` of a Roster participant for which at least one Confirmed Submission, and only a Confirmed Submission, is a Verified In-Scope Record with the participant identifier of that Roster Row and a consistent path and Definition Reference. Task variant and Condition cannot be compared while the plan is unavailable. Partial Output and progress records never qualify. It is evidence that something was submitted. It is not validated against a plan. |
 | Check Result | The outcome of one Review Check for one participant: clear, flagged or unverifiable. |
 | Data Source | One provider read that the view depends on: Roster, Planned Path, Labels, Confirmed Submissions, Progress, Interaction History. |
 | Source Status | The state of a Data Source in the current view: current, stale, unavailable or not applicable. |
@@ -105,8 +106,12 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | Refresh | A Researcher action that re-reads the Data Sources of the current context. There is no automatic refresh. |
 | Last Successful Update | The server time at which the data of a Data Source was last read successfully for the current context. |
 | Stale Data | Data from an earlier successful read of the same context that is shown with its read time after a later read of that context failed. Data of another context is never Stale Data. |
-| Coverage | Whether the view contains the whole Roster and the evidence of every roster participant. Coverage is incomplete when a source failed, a read was partial, or records cannot be matched. |
-| Unmatched Record | A returned record that cannot be matched by stable identifiers to a Roster Row of the Selected Experiment, or, while the plan is available, to a Planned Occurrence. A record that matches a Roster Row and is consistent in experiment, path and Definition Reference, while the plan is unavailable, is a Verified Submitted Occurrence and not an Unmatched Record. |
+| Coverage | Whether the view contains the whole Roster and the evidence of every roster participant. Coverage is incomplete when a source failed, a read was partial, records cannot be matched, or Out-of-Scope Records were excluded. |
+| Verified In-Scope Record | A returned record whose membership in the Selected Experiment is established by stable identifiers: its recorded experiment identifier equals the Selected Experiment, or, for a record that carries no experiment identifier such as an interaction record, its participant identifier belongs to a Roster Row of the Selected Experiment. |
+| Out-of-Scope Record | A returned record that belongs to another experiment, or whose membership in the Selected Experiment cannot be verified. It is never displayed, counted or attached to a participant, and it produces only the generic Integrity Warning. |
+| Integrity Warning | A generic Hebrew warning that some returned data could not be verified as part of the Selected Experiment and was excluded, with Coverage marked incomplete. It exposes no content, identifier, count or description of the excluded record (Requirement 12, criterion 12.14). |
+| Full Configuration Match | The condition in which a record's participant identifier, experiment identifier, path identifier, Definition Reference, `activity_id`, `task_variant_id` and `condition_id` all equal the values of the Roster Row and of the Planned Occurrence with that `activity_id` in the plan resolved under that Definition Reference. |
+| Unmatched Record | A Verified In-Scope Record that cannot be matched by stable identifiers to a Roster Row of the Selected Experiment, or, while the plan is available, that lacks a Full Configuration Match to every Planned Occurrence. It is displayed only as separate evidence and is never counted. A Confirmed Submission that matches a Roster Row and is consistent in experiment, path and Definition Reference, while the plan is unavailable, is a Verified Submitted Occurrence and not an Unmatched Record. |
 | Status Summary | The count of Roster participants per Participation Display State for the Selected Experiment. |
 | Review Check | One of five independent Full V1 automatic checks defined in Requirement 17. |
 | Review Flag | A read-only marker produced when a Review Check has the Check Result flagged. It invites the Researcher to review a possible inconsistency or a recorded outcome. It never changes data or decides validity. |
@@ -130,7 +135,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 1.2 THE Monitoring Module SHALL NOT derive the Roster, or add a participant to it, from submissions, progress records or interaction records.
 
-1.3 THE Monitoring Module SHALL limit every provider read and every displayed record to the Selected Experiment, and SHALL NOT present a participant or a record of another experiment as part of the view.
+1.3 THE Monitoring Module SHALL limit every provider read to the Selected Experiment and SHALL display only Verified In-Scope Records, and SHALL NOT present a participant or the content or identifiers of an Out-of-Scope Record as part of the view. An Out-of-Scope Record produces only the Integrity Warning under criterion 12.14.
 
 1.4 WHEN the Roster read succeeds with no participants and the Selected Experiment is established to exist, THE Researcher Interface SHALL present an experiment with no participants, distinguishable from a Failed Read.
 
@@ -276,7 +281,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 #### Acceptance Criteria
 
-6.1 THE Monitoring Module SHALL compute the confirmed count of a participant as the number of distinct Planned Occurrences for which at least one Confirmed Submission matches the participant, experiment, path, Definition Reference and `activity_id`.
+6.1 THE Monitoring Module SHALL compute the confirmed count of a participant as the number of distinct Planned Occurrences for which at least one Confirmed Submission has a Full Configuration Match, that is, matches the participant, experiment, path, Definition Reference, `activity_id`, `task_variant_id` and `condition_id`, which is the same rule as criterion 8.8.
 
 6.2 THE Monitoring Module SHALL compute the planned count of a participant as the number of Planned Occurrences of the resolved plan.
 
@@ -284,13 +289,13 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 6.4 WHEN more than one record, including a duplicate delivery or a retry, is returned for the same Planned Occurrence, THE Monitoring Module SHALL count that occurrence once.
 
-6.5 THE Monitoring Module SHALL NOT count Partial Output, an occurrence that has no Confirmed Submission whatever its Occurrence State, or a Confirmed Submission that matches no Planned Occurrence.
+6.5 THE Monitoring Module SHALL NOT count Partial Output, an occurrence that has no Confirmed Submission whatever its Occurrence State, or a Confirmed Submission that lacks a Full Configuration Match to a Planned Occurrence, including one that differs only in `task_variant_id` or `condition_id`.
 
 6.6 WHERE the Experiments Module identifies steps of the plan as non-task steps, THE Monitoring Module SHALL exclude them from the confirmed count and the planned count.
 
 6.7 WHEN a Roster Row is unassigned or cancelled, THE Researcher Interface SHALL show a dash in place of the count.
 
-6.8 IF the planned count is unavailable, THEN THE Researcher Interface SHALL show in place of the count the number of Verified Submitted Occurrences, labeled as submitted occurrences without a plan, and SHALL NOT present it as a fraction or as validated progress. These records are not Unmatched Records (criterion 12.12), and records that match no Roster Row remain Unmatched Records and are not counted.
+6.8 IF the planned count is unavailable, THEN THE Researcher Interface SHALL show in place of the count the number of Verified Submitted Occurrences, labeled as submitted occurrences without a plan, and SHALL NOT present it as a fraction or as validated progress. These records are not Unmatched Records (criterion 12.12). Verified In-Scope Records that match no Roster Row remain Unmatched Records under criterion 12.4, Out-of-Scope Records are excluded under criterion 12.14, and neither is counted.
 
 6.9 IF the Confirmed Submissions read failed, THEN THE Researcher Interface SHALL show the confirmed count as unknown and SHALL NOT show zero.
 
@@ -302,9 +307,13 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 6.13 WHEN more than one record, including a duplicate delivery or a retry, is returned for the same Planned Occurrence, THE Researcher Interface SHALL present every returned record in the participant detail.
 
-6.14 THE Monitoring Module SHALL count each distinct `activity_id` once among the Verified Submitted Occurrences of a participant, and SHALL NOT count a Confirmed Submission whose participant, experiment, path or Definition Reference is inconsistent with the Roster Row and the Selected Experiment.
+6.14 THE Monitoring Module SHALL count each distinct `activity_id` once among the Verified Submitted Occurrences of a participant, and SHALL NOT count a Confirmed Submission that is not a Verified In-Scope Record or whose participant, path or Definition Reference is inconsistent with the Roster Row and the Selected Experiment.
 
 6.15 WHILE the plan is unavailable, THE Monitoring Module SHALL NOT use the number of Verified Submitted Occurrences to assign a Participation Display State, and SHALL NOT present a Confirmed Count.
+
+6.16 WHILE the plan is available, WHEN a Confirmed Submission that is a Verified In-Scope Record of a Roster participant lacks a Full Configuration Match to every Planned Occurrence with its `activity_id`, THE Researcher Interface SHALL present it in the participant detail as separate evidence labeled as a saved submission that does not match the plan, with its raw output and recorded configuration, and THE Monitoring Module SHALL NOT count it in the confirmed count or present it as validated progress.
+
+6.17 WHEN the plan becomes available after having been unavailable, THE Monitoring Module SHALL re-evaluate every Verified Submitted Occurrence under criterion 6.1, so that only a submission with a Full Configuration Match is counted and a mismatched one is presented under criterion 6.16.
 
 ### Requirement 7: AI permission and recorded use
 
@@ -350,9 +359,9 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 8.7 THE Researcher Interface SHALL render output as plain text that preserves line breaks and whitespace, SHALL NOT interpret markup or scripts in it, and SHALL display Hebrew and mixed-direction text legibly.
 
-8.8 WHILE the plan is available, THE Monitoring Module SHALL attach an output to a Planned Occurrence only when the participant identifier, `activity_id` and recorded configuration identifiers of the record match that occurrence, and otherwise SHALL present the record as an Unmatched Record.
+8.8 WHILE the plan is available, THE Monitoring Module SHALL attach an output to a Planned Occurrence only when the record has a Full Configuration Match to that occurrence, including `task_variant_id` and `condition_id`. Otherwise THE Monitoring Module SHALL present a Verified In-Scope Record as an Unmatched Record or, for a Confirmed Submission of a Roster participant, under criterion 6.16, and SHALL handle an Out-of-Scope Record under criterion 12.14.
 
-8.10 WHILE the plan is unavailable, THE Monitoring Module SHALL present the output of a Confirmed Submission whose participant identifier matches a Roster Row and whose experiment, path and Definition Reference are consistent under its `activity_id` in the section of Verified Submitted Occurrences defined in criterion 3.15, SHALL NOT present it as an Unmatched Record, and SHALL present a record that matches no Roster Row as an Unmatched Record. THE Monitoring Module SHALL NOT place Partial Output or a progress record in that section, and SHALL present them as occurrence evidence with their distinct labels.
+8.10 WHILE the plan is unavailable, THE Monitoring Module SHALL present the output of a Confirmed Submission whose participant identifier matches a Roster Row and whose experiment, path and Definition Reference are consistent under its `activity_id` in the section of Verified Submitted Occurrences defined in criterion 3.15, SHALL NOT present it as an Unmatched Record, and SHALL present a Verified In-Scope Record that matches no Roster Row as an Unmatched Record and an Out-of-Scope Record under criterion 12.14. THE Monitoring Module SHALL NOT place Partial Output or a progress record in that section, and SHALL present them as occurrence evidence with their distinct labels.
 
 8.9 WHERE both a Confirmed Submission and Partial Output exist for one occurrence, THE Researcher Interface SHALL present both with their distinct labels.
 
@@ -460,11 +469,15 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 12.3 THE Monitoring Module SHALL attach an answer, partial output, time or message to a participant and an occurrence only through matching stable identifiers, and SHALL NOT attach it by a guess, by name, by order or by timestamp.
 
-12.4 WHEN a returned record cannot be matched to a Roster Row of the Selected Experiment, or, while the plan is available, to a Planned Occurrence of the resolved plan, THE Monitoring Module SHALL present it as an Unmatched Record, SHALL NOT attach it to a participant or occurrence, SHALL NOT include it in the Status Summary or counts and SHALL mark Coverage incomplete.
+12.4 WHEN a Verified In-Scope Record cannot be matched to a Roster Row of the Selected Experiment, or, while the plan is available, lacks a Full Configuration Match to every Planned Occurrence, THE Monitoring Module SHALL present it as an Unmatched Record in a separate section of the experiment view, SHALL NOT attach it to a participant or occurrence, SHALL NOT include it in the Status Summary or counts and SHALL mark Coverage incomplete.
 
-12.12 WHILE the plan is unavailable, WHEN a returned Confirmed Submission matches a Roster Row and has a consistent experiment, path and Definition Reference, THE Monitoring Module SHALL treat it as a Verified Submitted Occurrence and not as an Unmatched Record, SHALL present it under criterion 3.15, and SHALL NOT mark Coverage incomplete because of it. THE Monitoring Module SHALL NOT treat Partial Output or a progress record as a Verified Submitted Occurrence.
+12.12 WHILE the plan is unavailable, WHEN a returned Confirmed Submission is a Verified In-Scope Record, matches a Roster Row and has a consistent path and Definition Reference, THE Monitoring Module SHALL treat it as a Verified Submitted Occurrence and not as an Unmatched Record, SHALL present it under criterion 3.15, and SHALL NOT mark Coverage incomplete because of it. THE Monitoring Module SHALL NOT treat Partial Output or a progress record as a Verified Submitted Occurrence.
 
-12.13 WHEN the plan becomes available and a record matches no Planned Occurrence of the resolved plan, THE Monitoring Module SHALL present it as an Unmatched Record under criterion 12.4.
+12.13 WHEN the plan becomes available and a Verified In-Scope Record lacks a Full Configuration Match to every Planned Occurrence of the resolved plan, THE Monitoring Module SHALL present it under criterion 12.4, or, for a Confirmed Submission of a Roster participant, under criterion 6.16.
+
+12.14 WHEN a returned record is an Out-of-Scope Record, THE Researcher Interface SHALL present only the Integrity Warning, THE Monitoring Module SHALL NOT display its content or identifiers, SHALL NOT state how many such records exist, SHALL NOT include it in any count, in the Status Summary, in any participant detail or in the Unmatched Record section, and SHALL mark Coverage incomplete.
+
+12.15 IF a returned record carries an experiment identifier that differs from the Selected Experiment, or carries no experiment identifier and its participant identifier cannot be matched to a Roster Row, including because the Roster is unavailable, THEN THE Monitoring Module SHALL treat it as an Out-of-Scope Record.
 
 12.5 IF the read for one participant fails, THEN THE Monitoring Module SHALL limit the unavailable marking to the data of that participant and SHALL keep the data of other participants unchanged.
 
@@ -578,7 +591,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 16.7 THE Monitoring Module SHALL NOT reorder, merge, edit or complete messages.
 
-16.8 WHEN a returned message has an `activity_id` that matches no verified occurrence of that participant, THE Monitoring Module SHALL present it as an Unmatched Record and SHALL NOT attach it to an occurrence.
+16.8 WHEN a returned message belongs to a Roster participant of the Selected Experiment and has an `activity_id` that matches no verified occurrence of that participant, THE Monitoring Module SHALL present it as an Unmatched Record in the separate section of criterion 12.4 and SHALL NOT attach it to an occurrence. WHEN a returned message carries a participant identifier that does not belong to a Roster Row, THE Monitoring Module SHALL treat it as an Out-of-Scope Record under criterion 12.14.
 
 16.9 THE Researcher Interface SHALL preserve and present a participant message for which no response is recorded.
 
@@ -614,7 +627,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 17.6 Review Check 3: WHEN the records show a Confirmed Submission for an occurrence that Runtime does not report as `completed`, or an occurrence that Runtime reports as `completed` with no Confirmed Submission, THE Monitoring Module SHALL treat it as a contradiction between activity state and confirmed submission, subject to Requirement 18.
 
-17.7 Review Check 4: WHEN the execution path was read successfully under the Definition Reference recorded with a Confirmed Submission, and the submission's `activity_id` is absent from that path or its recorded task variant or Condition differs from the path entry of that `activity_id`, THE Monitoring Module SHALL give the check the Check Result flagged for it, because that is reliable evidence of a configuration mismatch.
+17.7 Review Check 4: WHEN the execution path was read successfully under the Definition Reference recorded with a Confirmed Submission that is a Verified In-Scope Record, and the submission's `activity_id` is absent from that path or its recorded task variant or Condition differs from the path entry of that `activity_id`, THE Monitoring Module SHALL give the check the Check Result flagged for it, because that is reliable evidence of a configuration mismatch.
 
 17.8 Review Check 5: WHEN interaction records exist for an occurrence whose experienced Condition did not allow AI access, THE Monitoring Module SHALL give the check the Check Result flagged for it.
 
@@ -749,6 +762,9 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | MC-19 All occurrences confirmed without completion evidence | That all planned occurrences have confirmed submissions and that Runtime has not reported completion. | That participation is complete. |
 | MC-20 Synthetic restriction | That the view is for synthetic demonstrations, shows entry codes without a login and must not be used with real participants. | That the view is approved for real participants. |
 | MC-21 Mock chat | That assistant messages in this release come from a mocked chat. | That the messages come from a real model. |
+| MC-22 Integrity warning | That some returned data could not be verified as part of this experiment, was excluded, and that coverage is incomplete. | Any identifier, content, number or source of the excluded data, or that it belongs to another experiment or participant. |
+| MC-23 Submission not matching the plan | That a saved submission exists that does not match the planned task variant or condition, is shown separately and is not counted as planned progress. | That the submission is invalid, excluded or the participant's fault. |
+| MC-24 Unmatched record | That a record belonging to this experiment could not be matched to a participant or planned occurrence and is shown separately. | That it belongs to a specific participant or occurrence, or that it is counted. |
 
 An illustrative Hebrew example for MC-1 is "לא תועדה תשובת מערכת להודעה זו."
 
@@ -778,10 +794,14 @@ Each edge case lists the criteria that cover it.
 | E18 | The first load fails | An error with a retry, no empty data. | 11.5 |
 | E19 | A refresh succeeds for some sources and fails for others | Fresh and stale portions are labeled separately. No new value is derived from a mix. | 11.6, 11.7, 17.12 |
 | E20 | Two refreshes overlap or the Researcher switches context during a refresh | Only the newest result of the current context applies. | 11.9, 11.10 |
-| E21 | A record belongs to a participant that is not in the Roster | Shown as an Unmatched Record. Not counted. Coverage is incomplete. | 12.4 |
-| E22 | While the plan is available, a confirmed submission matches no Planned Occurrence (another path, definition or `activity_id`) | Not counted for the plan and shown as an Unmatched Record. In Full V1, Review Check 4 is flagged only if the path was read successfully under the recorded Definition Reference and shows a mismatch. | 6.5, 8.8, 12.4, 17.7 |
+| E21 | A record is verified as belonging to the Selected Experiment but its participant is not in the Roster | Shown as an Unmatched Record in the separate section. Not attached, not counted. Coverage is incomplete. | 12.4, 12.14 |
+| E22 | While the plan is available, a Confirmed Submission of a Roster participant lacks a Full Configuration Match to every Planned Occurrence with its `activity_id` (another path, definition, `activity_id`, `task_variant_id` or `condition_id`) | Not counted. Shown as separate evidence labeled as a saved submission that does not match the plan, with its raw output. In Full V1, Review Check 4 is flagged only if the path was read successfully under the recorded Definition Reference and shows a mismatch. | 6.1, 6.5, 6.16, 8.8, 17.7 |
+| E50 | A returned record belongs to another experiment, or its membership in the Selected Experiment cannot be verified | Only the generic Integrity Warning is shown. No content, identifier or count. Excluded from all counts, the Status Summary, participant details and the Unmatched Record section. Coverage is incomplete. | 1.3, 12.14, 12.15 |
+| E51 | A Confirmed Submission differs from its Planned Occurrence only in `task_variant_id` or `condition_id` | Not counted. Its output is not attached to the occurrence and is shown as separate evidence. | 6.1, 6.5, 6.16, 8.8 |
+| E52 | The plan was unavailable and a submitted occurrence was shown, then the plan becomes available and the submission has no Full Configuration Match | The occurrence leaves the verified submitted occurrences, is not counted, and is shown as separate evidence. | 6.17, 12.13 |
+| E53 | An interaction record has a participant identifier that is not in the Roster | Treated as an Out-of-Scope Record with only the Integrity Warning. | 12.15, 16.8 |
 | E23 | The plan cannot be resolved | The planned count is unknown. Confirmed Submissions that match a Roster Row and are consistent are shown as verified submitted occurrences (Partial Output and progress records never qualify), not validated against a plan, are not Unmatched Records, and are not used for state or progress. | 3.5, 3.15, 6.8, 6.14, 6.15, 8.10, 12.12 |
-| E48 | The plan becomes available after having been unavailable and a submitted record matches no Planned Occurrence | The record is then shown as an Unmatched Record. | 12.13 |
+| E48 | The plan becomes available after having been unavailable and a Verified In-Scope Record has no Full Configuration Match | The record is then shown as an Unmatched Record, or as a submission that does not match the plan. | 12.13, 6.17 |
 | E49 | Review Check 4 cannot compare because the plan is unavailable or the lookup failed | The check is unverifiable and not flagged. | 17.7, 17.18 |
 | E24 | Experiments does not recognize the path or the Definition Reference | The plan is unavailable with a distinct cause. No substitution. | 3.6 |
 | E25 | A display name is unavailable | The name is shown as unavailable and no other name is used. | 2.5, 3.8 |
@@ -791,7 +811,7 @@ Each edge case lists the criteria that cover it.
 | E29 | An empty interaction result for an occurrence that cannot be verified | History is stated as unverifiable and not as empty. | 16.5 |
 | E30 | A participant message has no recorded response | The message is preserved. The notice appears only under the pairing guarantee. | 16.9 to 16.12, 16.15 |
 | E31 | The interaction read fails | History is unavailable, distinct from empty. | 16.4 |
-| E32 | A message carries an `activity_id` of no verified occurrence | Shown as an Unmatched Record. | 16.8 |
+| E32 | A message of a Roster participant carries an `activity_id` of no verified occurrence | Shown as an Unmatched Record in the separate section. | 12.4, 16.8 |
 | E33 | A submission is confirmed between the progress read and the submissions read | The contradiction is rechecked once. A resolved contradiction is suppressed. | 18.2 to 18.4 |
 | E34 | The Recheck read fails | The check is Unverifiable. Reported failures stay visible. | 17.14, 18.5 |
 | E35 | A lookup needed by a Review Check fails | No mismatch is established and the check is unverifiable. | 17.9, 17.10, 17.18 |
@@ -989,6 +1009,7 @@ FR and NFR identifiers are those of the submitted research document: functional 
 | 9 | Execution-time measurement (FR-28) and time integrity (NFR-12) | Submitted document 2.3.3 (FR-28), 2.4 (NFR-12) | Display of server times as recorded, with invalid values marked and preserved. No client timer and no recomputation. |
 | 10 | Documentation of failures (FR-30, context only) | Submitted document | Display of Runtime-reported failures only. Intervention records are not covered. |
 | 13, 14 | Authorized access (NFR-04) | Submitted document 2.4 | Distinct researcher route area and a notice that the view is for restricted synthetic demonstrations. Authorized access is not implemented in V1 and is a known gap (OD-14). Data minimization follows `research-guardrails.md`. |
+| 1, 6, 8, 12, 16 | Research data traceability and linkage (FR-32), correct linkage of data (NFR-11) | Submitted document 2.3.3 (FR-32), 2.4 (NFR-11); `research-guardrails.md` (Traceability and Versioning) | Counting requires a full configuration match. Mismatched, unmatched and out-of-scope records are separated, and records outside the Selected Experiment are never displayed or counted. |
 | 21 | Understandable, non-misleading messages | `ui-ux-guidelines.md`, `research-guardrails.md` | Message meanings are testable. Final wording belongs to design. No research requirement identifier is claimed. |
 | 16 | Conversation storage (FR-29, context only) | Submitted document | Display of recorded mock messages. Model logging is not covered. |
 | 17, 18 | Detection of inconsistencies (supports FR-42) | Submitted document 2.3.3, `research-guardrails.md` | Full V1 proposal. Five independent read-only checks with results clear, flagged or unverifiable that never decide validity. |
@@ -1020,6 +1041,7 @@ FR-18 (population quotas) is not implemented by the Status Summary. FR-43 (data 
 - **Timing-Sensitive Checks.** Only Review Check 3 compares two mutable reads. Checks 1, 2, 4 and 5 compare a record with itself or with an immutable definition. This classification (18.1) is approved locally.
 - **Invalid durations.** Criterion 9.10 is approved locally as Minimum V1 display validation that preserves the original values. It is not derived from a research requirement.
 - **Checks without a provider operation.** Review Checks 3, 4 and 5 depend on provider changes that are not approved (CG-1, CG-6, CG-8). Until then they are unverifiable and the other checks continue (17.17).
+- **Experiment isolation is a display safeguard.** It relies on the experiment identifier that Runtime records carry and on the Roster for records without one, such as interaction records. It needs no provider or contract change. Whether Spec 04 should add an experiment identifier to interaction records is not proposed.
 - **Submitted occurrences without a plan.** The count field then shows a number that is not progress. Messages must state this (MC-9), which is why Requirement 21 is testable.
 - **Local versus joint approvals.** Local approvals do not approve any contract change. The Approval record in the Introduction lists what remains pending.
 - **Per-participant reads.** `get_progress` takes one participant, so a refresh needs one read per Roster participant. The planned sample is small, but this is a design risk (CG-7).

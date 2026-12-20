@@ -1,0 +1,11 @@
+{
+  "modules": [
+    "participants"
+  ],
+  "contracts": {
+    "experiment-definition-access": null,
+    "participant-entry-and-assignment": null,
+    "shared-conventions": null
+  },
+  "steering_hash": null
+}

@@ -1,6 +1,6 @@
 # Requirements Document
 
-**Status:** Provisional planning baseline. Not approved for final design or implementation. The open decisions listed under "Open Decisions" remain unresolved, the tracked contracts are provisional, and the research decisions referenced here have not received final approval.
+**Status:** Provisional planning baseline. Not approved for final design or implementation. Revised for the cross-spec alignment PR. [Maor's PR 4 comment](https://github.com/maorliv/ai-digital-divide-research/pull/4#issuecomment-7865005872) supports this baseline and the exploratory B5 under explicit assumptions, and commit `18eed86` addressed atomic behavior, testability and confirmation wording. No formal approving review of PR 4 was found. Edits marked as alignment edits are provisional drafts made under a one-time joint exception for that PR and are not approvals. The open decisions listed under "Open Decisions" remain unresolved, the tracked contracts are provisional, and the research decisions referenced here have not received final approval.
 
 ## Introduction
 
@@ -53,6 +53,7 @@ All interfaces and behaviors described here must remain consistent with those co
 | **Closing Screen** | A screen shown after all assigned activities have confirmed submissions, presenting a thank-you message, confirmation of completion and any researcher-configured next steps. Proposed (Requirement 15). |
 | **Participation Stage** | The participant's position in the participation flow, for example welcome screen, consent, activities, completed or withdrawn. It is derived from persisted server-side state. The value set is a design matter. |
 | **Participation Status** | The participation-level record of consent, completion and withdrawal for a participant. It is distinct from the per-activity Activity State. Owned by `runtime` under the proposal PD-5. |
+| **Session Finished Indication** | The server-side UTC timestamp (`session_finished_at`) recorded atomically with the confirmed submission of the last activity of the path, when the session is marked finished (Requirements 2.6 and 10.10). It is independent of the assignment lock and of any count of confirmed submissions, and it is exposed read-only to `monitoring` (Requirement 2.12). |
 
 ## Requirements
 
@@ -68,19 +69,21 @@ All interfaces and behaviors described here must remain consistent with those co
 
 1.2 IF a participant submits an unknown or malformed participant code, THEN THE Runtime Module SHALL reject the entry request and return an error response without creating a session.
 
-1.3 IF `resolve_entry` returns a result with no `assigned_path_id` (no assignment exists for the participant), THEN THE Runtime Module SHALL reject the entry request with a distinct error indicating no path is assigned, and SHALL NOT proceed toward locking or activity presentation. An assignment that exists but is not yet locked (`locked: false`) is a valid pre-participation state and SHALL NOT be treated as a missing assignment. IF `resolve_entry` raises `NoAssignment` as a named domain error (per `participant-entry-and-assignment.md`), THE Runtime Module SHALL treat it identically: reject the entry request with a no-path-assigned error and SHALL NOT proceed.
+1.3 IF `resolve_entry` raises `NoAssignment` (the participant exists, is not cancelled and has no assigned path), THEN THE Runtime Module SHALL reject the entry request with a distinct no-path-assigned error, SHALL hold no credential for that participant and SHALL NOT proceed toward locking or activity presentation. The contract never returns an entry result without `assigned_path_id`. An assignment that exists but is not yet locked (`locked: false`) is a valid pre-participation state and SHALL NOT be treated as a missing assignment. WHERE researcher cancellation is included in the release, IF `resolve_entry` raises `ParticipantCancelled`, THEN THE Runtime Module SHALL reject the entry request with a distinct entry-refused error and SHALL NOT proceed (alignment edit).
 
 1.4 WHEN a participant requests to begin their first activity, THE Runtime Module SHALL call `lock_assignment` on the `participants` module regardless of whether the assignment is already locked, and SHALL use exclusively the `experiment_id`, `assigned_path_id`, and `definition_ref` values returned by that call for all subsequent processing.
 
 1.5 WHEN `lock_assignment` returns successfully, THE Runtime Module SHALL retrieve the full execution path from `experiments` by calling `get_execution_path` with the `assigned_path_id` and `definition_ref` returned by `lock_assignment`, and store the resulting activity list as the authoritative sequence for the session.
 
-1.6 IF `lock_assignment` raises an error, THEN THE Runtime Module SHALL return an error to the client and SHALL NOT start any activity or store any assignment values from before the failed call. If `lock_assignment` raises `NoAssignment` (the participant exists but no longer has an assigned path at the time of locking), THE Runtime Module SHALL treat this as a distinct entry-blocking condition and return the same distinct no-path-assigned error as in Requirement 1.3 to the participant without starting any activity.
+1.6 IF `lock_assignment` raises an error, THEN THE Runtime Module SHALL return an error to the client and SHALL NOT start any activity or store any assignment values from before the failed call. If `lock_assignment` raises `NoAssignment` (the participant exists but no longer has an assigned path at the time of locking), THE Runtime Module SHALL treat this as a distinct entry-blocking condition and return the same distinct no-path-assigned error as in Requirement 1.3 to the participant without starting any activity. WHERE researcher cancellation is included in the release, IF `lock_assignment` raises `ParticipantCancelled`, THE Runtime Module SHALL block the start with the entry-refused error of Requirement 1.3.
 
-1.7 IF `get_execution_path` raises an error after a successful `lock_assignment`, THEN THE Runtime Module SHALL return an error to the client and SHALL NOT start any activity.
+1.7 IF `get_execution_path` raises an error after a successful `lock_assignment`, THEN THE Runtime Module SHALL return an error to the client and SHALL NOT start any activity. The assignment stays locked, and the lock does not show that an activity started.
 
 1.8 WHEN a participant makes a subsequent protected request after entry (any request other than the initial entry), THE Runtime Module SHALL call `identify_participant` on the `participants` module to authenticate the request using the session credential before performing any action.
 
 1.9 THE Runtime Module SHALL persist only `participant_id` as the participant-identifying value. Required assignment references (`experiment_id`, `assigned_path_id`, `definition_ref`) and execution-path configuration SHALL also be retained as they are necessary for session continuity and research traceability, but no other identifying information from `participants` SHALL be stored or queried by this module.
+
+1.10 THE Runtime Module SHALL request the lock only when the participant asks to start the first activity, SHALL NOT request it at entry, and SHALL treat repeated lock requests as idempotent (alignment edit).
 
 ---
 
@@ -111,6 +114,8 @@ All interfaces and behaviors described here must remain consistent with those co
 2.10 IF an activity ends in `timed_out`, `incomplete`, or `failed` state, THEN whether and how the participant may progress to the next activity is an unresolved research-protocol decision; THE Runtime Module SHALL NOT automatically advance past such an activity without an explicit protocol decision recorded in a future requirements update.
 
 2.11 THE Runtime Module SHALL NOT include the raw output, retained partial output, or task content of any activity other than the participant's current activity in any participant-facing response. An idempotent submission retry (Requirement 6.4) MAY return the original confirmed submission acknowledgement and relevant confirmation metadata, but SHALL NOT expose the raw output, partial output, or task content of a previous activity. This criterion does not change the idempotency guarantee of Requirement 6.4, does not define a response schema, and does not restrict authorized monitoring access under Requirement 8. Preventing access to previous AI conversations is a shared responsibility with Spec 04 (see Requirements 9.10, 10.16 and 10.21 to 10.24, and D5).
+
+2.12 WHEN the session is marked finished under Requirement 2.6, THE Runtime Module SHALL record a server-side UTC timestamp (`session_finished_at`) atomically with the confirmation of the last submission, SHALL expose it read-only through `get_progress` (Requirement 8), and SHALL NOT derive it from the assignment lock or from a count of confirmed submissions. This is a provisional alignment proposal (Spec 05, CG-5) and needs joint approval.
 
 ---
 
@@ -186,7 +191,7 @@ Requirements 3.18 to 3.25 record developer-approved proposals for the activity s
 
 4.3 WHILE operating in Full V1 scope and a participant is performing an activity where `ai_access_allowed` is false, THE Runtime Module SHALL NOT expose an AI chat interface or any AI-related UI element to that participant.
 
-4.4 WHILE operating in Full V1 scope and a participant is performing an activity where `ai_access_allowed` is true, THE Runtime Module SHALL expose the mocked AI chat interface for that activity. The `ai_interaction` module is responsible for validating and enforcing each chat request by calling `get_activity_context`; the Runtime Module's role is to provide authoritative activity context when queried.
+4.4 WHILE operating in Full V1 scope and a participant is performing an activity where `ai_access_allowed` is true and the activity is `in_progress`, THE Runtime Module SHALL determine that chat is available in the activity view and SHALL host the chat component that the `ai_interaction` module provides in that view. The `ai_interaction` module owns the chat component, the replaceable synthetic response source, history retrieval and the enforcement of every send, history and retry request. For each request it identifies the participant through the `participants` module, obtains a fresh `get_activity_context` result, and denies the request on any failure. The Runtime Module provides authoritative activity context when queried and does not call `ai_interaction` from its backend (alignment edit, Spec 04 A-4 and A-5).
 
 4.5 IF `ai_interaction` requests activity context via `get_activity_context` for an activity that is not in `in_progress` state, THEN THE Runtime Module SHALL return `activity_active: false`, as defined in Requirement 9.3.
 
@@ -243,6 +248,8 @@ Requirements 3.18 to 3.25 record developer-approved proposals for the activity s
 6.10 IF a failure after a submission has been durably confirmed under Requirement 6.2 prevents the confirmation response from reaching the client, THEN THE Runtime Module SHALL retain the confirmed submission and the `completed` activity state unchanged.
 
 6.11 IF a concurrent submission request for an activity fails, THEN THE Runtime Module SHALL NOT undo, modify or invalidate a confirmation that another request for the same activity has made.
+
+6.12 THE Runtime Module SHALL ensure that at most one confirmed submission exists for one `participant_id` and `activity_id`, and that each `activity_id` identifies one occurrence on the participant's locked execution path. This guarantee is stated in `runtime-results-access.md` so that `monitoring` can join records by these identifiers (Spec 04, OD-7). This is an alignment edit.
 
 ---
 
@@ -306,15 +313,23 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 8.3 THE Runtime Module SHALL return all confirmed submissions matching the supplied filters in `list_submissions`, including submissions from participants who have not completed all activities in their path.
 
-8.4 THE Runtime Module SHALL expose a `get_progress` operation matching the interface in `runtime-results-access.md`, returning per activity the experienced-configuration ids, `state`, start and end timestamps, `duration_ms` when recorded, and `partial_output` when present. The representation of an activity that has no experienced configuration (for example `not_started`) is open decision B8.
+8.4 THE Runtime Module SHALL expose a `get_progress` operation matching the interface in `runtime-results-access.md`, returning one row per started activity (the experienced-configuration ids, `state`, start and end timestamps, `duration_ms` when recorded, a measurement indicator and `partial_output` when present) and the `session_finished_at` of Requirement 2.12 when present. **Provisional (B8).** A successful call returns a row for every started activity, so the absence of a row is evidence that the activity did not start. THE Runtime Module SHALL NOT return rows for activities that have not started and SHALL NOT invent experienced configuration for them. A failure before the start, if it is recorded at all (A3), is returned separately from the started rows.
 
-8.5 `list_submissions` returns confirmed submission records. `get_progress` returns per-activity progress records. For a participant with a mix of confirmed and non-confirmed activities, `list_submissions` returns only the confirmed activities and `get_progress` returns all activities including those in progress or ended without a confirmed submission. THE Runtime Module SHALL NOT include non-confirmed activity states in `list_submissions` results. Whether and how `get_progress` returns activities in `not_started` state is open decision B8.
+8.5 `list_submissions` returns confirmed submission records. `get_progress` returns per-activity progress records. For a participant with a mix of confirmed and non-confirmed activities, `list_submissions` returns only the confirmed activities and `get_progress` returns all activities including those in progress or ended without a confirmed submission. THE Runtime Module SHALL NOT include non-confirmed activity states in `list_submissions` results. Under the provisional proposal for B8, `get_progress` does not return activities in `not_started` state.
 
-8.6 IF `get_progress` is called with a `participant_id` for which no progress records exist, THEN THE Runtime Module SHALL raise `ParticipantNotFound` in accordance with `runtime-results-access.md`. Whether this error should distinguish an unknown participant from a known participant with no recorded progress yet is an ambiguity in the current contract definition that requires joint clarification with the `participants` module before design is finalized; this spec does not independently resolve it.
+8.6 **Provisional (B1).** WHEN `get_progress` is called, THE Runtime Module SHALL verify that the participant is known by calling `get_assignment` on the `participants` module. IF `get_assignment` returns an assignment or raises `NoAssignment`, THEN THE Runtime Module SHALL treat the participant as known and, when no progress records exist, return a successful result with no rows and no `session_finished_at`. IF it raises `ParticipantNotFound`, THEN THE Runtime Module SHALL raise `ParticipantNotFound`. WHERE researcher cancellation is included in the release, IF it raises `ParticipantCancelled`, THEN THE Runtime Module SHALL treat the participant as known and cancelled and return the rows that exist, normally none. IF the verification fails technically, THEN THE Runtime Module SHALL propagate the failure and SHALL NOT return an empty result. THE Runtime Module SHALL NOT require an assignment or an earlier entry for a participant to be known. B1 is resolved only when joint approval is recorded (`docs/open-decisions.md`, XD-4).
 
-8.7 For activities that transitioned to a terminal state before the interruption time was reliably determinable (per Requirement 3.6 and 7.4–7.5), end timestamp and `duration_ms` will be absent in `get_progress` results. The `runtime-results-access.md` contract states `duration_ms` is returned "when ended" but does not currently distinguish absent-because-unreliable from absent-because-not-yet-ended. This is a contract compatibility issue that requires cross-spec review before design is finalized; this spec does not independently change the contract.
+8.7 **Provisional (B2).** For activities that transitioned to a terminal state before the interruption time was reliably determinable (per Requirement 3.6 and 7.4–7.5), end timestamp and `duration_ms` SHALL be absent in `get_progress` results, and THE Runtime Module SHALL report through the measurement indicator whether a value is absent because the activity is still in progress or because the measurement is unavailable, with the cause when it is documented. A measured duration of zero SHALL be returned as a value, and a read failure SHALL be an error and not an absent value. THE Runtime Module SHALL NOT recompute a stored `duration_ms` for a consumer. This changes `runtime-results-access.md` and needs joint approval.
 
 8.8 `list_submissions` and `get_progress` are read-only operations. THE Runtime Module SHALL NOT modify any participant progress or submission data when these operations are called, SHALL return only DTOs, and SHALL NOT grant `monitoring` direct access to its database tables or ORM objects.
+
+8.9 THE Runtime Module SHALL keep its persisted state consistent so that, at one consistent point, an activity is `completed` if and only if exactly one confirmed submission exists for that participant and occurrence, including across retries and concurrent submissions (Requirements 6.2, 6.4 to 6.6 and 6.12).
+
+8.10 THE Runtime Module SHALL treat a difference between two separate reads that a submission confirmed between them explains as read skew and not as a defect, and SHALL treat a contradiction that persists in repeated reads as a data-integrity defect.
+
+8.11 THE Runtime Module SHALL return server-received partial output separately from confirmed submissions, SHALL NOT count it as a submission, and SHALL NOT narrow the retention obligation of `runtime-results-access.md` to the latest output (A6).
+
+8.12 THE Runtime Module SHALL NOT expose the technical-interruption record of Requirement 3.23 to `monitoring` unless a contract change that adds it is jointly approved.
 
 ---
 
@@ -360,7 +375,7 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.4 WHILE operating in Minimum V1 scope, THE Runtime Module SHALL NOT render any AI chat interface or AI-related UI element to any participant, consistent with Requirement 4.2.
 
-10.5 WHILE operating in Full V1 scope, a participant's assigned condition for the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE Runtime Module SHALL render the mocked AI chat interface within the activity view of the current activity, using the shared theme and the accessibility targets in Requirements 10.11 to 10.13, and showing only the chat content of the current activity as defined in Requirements 10.16 and 10.21 to 10.24, consistent with Requirement 4.4.
+10.5 WHILE operating in Full V1 scope, a participant's assigned condition for the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE Runtime Module SHALL host, in the activity view of the current activity, the mocked AI chat component that the `ai_interaction` module provides, using the shared theme and the accessibility targets in Requirements 10.11 to 10.13, and SHALL show only the chat content of the current activity as defined in Requirements 10.16 and 10.21 to 10.24, consistent with Requirement 4.4.
 
 10.6 WHILE operating in Full V1 scope and a participant's assigned condition for the current activity has `ai_access_allowed` false, THE Runtime Module SHALL NOT render the chat interface or any visual element that reveals the existence of an AI chat feature to that participant, consistent with Requirement 4.3.
 
@@ -382,7 +397,7 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.15 WHEN the participant-facing interface presents an activity, THE Runtime Module SHALL NOT display the raw output, retained partial output, or task content of any other activity, consistent with Requirement 2.11.
 
-10.16 WHILE operating in Full V1 scope, the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE Runtime Module SHALL request the participant-facing AI chat history for the current activity only.
+10.16 WHILE operating in Full V1 scope, the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE chat component provided by the `ai_interaction` module SHALL retrieve the participant-facing AI chat history for the current activity only, through the `ai_interaction` module, and THE Runtime Module SHALL NOT retrieve it itself.
 
 10.17 THE Runtime Module SHALL NOT expose internal identifiers, raw research content, or technical details in any message displayed to the participant about a submission attempt that did not result in a confirmation.
 
@@ -392,15 +407,19 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.20 IF the participant's client receives neither a server confirmation nor an error response for a submission attempt, THEN THE Runtime Module SHALL display a Hebrew message stating that it is not known whether the submission was saved and that the participant can try again, and SHALL NOT state that the submission was saved or that it was not saved. A retry is governed by Requirements 6.4 and 6.10.
 
-10.21 WHILE operating in Full V1 scope, the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE Runtime Module SHALL display the AI chat history and content returned for the current activity.
+10.21 WHILE operating in Full V1 scope, the current activity has `ai_access_allowed` true, and the current activity is in `in_progress` state, THE Runtime Module SHALL host the display of the AI chat history and content that the `ai_interaction` component returns for the current activity.
 
 10.22 THE Runtime Module SHALL NOT display AI conversations from any activity other than the current activity.
 
-10.23 IF any of the three conditions in Requirement 10.16 does not hold, THEN THE Runtime Module SHALL NOT request AI chat history or content.
+10.23 IF any of the three conditions in Requirement 10.16 does not hold, THEN THE Runtime Module SHALL NOT render the chat component, and no request for AI chat history or content SHALL be made from the activity view.
 
 10.24 IF any of the three conditions in Requirement 10.16 does not hold, THEN THE Runtime Module SHALL NOT display AI chat history or content.
 
-Criteria 10.16 and 10.21 to 10.24 do not decide which module owns participant-facing chat-history retrieval or how the chat component is composed into the activity view. What the `ai_interaction` module returns for an activity is a Spec 04 responsibility. Both points remain open (D5; Spec 04 OD-11).
+10.25 WHILE operating in Full V1 scope, THE Runtime Module SHALL label the chat as a mocked, synthetic chat in the activity views that include it, SHALL NOT show that label or any chat element in an activity where `ai_access_allowed` is false, and SHALL keep the Hebrew right-to-left layout, keyboard operation and focus indicators of Requirements 10.2, 10.11 and 10.13.
+
+10.26 THE Runtime Module SHALL provide one editable free-text answer entry for every task variant, because `experiments` stores no response type (Spec 01, criterion 6.7), and SHALL keep the answer entry otherwise identical in all conditions (Requirement 10.3). Yehli supported a common free-text editor in his PR 7 review.
+
+Criteria 10.16 and 10.21 to 10.24 follow the responsibility split of Spec 04 (A-4, A-5; `docs/open-decisions.md`, XD-7): Runtime owns the activity view and chat eligibility, and AI Interaction owns the chat component, history retrieval and per-request enforcement. Yehli supported this split in [the PR 5 discussion](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4993070052). The frontend hosting mechanism and the history endpoint remain design matters (D5; Spec 04 OD-11), and final cross-module approval is pending.
 
 ---
 
@@ -540,6 +559,8 @@ Not decided by these criteria, with recommended approaches for review under the 
 
 15.8 THE Runtime Module SHALL present the closing screen in Hebrew with right-to-left layout, following `ui-ux-guidelines.md` and `tech.md`.
 
+15.9 THE Runtime Module SHALL keep the base completion message of Requirements 2.6 and 10.10 independent of Requirements 12 to 15, of researcher-configured content and of the approval of those requirements.
+
 ---
 
 ## Accepted Decisions
@@ -551,6 +572,10 @@ Decisions agreed by both developers that apply to this provisional baseline. The
 | AD-1 | V1 measures activity execution time using authoritative server-side timestamps. Active time-limit enforcement and scheduled timeout evaluation for enforcing time limits are deferred to V2. Future design should accommodate time-limit enforcement without implementing it in V1. The activity states, including `timed_out`, and the data-integrity obligations that apply when a state is reached are unchanged. This resolves the time-limit enforcement and scheduled timeout evaluation portions of B7. | The academic document assigns FR-24 (time-limit enforcement) to V2, as recorded in this spec. V1 requires consistent measurement and not enforcement (`release-scope.md`). Deferral limits V1 scope without removing states or measurement. | Maor's confirmation in [PR #4 comment](https://github.com/maorliv/ai-digital-divide-research/pull/4#issuecomment-7865005872). Yehli's explicit approval, as stated by the developer. | 3.8, 3.13, 3.16, 7.2, 7.10 |
 
 **Shared-document alignment required.** `docs/release-scope.md` does not yet state AD-1. It needs alignment through a coordinated shared-document update under `development-workflow.md`. That update is not made by this spec.
+
+Proposed clause (also in `docs/open-decisions.md`, XD-14) for `docs/release-scope.md`, under "Deferred from V1". It needs joint approval and is not applied by the alignment PR, because that file is outside its joint exception:
+
+> Active enforcement of task time limits and scheduled time-limit evaluation (V2). V1 measures activity execution time with authoritative server-side timestamps. Activity states, including `timed_out`, and the data-integrity obligations that apply when a state is reached are unchanged. Automatic abandonment detection is not decided by this clause (Spec 03, PD-1).
 
 ## Proposed Decisions
 
@@ -566,7 +591,7 @@ PD-2 to PD-11 support the proposed Requirements 12 to 15. Every recommendation b
 
 **PD-2. Include the proposed participation screens in Full V1.**
 
-- Recommended solution: include Requirements 12 to 15 in Full V1 only, leaving Minimum V1 unchanged.
+- Recommended solution: include Requirements 12 to 15 in Full V1 only, leaving Minimum V1 unchanged. Under time pressure, postpone them (configurable content and the consent and withdrawal extensions) before sacrificing the mock chat and its history (`docs/open-decisions.md`, XD-12). The base completion message of Requirements 2.6 and 10.10 does not depend on them.
 - Rationale: Yehli proposes them to complete the participant flow before and after the activities, using synthetic content and without changing the Minimum V1 path.
 - Affected modules and contracts: `runtime`, `experiments`, `monitoring`; `docs/release-scope.md` (needs a coordinated shared-document update if approved).
 - Required approver: Maor, with Yehli.
@@ -648,13 +673,13 @@ PD-2 to PD-11 support the proposed Requirements 12 to 15. Every recommendation b
 
 ## Cross-Module Impact of Proposed Additions
 
-This section lists gaps in the existing provisional contracts. No contract is modified here, no operation named below as a recommendation exists yet, and any extension needs the approvals stated in the proposed decisions. Dependency directions in `shared-conventions.md` already allow `runtime` to `experiments`, `runtime` to `participants`, `ai_interaction` to `runtime` and `monitoring` to `runtime`, so no new direction is proposed.
+This section lists gaps in the existing provisional contracts. This spec modifies no contract. The alignment PR drafts provisional contract text only for entry (Requirements 1.3, 1.6 and 1.10), the results interface (Requirements 2.12 and 8) and the chat ownership split (Requirements 4.4 and 10). Every other operation named below as a recommendation does not exist yet, and any extension needs the approvals stated in the proposed decisions. Dependency directions in `shared-conventions.md` already allow `runtime` to `experiments`, `runtime` to `participants`, `ai_interaction` to `runtime` and `monitoring` to `runtime`, so no new direction is proposed.
 
 | Contract | What it defines today | Gap for the proposed additions | Recommended extension | Required approver | Approval status |
 | --- | --- | --- | --- | --- | --- |
 | `experiment-definition-access.md` | `check_path_assignable`, `get_execution_path`, `get_task_variant_content`, `get_definition_labels`. | No operation returns welcome, consent or closing content, estimated duration, next steps or a content version. | A new read operation resolved under `definition_ref` (PD-3). The content shape is defined in Spec 01. | Maor and Yehli | Proposed |
 | `participant-entry-and-assignment.md` | `resolve_entry` (returns `definition_ref` and `locked`), `identify_participant`, `get_assignment`, `lock_assignment`, `list_participants`. Locking happens before the first activity, and reassignment is possible until then. | Content is shown before locking, so the definition can change in between (PD-4). The contract has no consent or withdrawal concept. | No contract change for consent or withdrawal, since `runtime` owns them. Locking semantics unchanged. `identify_participant` should keep working after withdrawal so the withdrawn state can be shown (to be confirmed). Moving the lock earlier is an alternative that needs approval (PD-4). | Maor and Yehli | Proposed |
-| `runtime-results-access.md` | `list_submissions` and `get_progress` (per activity). `ParticipantNotFound` when no progress exists. | No participation-level status, consent record or withdrawal. A participant who withdraws before any activity has no progress records. | Participation status fields or a new read operation (PD-5), plus settling B1. | Maor and Yehli | Proposed |
+| `runtime-results-access.md` | `list_submissions` and `get_progress` (per activity). `ParticipantNotFound` when no progress exists. | No participation-level status, consent record or withdrawal. A participant who withdraws before any activity has no progress records. | Participation status fields or a new read operation (PD-5), plus settling B1. The alignment PR drafts only the Minimum V1 session-finished indication (Requirement 2.12). | Maor and Yehli | Proposed |
 | `runtime-activity-context.md` | `get_activity_context` returns `ai_access_allowed` and `activity_active`. | It does not state the value after consent is missing or after withdrawal. | Semantic clarification only (PD-6). | Maor and Yehli | Proposed |
 | `ai-interaction-records-access.md` | `list_interactions`. | No change needed. Retention after withdrawal and in-flight responses are undecided (PD-9, PD-10). | None proposed. | Maor and Yehli | Not applicable |
 | `shared-conventions.md` | Allowed directions and open decisions 1 to 3. | Duplicate protection for withdrawal retries relates to open decision 3. | Cover withdrawal requests in the mechanism chosen for B5. | Maor and Yehli | Proposed |
@@ -671,7 +696,7 @@ The decisions below must be resolved before the stated stage. They are grouped b
 
 ### Category A — Research-Protocol Decisions
 
-Require confirmation from the research supervisor or research team.
+Require confirmation from the research supervisor or research team. A1 to A6 stay provisional until the supervisors confirm them, before final Design of the affected specs.
 
 | ID | Decision | Affected Requirements | Stage |
 | --- | --- | --- | --- |
@@ -779,7 +804,7 @@ These proposals follow the same practice and status as the A1 and A2 proposals a
 - `runtime-results-access.md`: the contract has one `partial_output` field. Distinguishing output from failed attempts, late attempts and the latest valid version would need a contract extension under joint approval and peer review. The A5 proposal would make open decision 4 (late-submission flag) unnecessary. The state value sets are defined in this spec (B2, B8).
 - `runtime-activity-context.md` and `participant-entry-and-assignment.md`: no change proposed.
 - `docs/release-scope.md`: no conflict found. FR-30 and FR-31 recovery details are not listed there, and the alignment need for AD-1 is unchanged.
-- Remaining conflict, V1 dead end: with no automatic progression, no reopening and no researcher intervention in V1, a participant stopped at a non-completed terminal activity cannot finish the path. Requirement 15.5 already withholds the closing screen in that case. Whether V1 accepts this, or needs a minimal researcher action, is a scope question for Maor and Yehli and the research supervisor.
+- Remaining conflict, V1 dead end: with no automatic progression, no reopening and no researcher intervention in V1, a participant stopped at a non-completed terminal activity cannot finish the path. Requirement 15.5 already withholds the closing screen in that case. Whether V1 accepts this, or needs a minimal researcher action, is a scope question for Maor and Yehli and the research supervisor. The same stopped path leaves the late and failed output policy (A5, A6) unresolved. Both go to the supervisors before final Design of the affected specs (`docs/open-decisions.md`, XD-5 and XD-6).
 - Remaining conflict, wording: Requirement 7.2 still says it is unresolved whether a timeout may fire before the start. The A3 proposal answers no, but 7.2 stays until approval. PD-8 recommends recording an interrupted activity as `incomplete` with a participation-level withdrawal. That is compatible with A3 only if Requirement 7.1 is clarified, as PD-8 already states.
 
 ### Category B — Cross-Module Contract Decisions
@@ -822,9 +847,9 @@ Decisions owned by other modules that affect this spec's implementation but are 
 | --- | --- | --- | --- | --- |
 | D1 | Mechanism behind `definition_ref` (immutable versions, immutability after first assignment, or another). | `experiments` | `experiment-definition-access.md` (open decision 1) | Must be resolved before the shared foundation batch; determines whether the locked-definition guarantee in Requirements 5.3 and 11.2 can be enforced at the data layer. |
 | D2 | Shape of task variant content returned by `get_task_variant_content`. | `experiments` | `experiment-definition-access.md` (open decision 3) | Determines how `runtime` delivers content in Requirement 5. |
-| D3 | Whether mock chat responses for the AI condition are configured per variant in `experiments` or fixed inside `ai_interaction`. | `experiments` / `ai_interaction` | `experiment-definition-access.md` (open decision 4) | Affects Full V1 chat delivery in Requirements 4 and 9. |
+| D3 | Whether mock chat responses for the AI condition are configured per variant in `experiments` or fixed inside `ai_interaction`. | `experiments` / `ai_interaction` | `experiment-definition-access.md` (open decision 4) | Working direction supported by Yehli: fixed inside `ai_interaction` behind a replaceable source (Spec 04, A-4), so `experiments` stores no mock responses. Final cross-module approval is pending. Affects Full V1 chat delivery in Requirements 4 and 9. |
 | D4 | Separate measurement of AI waiting time as a complementary research metric in the full research system: its source, owner, and storage. | `ai_interaction` (Spec 04) | `ai-interaction-records-access.md` | The contract defines message timestamps (`created_at`) only. It does not define AI waiting-time measurement, and this metric is not claimed to be supported by it. `runtime` does not measure it (Requirement 3.11). Coordinate with Spec 04 so that `duration_ms` and any future AI waiting-time record stay consistent. |
-| D5 | Participant-facing AI conversation history scoped to the current activity, so that a new activity shows no previous conversation. | `ai_interaction` (Spec 04) | `runtime-activity-context.md`; no contract defines participant-facing chat-history retrieval | `runtime` requests and displays chat content for the current activity only (Requirements 9.10, 10.16, 10.21 to 10.24). Scoping of what is returned is a Spec 04 responsibility. |
+| D5 | Participant-facing AI conversation history scoped to the current activity, so that a new activity shows no previous conversation. | `ai_interaction` (Spec 04) | `runtime-activity-context.md`; no contract defines participant-facing chat-history retrieval | `runtime` hosts the chat component, and `ai_interaction` retrieves and scopes the history for the current activity only (Requirements 9.10, 10.16, 10.21 to 10.24, Spec 04 A-5). The history endpoint is a design matter. |
 | D6 | Operation that returns welcome, consent and closing content for a `definition_ref`, and its content shape. Proposed (PD-3). | `experiments` (Spec 01) | `experiment-definition-access.md`; no such operation exists today | Requirements 12, 13 and 15 cannot be implemented without it. |
 | D7 | Whether the assignment can change between the welcome and consent presentation and `lock_assignment` (PD-4). | `participants` (Spec 02) | `participant-entry-and-assignment.md` | Determines whether renewed consent can be needed before the first activity (Requirement 13). |
 | D8 | How `monitoring` consumes participation status including consent and withdrawal (PD-5). | `monitoring` (Spec 05) | `runtime-results-access.md` | Requirement 14.10 depends on the agreed interface. |
@@ -897,6 +922,6 @@ Coverage values: baseline, partial, proposed, deferred, cross-cutting, or shared
 - `docs/release-scope.md` does not list a welcome screen, informed consent, explicit withdrawal or closing screen for Full V1. Their inclusion needs Maor's approval and a coordinated shared-document update (PD-2).
 - Requirements 2.6 and 10.10 already define a completion message. If Requirement 15 is approved, the two must not present contradictory completion messages.
 - Requirement 7.1 defines `incomplete` as a participant who ceased participation without a detected timeout or technical failure. Whether that definition covers explicit withdrawal is not decided (PD-8).
-- `runtime-results-access.md` raises `ParticipantNotFound` when no progress exists. A participant who withdraws before the first activity may have no progress records (B1, PD-5).
+- `runtime-results-access.md` raises `ParticipantNotFound` when no progress exists. A participant who withdraws before the first activity may have no progress records (B1, PD-5). The alignment draft settles the known-participant check in Requirement 8.6, pending joint approval.
 - Presenting welcome and consent content before `lock_assignment` can show content from a definition the participant is later not locked to (PD-4).
 - `runtime-results-access.md` (open decision 2) and `runtime-activity-context.md` (open decision 2) still list the start and end semantics as open, and no contract exposes the technical-interruption record proposed in Requirement 3.23. Alignment is a proposed downstream change under A1 and A2 and is not made here.

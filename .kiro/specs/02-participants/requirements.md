@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**Status:** Provisional. Drafted 2026-12-19. Not approved by Yehli. This document does not change any contract, steering file or other spec, and it does not authorize design or implementation. Every status label below is a claim about approval, and the labels are defined here:
+**Status:** Provisional. Drafted 2026-12-19 and revised for the cross-spec alignment PR. [Yehli approved this provisional baseline in the PR 8 review](https://github.com/maorliv/ai-digital-divide-research/pull/8#pullrequestreview-6426217509), reserved CG-1 to CG-3 for a joint decision and recommended deferring bulk creation and cancellation. His Minimum-first priority is compatible with building towards Full V1. The matching contract text is drafted as provisional in the alignment PR under a one-time joint exception for that PR, and every contract stays Provisional. This document changes no steering file and no release scope, and it does not authorize design or implementation. Every status label below is a claim about approval, and the labels are defined here:
 
 - **Local:** a choice inside the Participants Module that Maor endorsed. The endorsement is stated by the developer and cannot be verified from repository sources. It still goes through peer review.
 - **Baseline:** consistent with the current provisional contracts and with Specs 01 and 03. It is still provisional, because every tracked contract has the status `Provisional`.
@@ -24,7 +24,7 @@ The study compares how access to an LLM chat affects task performance between gr
 | 02 Participants | Owns participant records, codes, researcher assignment actions, identification and assignment locking. |
 | 03 Runtime | Owns participant entry screens, execution, progress, timing and submissions. Calls the lock. |
 | 04 AI Interaction | Uses Participants to identify a participant and Runtime to learn whether chat is allowed (Full V1). |
-| 05 Monitoring | Combines assignment facts and execution evidence for the researcher. No Spec 05 exists in the repository yet. |
+| 05 Monitoring | Combines assignment facts and execution evidence for the researcher (Spec 05, merged as a provisional baseline). |
 
 **Release boundaries.**
 
@@ -37,7 +37,7 @@ The study compares how access to an LLM chat affects task performance between gr
 | Researcher cancellation | No | Full V1 proposal | Requirement 9. Not a Minimum V1 gate. |
 | Bulk creation of unassigned participants | No | Optional Full V1 proposal | Requirement 3. Not a Minimum V1 gate. |
 
-`docs/release-scope.md` lists neither cancellation nor bulk creation, so both need joint approval and a coordinated update of that file before they become commitments.
+`docs/release-scope.md` lists neither cancellation nor bulk creation, so both need joint approval and a coordinated update of that file before they become commitments. If time is short, they are postponed before the mock chat and its history (`docs/open-decisions.md`, XD-12).
 
 **What this spec does not cover.** Participant entry screens, execution, progress, timing, submissions, consent, withdrawal and the closing screen belong to Runtime (Spec 03). Chat belongs to AI Interaction (Spec 04). Presentation of combined status belongs to Monitoring (Spec 05). Definitions, paths and eligibility rules belong to Experiments (Spec 01). Design, storage, endpoints and DTO field names belong to the design phase.
 
@@ -62,15 +62,16 @@ The study compares how access to an LLM chat affects task performance between gr
 | Unassigned | A participant record with no current assignment. An Unassigned participant cannot start participation. |
 | Assignment | The pairing of a participant with one path of the participant's experiment, with the `experiment_id`, `assigned_path_id` and `definition_ref` stored with it. |
 | Assignable | A path state, defined by Spec 01 (Requirement 9), in which Experiments reports that Participants may assign it. |
-| Assignment Commit | The provisional Spec 01 write operation that re-checks assignability, makes the experiment a Frozen Experiment and returns the authoritative Definition Reference. It is absent from the current contracts (CG-1, CG-2). |
+| Assignment Commit | The provisional Spec 01 write operation that re-checks assignability, makes the experiment a Frozen Experiment and returns the authoritative Definition Reference. It takes the participant's experiment, the path and the Assignment Confirmation. It is drafted as provisional contract text in the alignment PR (CG-1, CG-2). |
 | Definition Reference | The opaque `definition_ref` issued by Experiments. Participants stores the one returned by the Assignment Commit and never re-resolves it. |
 | Frozen Experiment | An experiment whose definition became read-only at its first successful assignment, as defined in Spec 01. |
 | Freeze Warning | The Researcher Interface message that precedes the first assignment of an experiment. It explains that the definition becomes read-only (Requirement 5). |
 | Stale Warning | A Freeze Warning that no longer describes the experiment definition that the assignment would freeze. |
+| Assignment Confirmation | The opaque evidence of the whole definition state that the Researcher Interface showed with the Freeze Warning, obtained from the Assignment Preview of Spec 01. Participants passes it to the Assignment Commit and does not store it. It is not a Definition Reference. |
 | Lock | The state in which an assignment can no longer change. Runtime requests it through `lock_assignment`. The lock is one-way in V1. |
 | Locked Assignment | An assignment for which a lock was acknowledged. |
 | Cancelled Participant | A participant record that a Researcher cancelled before the lock. The cancellation is retained and irreversible in V1. It is distinct from Unassigned and from participant withdrawal (Full V1 proposal, Requirement 9). |
-| Participant Credential | The value that a participant client presents on requests after entry. Its form and lifetime are open (OD-8). |
+| Participant Credential | The value that a participant client presents on requests after entry. It is opaque to consumers, is issued only by `resolve_entry` and grants no activity access. Its form and lifetime are open (OD-8). |
 | Request Identifier | A client-supplied value that lets the server recognize a repeated logical request. Its mechanism belongs to design. |
 | Synthetic Data | Invented demonstration data. V1 contains no real participant data. |
 
@@ -78,7 +79,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 ### Requirement 1: Participant creation
 
-**Status:** Local. Criterion 1.7 depends on CG-10.
+**Status:** Local. Criterion 1.7 depends on CG-10. Criterion 1.12 is Local (OD-11). Criterion 1.13 is a Joint proposal (Spec 04, OD-7).
 
 **User Story:** As a Researcher, I want to create a participant in an experiment, with or without a path, so that I can prepare participants in advance or assign one at once.
 
@@ -105,6 +106,10 @@ The study compares how access to an LLM chat affects task performance between gr
 1.10 WHILE a participant is Unassigned, THE Participants Module SHALL prevent that participant from starting participation, as specified in Requirements 10 and 11.
 
 1.11 IF the creation succeeds and the immediate assignment fails for any reason, THEN THE Participants Module SHALL return a result that identifies the created participant and states the reason the assignment failed.
+
+1.12 WHEN a Researcher requests the creation of a participant together with a path in an experiment that is not a Frozen Experiment, THE Researcher Interface SHALL show the Freeze Warning before the Participant Record is created, and WHEN the Researcher cancels it, THE Participants Module SHALL create no record.
+
+1.13 THE Participants Module SHALL issue each Participant Identifier so that it is unique across all experiments and is never reused, separately from the membership of one experiment in criterion 1.3.
 
 ### Requirement 2: Participant codes
 
@@ -172,6 +177,10 @@ The study compares how access to an LLM chat affects task performance between gr
 
 4.8 IF the server finds that the requested path is not Assignable, THEN THE Researcher Interface SHALL show a Hebrew message that states the reason and SHALL refresh the displayed path eligibility.
 
+4.9 THE Researcher Interface SHALL obtain the frozen indication, the paths and every issue of each path from the data of Spec 01 (its researcher-facing experiment data or its Assignment Preview), SHALL show the Researcher every issue of a path, and SHALL NOT duplicate the eligibility rules of Spec 01.
+
+4.10 THE Participants Module SHALL state to the Researcher, as the server-side reason for a refusal, the single Reason Code that the Assignment Commit returns, while the Researcher sees all issues of the path under criterion 4.9.
+
 ### Requirement 5: Freeze Warning
 
 **Status:** Joint proposal. Depends on the freeze in Spec 01 (D1), on CG-2 and CG-9, and on OD-10.
@@ -204,6 +213,10 @@ The study compares how access to an LLM chat affects task performance between gr
 
 5.12 IF the experiment definition changed after the Freeze Warning was displayed and before the freeze took effect, THEN THE Researcher Interface SHALL show a refreshed warning and SHALL require a new confirmation before another attempt.
 
+5.13 WHEN a Researcher confirms the Freeze Warning, THE Participants Module SHALL pass the Assignment Confirmation obtained with that warning to the Assignment Commit, and SHALL NOT create the assignment when the commit rejects a missing or stale confirmation.
+
+5.14 IF another assignment froze identical definition content after the Freeze Warning was displayed, THEN THE Participants Module SHALL let the Assignment Commit re-evaluate and proceed without a new warning, and IF the content differs, THEN criteria 5.8 and 5.12 apply.
+
 ### Requirement 6: Atomic assignment and freeze
 
 **Status:** Joint proposal. The operation is absent from the current contracts (CG-1, CG-2, CG-3). Criterion 6.7 (one participant per assignment request) is Local.
@@ -212,7 +225,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 #### Acceptance Criteria
 
-6.1 WHEN a Researcher assigns a path, for a first assignment or a reassignment, THE Participants Module SHALL request the Assignment Commit for that path in the same unit of work in which it persists the assignment.
+6.1 WHEN a Researcher assigns a path, for a first assignment or a reassignment, THE Participants Module SHALL request the Assignment Commit for that path, naming the participant's experiment as the expected experiment, in the same unit of work in which it persists the assignment.
 
 6.2 THE Participants Module SHALL store with the assignment the `experiment_id` and the `definition_ref` returned by the Assignment Commit.
 
@@ -234,6 +247,10 @@ The study compares how access to an LLM chat affects task performance between gr
 
 6.11 IF the Assignment Commit is rejected, or the assignment cannot be persisted, THEN THE Participants Module SHALL leave the freeze state of the experiment unchanged.
 
+6.12 WHEN a Researcher repeats the assignment of the path that is already the current assignment of a participant whose assignment is not locked, for example after a lost response, THE Participants Module SHALL return the current assignment as a success, SHALL leave it unchanged and SHALL create no second record.
+
+6.13 THE Participants Module SHALL store, with a reassignment, the Definition Reference returned by the commit of that reassignment as the only reference of the new assignment, and SHALL NOT keep the reference of the replaced assignment as current.
+
 ### Requirement 7: Reassignment before the lock
 
 **Status:** Baseline.
@@ -246,13 +263,13 @@ The study compares how access to an LLM chat affects task performance between gr
 
 7.2 THE Participants Module SHALL allow the reassignment of criterion 7.1 after the participant entered the code and before the lock.
 
-7.3 WHEN `resolve_entry` is called for a participant who is not a Cancelled Participant and has a current assignment, or `get_assignment` is called for a participant who has a current assignment, THE Participants Module SHALL return the assignment that is current at that moment, and SHALL NOT return an assignment that a later reassignment replaced. The behavior of `get_assignment` for a Cancelled Participant is not decided here and remains open under CG-5.
+7.3 WHEN `resolve_entry` is called for a participant who is not a Cancelled Participant and has a current assignment, or `get_assignment` is called for a participant who has a current assignment, THE Participants Module SHALL return the assignment that is current at that moment, and SHALL NOT return an assignment that a later reassignment replaced. For a Cancelled Participant, `get_assignment` raises `ParticipantCancelled` under criterion 9.12.
 
 7.4 IF a reassignment fails, THEN THE Participants Module SHALL keep the previous assignment and its Definition Reference.
 
 7.5 IF a Researcher requests the reassignment of a Locked Assignment, THEN THE Participants Module SHALL refuse it with the locked-assignment refusal (`AssignmentLocked` in the current contract) and SHALL leave the assignment unchanged.
 
-7.6 WHEN `resolve_entry`, `get_assignment` or `lock_assignment` is called for a participant who is not a Cancelled Participant and whose assignment was removed under Requirement 8 and not replaced, THE Participants Module SHALL NOT return the removed assignment, and SHALL treat the participant as having no assignment under criteria 10.3, 10.10 and 11.5. For a Cancelled Participant, criteria 10.5 and 11.7 take precedence for `resolve_entry` and `lock_assignment`, and the behavior of `get_assignment` remains open under CG-5.
+7.6 WHEN `resolve_entry`, `get_assignment` or `lock_assignment` is called for a participant who is not a Cancelled Participant and whose assignment was removed under Requirement 8 and not replaced, THE Participants Module SHALL NOT return the removed assignment, and SHALL treat the participant as having no assignment under criteria 10.3, 10.10 and 11.5. For a Cancelled Participant, criteria 10.5 and 11.7 take precedence for `resolve_entry` and `lock_assignment`, and `get_assignment` raises `ParticipantCancelled` under criterion 9.12.
 
 ### Requirement 8: Unassignment before the lock
 
@@ -302,6 +319,10 @@ The study compares how access to an LLM chat affects task performance between gr
 
 9.11 WHILE a participant is cancelled, THE Participants Module SHALL refuse the lock, including for a client that entered before the cancellation, and SHALL NOT lock the assignment.
 
+9.12 WHERE researcher cancellation is included in the release, THE Participants Module SHALL raise the named signal `ParticipantCancelled` from `resolve_entry`, `get_assignment` and `lock_assignment` for a Cancelled Participant, whether or not an assignment exists, and this signal SHALL take precedence over `NoAssignment` and over any stored assignment values, which are not returned.
+
+9.13 WHERE researcher cancellation is included in the release, `identify_participant` SHALL keep recognizing a Participant Credential issued before the cancellation, because entry and the lock enforce the cancellation (OD-9).
+
 ### Requirement 10: Entry and identification
 
 **Status:** Baseline for the existing contract operations. Joint proposal for the signalling of unassigned and cancelled participants (CG-4, CG-5).
@@ -314,21 +335,21 @@ The study compares how access to an LLM chat affects task performance between gr
 
 10.2 IF the code is unknown or malformed, THEN THE Participants Module SHALL raise `UnknownParticipantCode` and SHALL NOT disclose which of the two applies.
 
-10.3 IF the participant exists, is not a Cancelled Participant and has no assignment, THEN THE Participants Module SHALL signal the missing assignment distinctly from an unknown code, from an assigned participant and from a Cancelled Participant.
+10.3 IF the participant exists, is not a Cancelled Participant and has no assignment, THEN THE Participants Module SHALL raise `NoAssignment` from `resolve_entry` and return no Participant Credential, so that the case is distinct from an unknown code, from an assigned participant and from a Cancelled Participant.
 
 10.4 THE Participants Module SHALL report an assignment that exists and is not locked as a valid assignment with `locked` false, and SHALL NOT report it as a missing assignment.
 
-10.5 WHERE researcher cancellation is included in the release, IF the participant is cancelled, THEN THE Participants Module SHALL refuse entry with a signal that is distinct from `UnknownParticipantCode` and `NoAssignment`, whether or not the participant has an assignment, and this refusal SHALL take precedence over the missing-assignment signal of criterion 10.3.
+10.5 WHERE researcher cancellation is included in the release, IF the participant is cancelled, THEN THE Participants Module SHALL refuse entry with `ParticipantCancelled` (criterion 9.12), which is distinct from `UnknownParticipantCode` and `NoAssignment`, whether or not the participant has an assignment, and this refusal SHALL take precedence over the missing-assignment signal of criterion 10.3.
 
 10.6 WHEN `identify_participant` receives a valid Participant Credential, THE Participants Module SHALL return the Participant Identifier.
 
 10.7 IF `identify_participant` receives a credential that it does not recognize, THEN THE Participants Module SHALL raise `InvalidCredential`.
 
-10.8 WHEN `get_assignment` receives the identifier of a participant who has an assignment, THE Participants Module SHALL return the current assignment values.
+10.8 WHEN `get_assignment` receives the identifier of a participant who has an assignment and is not a Cancelled Participant, THE Participants Module SHALL return the current assignment values.
 
 10.9 IF `get_assignment` receives an unknown participant identifier, THEN THE Participants Module SHALL raise `ParticipantNotFound`.
 
-10.10 IF `get_assignment` receives the identifier of a participant who has no assignment, THEN THE Participants Module SHALL raise `NoAssignment`.
+10.10 IF `get_assignment` receives the identifier of a participant who has no assignment and is not a Cancelled Participant, THEN THE Participants Module SHALL raise `NoAssignment`.
 
 10.11 WHEN a participant with a Locked Assignment enters again, THE Participants Module SHALL return the locked values with `locked` true and SHALL NOT change the assignment.
 
@@ -341,6 +362,10 @@ The study compares how access to an LLM chat affects task performance between gr
 10.15 THE Participants Module SHALL return no personal data through these operations, because it stores none.
 
 10.16 IF the participant exists, is not a Cancelled Participant and has no assignment, THEN THE Participants Module SHALL NOT report the participant as ready to proceed.
+
+10.17 THE Participants Module SHALL issue a Participant Credential only from `resolve_entry` for a participant who has an assignment and is not cancelled, SHALL keep it opaque to every consumer, and SHALL NOT let it grant activity access. `identify_participant` returns only the Participant Identifier, and activity access stays decided per request by Runtime from the assignment and its lock.
+
+10.18 THE Participants Module SHALL NOT invalidate a Participant Credential because of a reassignment, an unassignment or a cancellation (OD-8, OD-9).
 
 ### Requirement 11: Assignment lock
 
@@ -382,7 +407,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 #### Acceptance Criteria
 
-12.1 IF a lock and a reassignment, unassignment or cancellation of the same participant are processed concurrently, THEN THE Participants Module SHALL apply exactly one of them first, and no action acknowledged as successful SHALL contradict the final stored state.
+12.1 IF a lock and a reassignment, unassignment or cancellation of the same participant are processed concurrently, THEN THE Participants Module SHALL serialize them and apply one of them first. A reassignment applied first can succeed, and the lock that follows returns its values. A change that follows an acknowledged lock is rejected. No action acknowledged as successful SHALL contradict the final stored state.
 
 12.2 IF a reassignment wins before the lock, THEN THE Participants Module SHALL return the reassigned values from `lock_assignment`.
 
@@ -406,7 +431,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 #### Acceptance Criteria
 
-13.1 WHEN `list_participants` receives an experiment identifier, THE Participants Module SHALL return for each participant of that experiment the Participant Identifier, the Participant Code and the assigned path identifier, and SHALL omit the path identifier for an Unassigned participant.
+13.1 WHEN `list_participants` receives an experiment identifier, THE Participants Module SHALL return for each participant of that experiment the Participant Identifier, the Participant Code and, for an assigned participant, the assigned path identifier together with the stored Definition Reference, and SHALL omit both for an Unassigned participant.
 
 13.2 WHERE researcher cancellation is included in the release, THE Participants Module SHALL include a cancellation indicator in each listed participant.
 
@@ -423,6 +448,10 @@ The study compares how access to an LLM chat affects task performance between gr
 13.8 THE Researcher Interface SHALL show a Locked Assignment as locked and SHALL NOT describe it as started.
 
 13.9 THE Researcher Interface SHALL NOT communicate a participant state by color alone.
+
+13.10 IF `list_participants` receives an unknown experiment identifier, THEN THE Participants Module SHALL raise an experiment-not-found error that is distinct from the empty list of criterion 13.4.
+
+13.11 THE Participants Module SHALL supply the assigned path and the Definition Reference to the Monitoring Module through `list_participants` only, and SHALL NOT permit Monitoring to call `resolve_entry`, `identify_participant`, `get_assignment` or `lock_assignment`.
 
 ### Requirement 14: Researcher Interface
 
@@ -512,8 +541,8 @@ Each edge case lists the criteria that cover it. "Open" marks a case that the ag
 | E6 | A control is stale and its path is no longer Assignable, or the request is crafted | The server refuses. The previous assignment stays. The interface states the reason and refreshes eligibility. | 4.4, 4.5, 4.8 |
 | E7 | The last assignment of a Frozen Experiment is removed, then a path is assigned again | The experiment stays frozen and no new warning is required. | 5.6, 5.7, 8.3 |
 | E8 | Reassignment after the participant entered the code and before the lock | Allowed. Later entry and the lock return the new values. | 7.1 to 7.3, 11.4 |
-| E9 | Reassignment races with the lock | One wins. After an acknowledged lock no change succeeds. | 11.3, 12.1, 12.2, 12.4 |
-| E10 | Unassignment or cancellation races with the lock | One wins. If an unassignment wins, the lock is refused as a missing assignment. If a cancellation wins, the lock is refused as cancelled. The start is blocked either way. | 11.12, 12.1, 12.3, 12.8 |
+| E9 | Reassignment races with the lock | They are applied in one order. A reassignment applied first succeeds and the lock returns its values. After an acknowledged lock no change succeeds. | 11.3, 12.1, 12.2, 12.4 |
+| E10 | Unassignment or cancellation races with the lock | They are applied in one order. If an unassignment is first, the lock is refused as a missing assignment. If a cancellation is first, the lock is refused as cancelled. The start is blocked either way. | 11.12, 12.1, 12.3, 12.8 |
 | E11 | Participant is cancelled while a client has already entered | The lock is refused, so the start is blocked. | 9.3, 9.11 |
 | E12 | Cancellation or removal is requested after the lock | Refused with the locked-assignment refusal. | 7.5, 8.5, 9.7 |
 | E13 | Code is unknown or malformed | `UnknownParticipantCode`. No indication of which applies. | 10.2 |
@@ -531,9 +560,9 @@ Each edge case lists the criteria that cover it. "Open" marks a case that the ag
 | E25 | One record of a bulk batch cannot be created | No record of the batch exists. | 3.2 |
 | E26 | A participant client refreshes or uses a second device | The same assignment is returned. Earlier credentials are not required to be invalidated. | 10.13, 12.7 |
 | E27 | Listing for an experiment with unassigned participants | The path identifier is omitted for them. | 13.1 |
-| E28 | Another participant's assignment freezes the experiment after the warning was shown | Open. The warning is outdated, but the definition may be unchanged. | OD-10 |
-| E29 | Researcher cancels the warning during a combined create-and-assign action | Open. Whether the record is created is not decided. | OD-11 |
-| E30 | Researcher repeats an assignment of the same path, a removal or a cancellation | Open. Repeating an action whose result already holds is not decided. | OD-13 |
+| E28 | Another participant's assignment freezes the experiment after the warning was shown | The commit re-evaluates and proceeds when the content is identical (joint proposal). Otherwise the warning is refreshed. | 5.14, OD-10 |
+| E29 | Researcher cancels the warning during a combined create-and-assign action | The warning comes first, so cancelling creates no record. | 1.12, OD-11 |
+| E30 | Researcher repeats an assignment of the same path, a removal or a cancellation | Repeating the assignment of the same unlocked path returns the current state. Repeating a removal or a cancellation remains open. | 6.12, OD-13 |
 | E31 | Researcher cancels an unassigned participant | Treated as allowed because the lock has not happened. This is an assumption. | 9.1, OD-7 |
 | E32 | Researcher retries an individual creation after a lost response | Open. Only bulk creation is protected against duplicates. | OD-13 |
 | E33 | Locked participant was never able to start because of a technical failure | No release in V1. A researcher cannot cancel or reassign the participant. | 11.8, 11.11, OD-2 |
@@ -564,22 +593,22 @@ The release scope governs V1. FR identifiers are those of the submitted research
 
 ## Contract Implications and Gaps
 
-No contract, steering file or other spec was modified. Under `contracts/README.md`, the owner lead proposes a contract change in a PR and every consumer lead approves it. Spec 02 tracks `experiment-definition-access`, `participant-entry-and-assignment` and `shared-conventions`. It does not track `runtime-results-access`, so a change there will not mark this spec stale.
+No steering file or other spec was modified. The alignment PR drafts provisional contract text for these gaps under a one-time joint exception for that PR. The Gap column describes the contracts as they were on `main` before it, and the last column states the drafted handling. Under `contracts/README.md`, the owner lead proposes a contract change in a PR and every consumer lead approves it. Spec 02 tracks `experiment-definition-access`, `participant-entry-and-assignment` and `shared-conventions`. It does not track `runtime-results-access`, so a change there will not mark this spec stale.
 
 | # | Gap or contradiction | Affected contracts and specs | Proposed handling |
 | --- | --- | --- | --- |
-| CG-1 | `participant-entry-and-assignment` says an assignment is created after `check_path_assignable` succeeds and stores the reference from that check. Spec 01 (D1, criteria 4.3 and 9.2) says the reference from the Assignment Commit is authoritative and the reference from the check is not. The documents contradict each other. | `participant-entry-and-assignment`, `experiment-definition-access`, Spec 01 | Resolve in the owning change for `experiment-definition-access` and in `participant-entry-and-assignment`. Until then, Requirements 5 and 6 are provisional. Needs Maor and Yehli. |
-| CG-2 | The Assignment Commit is absent from `experiment-definition-access`. Its input is `path_id` only in Spec 01, and its output is the experiment identifier and the Definition Reference, with no path identifier, so Participants stores the requested path (criterion 6.9). Two needs of this spec are unmet. First, rejecting a path of another experiment without freezing it (criterion 4.7) needs the participant's experiment as input or an equivalent. Second, detecting a Stale Warning (criterion 5.8) needs a proof of the definition state the researcher saw. | `experiment-definition-access`, Spec 01 | Extend the proposed operation, or add a read. Spec 01, D12 proposes no extension for the frozen indication, which is a different question. Needs Maor and Yehli. |
-| CG-3 | `shared-conventions` names `lock_assignment` as the only cross-module write. The Assignment Commit would be a second write, and it needs one shared unit of work with the assignment. | `shared-conventions` | Amend decision 4 and settle open decision 2 for this call. The mechanism is a design matter. Needs Maor and Yehli. |
-| CG-4 | `resolve_entry` is described as returning the current assignment, and `NoAssignment` is described as raised when a participant has no path. The contract does not say which operations raise it. Spec 03 (criteria 1.3 and 1.6) handles both a result without a path and a raised `NoAssignment`. | `participant-entry-and-assignment`, Spec 03 | Fix one behavior in the contract. Criterion 10.3 states only that the cases are distinguishable. Needs Maor and Yehli. |
-| CG-5 | No cancellation signal exists. The contract has no error for a cancelled participant on `resolve_entry` or `lock_assignment`, and `AssignmentLocked` is described as raised inside `participants`. The behavior of `get_assignment` for a cancelled participant is also undefined. | `participant-entry-and-assignment`, Specs 03, 04 and 05 | Add a named signal and clarify `AssignmentLocked` for removal and cancellation. Needs Maor and Yehli. |
-| CG-6 | The contract proposes one active assignment per participant. It does not describe unassignment, the retention of a removed assignment, or credentials issued before a change. | `participant-entry-and-assignment` | Add unassignment and state the effect on credentials (OD-8). Needs Maor and Yehli. |
-| CG-7 | `list_participants` returns an assigned path for every participant. Unassigned participants have none. The contract has no cancellation indicator, no rule for an unknown experiment, and no ordering. Whether the listing needs `definition_ref` for planned order is left to Spec 05. | `participant-entry-and-assignment`, Spec 05 | Make the path optional, add a cancellation indicator in Full V1, and add no lock field. Decide `definition_ref` in Spec 05. Needs Maor and Yehli. |
-| CG-8 | `runtime-results-access` raises `ParticipantNotFound` when no progress exists, and does not state participation-level evidence. Spec 03 (B1, B8, PD-5) leaves both open. Participants cannot define a combined status until they are settled. | `runtime-results-access`, Spec 03, Spec 05 | Resolve with Spec 03 and Spec 05 (OD-6). Needs Maor and Yehli. |
-| CG-9 | `experiment-definition-access` has no operation that lists an experiment's paths with their assignability, or reports the frozen state (Spec 01, G3 and G8). Spec 01 proposes either a new read or use of its Researcher Interface. The Researcher Interface of Spec 01 offers the frozen flag (criterion 2.1), the paths (2.3) and a Validation Report per path (2.4). Whether that suffices for the warning and the disabled choices needs Spec 01's confirmation. | `experiment-definition-access`, Spec 01 | Prefer the existing Researcher Interface data to avoid duplicate logic. Confirm sufficiency, and propose a read only if it falls short. Check how Hebrew messages for Reason Codes are shared between the two features. |
-| CG-10 | Participants has no contract operation to confirm that an experiment exists before creating a record or listing its participants. A database foreign key can protect integrity, but it does not grant permission to read the experiment. | `experiment-definition-access`, `structure.md` | Decide in design whether the foreign key suffices or an operation is added. |
+| CG-1 | `participant-entry-and-assignment` says an assignment is created after `check_path_assignable` succeeds and stores the reference from that check. Spec 01 (D1, criteria 4.3 and 9.2) says the reference from the Assignment Commit is authoritative and the reference from the check is not. The documents contradict each other. | `participant-entry-and-assignment`, `experiment-definition-access`, Spec 01 | Drafted as provisional contract text in the alignment PR: the check returns no reference and the commit returns the authoritative one. Awaiting approval by Maor and Yehli, who reserved CG-1 to CG-3 in the PR 8 review. Requirements 5 and 6 stay provisional. |
+| CG-2 | The Assignment Commit is absent from `experiment-definition-access`. Its input is `path_id` only in Spec 01, and its output is the experiment identifier and the Definition Reference, with no path identifier, so Participants stores the requested path (criterion 6.9). Two needs of this spec are unmet. First, rejecting a path of another experiment without freezing it (criterion 4.7) needs the participant's experiment as input or an equivalent. Second, detecting a Stale Warning (criterion 5.8) needs a proof of the definition state the researcher saw. | `experiment-definition-access`, Spec 01 | Drafted: the commit takes the expected experiment and the Assignment Confirmation, and a read-only Assignment Preview supplies the frozen state, the path issues and the confirmation (Spec 01, Requirement 18). Awaiting approval by Maor and Yehli. |
+| CG-3 | `shared-conventions` names `lock_assignment` as the only cross-module write. The Assignment Commit would be a second write, and it needs one shared unit of work with the assignment. | `shared-conventions` | Drafted: decision 4 names both writes and open decision 2 states the shared unit of work. The mechanism is a design matter. Awaiting approval by Maor and Yehli. |
+| CG-4 | `resolve_entry` is described as returning the current assignment, and `NoAssignment` is described as raised when a participant has no path. The contract does not say which operations raise it. Spec 03 (criteria 1.3 and 1.6) handles both a result without a path and a raised `NoAssignment`. | `participant-entry-and-assignment`, Spec 03 | Drafted: `NoAssignment` is raised by `resolve_entry`, `get_assignment` and `lock_assignment` and is never returned as a result without a path (Spec 03, criterion 1.3, aligned). Awaiting approval by Maor and Yehli. |
+| CG-5 | No cancellation signal exists. The contract has no error for a cancelled participant on `resolve_entry` or `lock_assignment`, and `AssignmentLocked` is described as raised inside `participants`. The behavior of `get_assignment` for a cancelled participant is also undefined. | `participant-entry-and-assignment`, Specs 03, 04 and 05 | Drafted for Full V1 only where cancellation is included: `ParticipantCancelled` from entry, get and lock, with precedence over `NoAssignment` (criterion 9.12). `AssignmentLocked` is raised inside Participants for researcher actions. Awaiting approval by Maor and Yehli. |
+| CG-6 | The contract proposes one active assignment per participant. It does not describe unassignment, the retention of a removed assignment, or credentials issued before a change. | `participant-entry-and-assignment` | Drafted: unassignment is a researcher action inside Participants, and it does not invalidate credentials (criterion 10.18). Awaiting approval by Maor and Yehli. |
+| CG-7 | `list_participants` returns an assigned path for every participant. Unassigned participants have none. The contract has no cancellation indicator, no rule for an unknown experiment, and no ordering. Whether the listing needs `definition_ref` for planned order is left to Spec 05. | `participant-entry-and-assignment`, Spec 05 | Drafted: the path and the stored `definition_ref` are present together only for an assigned participant, a cancellation indication exists in Full V1, there is no lock field, the order is deterministic, and an unknown experiment is distinct from a known empty list (Requirement 13). Awaiting approval by Maor and Yehli. |
+| CG-8 | `runtime-results-access` raises `ParticipantNotFound` when no progress exists, and does not state participation-level evidence. Spec 03 (B1, B8, PD-5) leaves both open. Participants cannot define a combined status until they are settled. | `runtime-results-access`, Spec 03, Spec 05 | Drafted in `runtime-results-access`: complete started rows, `session_finished_at` and a known-participant check through `get_assignment` (Spec 03, criteria 8.4 to 8.12). Resolve with Spec 03 and Spec 05 (OD-6). Awaiting approval by Maor and Yehli. |
+| CG-9 | `experiment-definition-access` has no operation that lists an experiment's paths with their assignability, or reports the frozen state (Spec 01, G3 and G8). Spec 01 proposes either a new read or use of its Researcher Interface. The Researcher Interface of Spec 01 offers the frozen flag (criterion 2.1), the paths (2.3) and a Validation Report per path (2.4). Whether that suffices for the warning and the disabled choices needs Spec 01's confirmation. | `experiment-definition-access`, Spec 01 | Reuse the existing Researcher Interface data of Spec 01 for display where it suffices. The Assignment Preview adds only the server evidence that data lacks (Spec 01, Requirement 18). Check how Hebrew messages for Reason Codes are shared between the two features. |
+| CG-10 | Participants has no contract operation to confirm that an experiment exists before creating a record or listing its participants. A database foreign key can protect integrity, but it does not grant permission to read the experiment. | `experiment-definition-access`, `structure.md` | The Assignment Preview of Spec 01 also answers existence (experiment-not-found), so no lookup across tables is needed. A foreign key still protects integrity. Confirm in design. |
 
-Contract synchronization: `contract-state.json` was created with `python scripts/contract_sync.py init 02-participants --modules participants`. All hashes are `null`. Nothing was recorded, and no contract approval is claimed. `record` requires a developer-approved review after the design is approved (`contracts/README.md`, rules 2 and 3).
+Contract synchronization: `contract-state.json` was created with `python scripts/contract_sync.py init 02-participants --modules participants`. All hashes are `null`. Nothing was recorded, and no contract approval is claimed. The alignment PR changes the tracked contracts, so this spec becomes stale until its lead reviews it after approved Design, and no state file is edited there (`contracts/README.md`, rule 5). `record` requires a developer-approved review after the design is approved (`contracts/README.md`, rules 2 and 3).
 
 ## Open Decisions
 
@@ -642,8 +671,8 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 #### OD-8. Credential lifetime and re-entry
 
-- **Status:** Open. Equals `participant-entry-and-assignment` open decision 1, Spec 03 B6 and Spec 04 OD-14.
-- **Recommendation:** Coordinate the validity period and failure behavior across Specs 02 to 04. Leave the format to design. Re-entry must preserve saved progress. State the effect of a later unassignment, cancellation or code replacement before the pilot.
+- **Status:** Open. Equals `participant-entry-and-assignment` open decision 1, Spec 03 B6 and Spec 04 OD-14 (`docs/open-decisions.md`, XD-2).
+- **Recommendation:** Work under one opaque credential assumption, drafted in the contract: only `resolve_entry` issues it, only for an assigned and not cancelled participant. Identification alone grants no activity access. Reassignment, unassignment and cancellation do not invalidate it. Coordinate the validity period and failure behavior across Specs 02 to 04. Leave the format to design. Re-entry must preserve saved progress. State the effect of a later unassignment, cancellation or code replacement before the pilot.
 - **Rationale:** Three specs depend on one credential, and V1 does not enforce exclusive devices.
 - **Approvers:** Maor and Yehli.
 
@@ -657,14 +686,14 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 #### OD-10. Detection of a Stale Warning
 
 - **Status:** Open. Requirement 5 needs it. Spec 01, D12 proposes no extension for the frozen indication.
-- **Recommendation:** Let the Assignment Commit accept a proof of the definition state the researcher saw, covering the whole experiment definition, and refuse when the state differs. Decide separately what happens when another assignment froze an unchanged definition meanwhile (E28).
+- **Recommendation:** Drafted as a joint proposal: the Assignment Commit accepts the Assignment Confirmation of the whole experiment definition and refuses when the state differs. When another assignment froze identical content meanwhile (E28), the commit re-evaluates and proceeds (criterion 5.14).
 - **Rationale:** Only Experiments can compare the shown state with the stored one, and it must hold even when only another path changed.
 - **Approvers:** Maor and Yehli.
 
 #### OD-11. Warning order in a combined create-and-assign action
 
 - **Status:** Open. Local to the Researcher Interface, but it affects what exists after a cancelled warning (E29).
-- **Recommendation:** Show the Freeze Warning before creating the record, so that cancelling creates nothing. A failure after creation follows criterion 1.8.
+- **Recommendation:** Adopted in criterion 1.12. Show the Freeze Warning before creating the record, so that cancelling creates nothing. A failure after creation follows criterion 1.8.
 - **Rationale:** It avoids an unassigned record the researcher did not intend, and it keeps the all-or-nothing outcome of assignment and freeze separate from creation.
 - **Approvers:** Maor, with peer review.
 
@@ -678,13 +707,13 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 #### OD-13. Retry safety of researcher actions
 
 - **Status:** Open. Only bulk creation has a stated rule. Related to `shared-conventions` open decision 3.
-- **Recommendation:** Protect individual creation against duplicate records with a Request Identifier. Treat repeating an action whose result already holds (assigning the same path, removing an absent assignment, cancelling a cancelled participant) as a success that returns the current state.
+- **Recommendation:** Criterion 6.12 covers repeating the assignment of the same unlocked path. Protect individual creation against duplicate records with a Request Identifier. Treat repeating an action whose result already holds (assigning the same path, removing an absent assignment, cancelling a cancelled participant) as a success that returns the current state.
 - **Rationale:** `research-guardrails.md` requires protection from duplicates on retry. An unintended extra record is a smaller harm than a submission duplicate, but it makes counts uncertain.
 - **Approvers:** Maor, with peer review. Yehli for the shared mechanism.
 
 #### OD-14. Release scope for Full V1 additions
 
-- **Status:** Open. Cancellation and bulk creation are not in `docs/release-scope.md`.
+- **Status:** Open. Cancellation and bulk creation are not in `docs/release-scope.md`. Yehli's PR 8 review recommends deferring both (`docs/open-decisions.md`, XD-12).
 - **Recommendation:** Treat both as optional Full V1 proposals. Neither blocks Minimum V1. Update the release scope in a coordinated change if approved.
 - **Rationale:** `release-scope.md` says to deliver the minimum working path before optional features.
 - **Approvers:** Maor and Yehli.
@@ -692,7 +721,7 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 #### OD-15. Researcher access control in V1
 
 - **Status:** Open. Spec 01, D6 recommends no login in V1 and a distinct researcher route area.
-- **Recommendation:** Follow Spec 01, D6, and list the lack of authorization in the V1 known-gaps list. Add protection against code guessing before any real participant (OD-5).
+- **Recommendation:** Follow Spec 01, D6, and list the lack of authorization in the V1 known-gaps list (`docs/open-decisions.md`, XD-13). Add protection against code guessing before any real participant (OD-5).
 - **Rationale:** `tech.md` requires server-side authorization appropriate to the release. `release-scope.md` defers production authentication.
 - **Approvers:** Maor and Yehli (shared infrastructure and routing).
 
@@ -729,12 +758,12 @@ Source documents:
 - [Research protocol](https://docs.google.com/document/d/1n4kTdmb1PyIYDz2f5mcpGSJffrZ2f7SX88iaIGGWAPc/edit), on counterbalancing and task order.
 - [V1 scope, responsibilities and development method](https://docs.google.com/document/d/1Z3KU7QbZ99jTNlQ6EQYIvfEQdB2T5QQeGSbRWC74BO4/edit). The later work split places Participants with Maor. The academic document's earlier proposed split differs. `docs/release-scope.md` still labels the lead assignment as pending Yehli's confirmation.
 - Repository: `AGENTS.md`, `.kiro/steering/`, `docs/release-scope.md`, `contracts/README.md`, `contracts/participant-entry-and-assignment.md`, `contracts/experiment-definition-access.md`, `contracts/shared-conventions.md`, `contracts/runtime-results-access.md`, `contracts/runtime-activity-context.md`, Spec 01 and Spec 03 requirements.
-- Spec 04 requirements, as of the open branch `docs/spec-04-ai-interaction` at commit `8c8d686`. It is not merged.
+- Spec 04 and Spec 05 requirements, merged to `main` as provisional baselines (PR 5 and PR 9).
 - Reviews of Specs 01 and 03 on GitHub: [Spec 01, PR 7](https://github.com/maorliv/ai-digital-divide-research/pull/7) and [Spec 03, PR 4](https://github.com/maorliv/ai-digital-divide-research/pull/4).
+- Yehli's reviews of [Spec 01](https://github.com/maorliv/ai-digital-divide-research/pull/7#pullrequestreview-6425622896) and [Spec 02](https://github.com/maorliv/ai-digital-divide-research/pull/8#pullrequestreview-6426217509).
 
 ### Verification Status
 
-- The Google documents and the GitHub pull request pages could not be retrieved while this draft was prepared (authentication was required or the page was not found). The section and FR citations are unverified here.
-- Spec 01 and Spec 03 were read from the repository on `main` at `8770636`. The Spec 01 status line says it is not approved by Yehli, and it predates his review. Whether that review changed any Spec 01 text is not verified here.
-- Spec 04 was read from its remote branch and is not present in the local working tree. Spec 05 and `docs/integration-plan.md` do not exist.
-- Cross-spec assumptions in this document are proposals in open reviews, not joint approvals.
+- The Google documents and the GitHub pull request pages could not be retrieved while the first draft was prepared (authentication was required or the page was not found). The section and FR citations are unverified here.
+- Specs 01, 03, 04 and 05 were read from the repository on `main` at `c3c0354` for the alignment revision. Merge alone grants no approval. `docs/integration-plan.md` does not exist yet.
+- Cross-spec assumptions in this document are provisional baselines and alignment proposals, not joint approvals.

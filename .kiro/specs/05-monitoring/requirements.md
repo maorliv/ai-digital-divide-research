@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**Status:** Provisional. Drafted 2026-12-20, revised 2026-12-20 after Maor's local decisions and revised again after the data-integrity comments of the peer review of PR #9. Not approved by Yehli. This document does not change any contract, steering file or other spec, and it does not authorize design or implementation. All five tracked contracts have the status `Provisional`, so nothing here relies on an agreed interface. Every status label below is a claim about approval, and the labels are defined here:
+**Status:** Provisional. Drafted 2026-12-20, revised 2026-12-20 after Maor's local decisions and revised again after the data-integrity comments of the peer review of PR #9. Revised again for the cross-spec alignment PR. PR 9 is merged as a provisional baseline. [Yehli's PR 9 review](https://github.com/maorliv/ai-digital-divide-research/pull/9#pullrequestreview-6430349838) supported a minimal completion indication in principle, kept the pairing question open and prioritized the mock history, and both inline safeguards were applied in commit `29e541e`. His intent to approve is not a formal APPROVED review, so no joint approval is claimed. This document changes no steering file, no release scope and no other spec, and it does not authorize design or implementation. The alignment PR drafts the provider contract text it relies on as provisional, under a one-time joint exception for that PR. All five tracked contracts have the status `Provisional`, so nothing here relies on an agreed interface. Every status label below is a claim about approval, and the labels are defined here:
 
 - **Local:** a choice inside the Monitoring Module that Maor approved. The approval is stated by the developer and cannot be verified from repository sources. It still goes through peer review. A local approval never approves a contract change.
 - **Baseline:** consistent with the current provisional contracts and with Specs 01 to 04. It is still provisional, because every tracked contract is `Provisional`.
@@ -52,6 +52,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | Participant Code as identifier and no login, for restricted synthetic demonstrations only (13.1, 13.7, 13.8) | Approved (OD-10, OD-14) | Shared routing and infrastructure (OD-14) |
 | Testable Hebrew message semantics (21) | Approved | None |
 | Full configuration matching before counting, and experiment isolation of unmatched and out-of-scope records (1.3, 6.1, 6.5, 6.16, 6.17, 8.8, 12.4, 12.13 to 12.15, 16.8, MC-22 to MC-24), applied in response to the peer review of PR #9 | Applied by Maor. Display safeguards only | None. The peer reviewer states that no provider or contract change is required |
+| Alignment edits: 12.4 reconciled with 6.16, 20.2 limited to research exclusion, 12.10 limited by MC-22, the conditions in 3.9 and 4.3, the linkage conditions in 16.16 and 11.2 | Applied by Maor. Wording and display safeguards only | None for the wording. The provider text they rely on is drafted as provisional in the alignment PR and needs joint approval |
 
 **Outside V1 for this spec.** Live model calls, real participants, automatic abandonment detection, live polling, advanced filtering, data export, population quotas and imbalance warnings, questionnaires, judging, scores, statistical analysis, aggregate timing statistics, ticking clocks, inactivity metrics, blinded evaluator views, a separate research identifier and automatic data exclusion are not part of this spec (see Deferred Scope). No new participant autosave, timeout enforcement or recovery mechanism follows from this view. Layout, caching, request orchestration and storage belong to design.
 
@@ -110,7 +111,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 | Verified In-Scope Record | A returned record whose membership in the Selected Experiment is established by stable identifiers: its recorded experiment identifier equals the Selected Experiment, or, for a record that carries no experiment identifier such as an interaction record, its participant identifier belongs to a Roster Row of the Selected Experiment. |
 | Out-of-Scope Record | A returned record that belongs to another experiment, or whose membership in the Selected Experiment cannot be verified. It is never displayed, counted or attached to a participant, and it produces only the generic Integrity Warning. |
 | Integrity Warning | A generic Hebrew warning that some returned data could not be verified as part of the Selected Experiment and was excluded, with Coverage marked incomplete. It exposes no content, identifier, count or description of the excluded record (Requirement 12, criterion 12.14). |
-| Full Configuration Match | The condition in which a record's participant identifier, experiment identifier, path identifier, Definition Reference, `activity_id`, `task_variant_id` and `condition_id` all equal the values of the Roster Row and of the Planned Occurrence with that `activity_id` in the plan resolved under that Definition Reference. |
+| Full Configuration Match | The condition in which a record's participant identifier, experiment identifier, path identifier, Definition Reference, `activity_id`, `task_variant_id` and `condition_id` all equal the values of the Roster Row and of the Planned Occurrence with that `activity_id` in the plan resolved under that Definition Reference. It applies to Runtime records. Interaction records carry no such configuration, so they use the join of criteria 16.2 and 16.8 and are never compared on seven fields. |
 | Unmatched Record | A Verified In-Scope Record that cannot be matched by stable identifiers to a Roster Row of the Selected Experiment, or, while the plan is available, that lacks a Full Configuration Match to every Planned Occurrence. It is displayed only as separate evidence and is never counted. A Confirmed Submission that matches a Roster Row and is consistent in experiment, path and Definition Reference, while the plan is unavailable, is a Verified Submitted Occurrence and not an Unmatched Record. |
 | Status Summary | The count of Roster participants per Participation Display State for the Selected Experiment. |
 | Review Check | One of five independent Full V1 automatic checks defined in Requirement 17. |
@@ -139,7 +140,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 1.4 WHEN the Roster read succeeds with no participants and the Selected Experiment is established to exist, THE Researcher Interface SHALL present an experiment with no participants, distinguishable from a Failed Read.
 
-1.5 IF the Selected Experiment cannot be established to exist, THEN THE Researcher Interface SHALL state that the experiment was not found or could not be verified, and SHALL NOT present zero participants as an established fact.
+1.5 IF the Selected Experiment cannot be established to exist, THEN THE Researcher Interface SHALL state that the experiment was not found or could not be verified, and SHALL NOT present zero participants as an established fact. WHERE the Participants Module signals an unknown experiment, THE Researcher Interface SHALL present the experiment as not found, distinct from a known empty experiment under criterion 1.4.
 
 1.6 THE Monitoring Module SHALL present Roster Rows in a deterministic order that stays the same across refreshes while the Roster is unchanged.
 
@@ -195,7 +196,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 3.8 IF a display name is unavailable, THEN THE Researcher Interface SHALL state that the name is unavailable and SHALL NOT replace it with another name.
 
-3.9 WHERE the Runtime contract gives a Completeness Guarantee, WHEN a Planned Occurrence has no Runtime record and the Progress read succeeded, THE Researcher Interface SHALL present the occurrence as not started.
+3.9 WHERE the Runtime contract gives a Completeness Guarantee, WHEN a Planned Occurrence has no Runtime record, the Progress read succeeded completely, Runtime verified the participant as known and no other evidence contradicts it, THE Researcher Interface SHALL present the occurrence as not started.
 
 3.10 THE Monitoring Module SHALL NOT assign an Experienced Configuration to an occurrence for which Runtime has recorded none.
 
@@ -221,7 +222,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 4.2 WHEN a Roster Row has no assigned path and is not cancelled under Requirement 19, THE Monitoring Module SHALL assign the state unassigned (טרם הוקצה).
 
-4.3 WHERE the Runtime contract gives a Completeness Guarantee and distinguishes a participant with no recorded progress from an unknown participant, WHEN a Roster Row has an assigned path and the Progress read for that participant succeeded and reports no progress, THE Monitoring Module SHALL assign the state assigned but not started (הוקצה אך טרם התחיל).
+4.3 WHERE the Runtime contract gives a Completeness Guarantee and distinguishes a participant with no recorded progress from an unknown participant, WHEN a Roster Row has an assigned path, the Progress read for that participant succeeded completely, Runtime verified the participant as known with no progress and no other evidence contradicts it, THE Monitoring Module SHALL assign the state assigned but not started (הוקצה אך טרם התחיל).
 
 4.4 WHEN Runtime reports at least one occurrence of the participant in the Occurrence State `in_progress` and no evidence conflicts with it, THE Monitoring Module SHALL assign the state in progress (בביצוע).
 
@@ -265,7 +266,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 5.4 THE Monitoring Module SHALL present the count of participants in the state unknown as its own count.
 
-5.5 IF Coverage is incomplete, THEN THE Researcher Interface SHALL mark the Status Summary as having incomplete Coverage and SHALL state which Data Sources are affected.
+5.5 IF Coverage is incomplete, THEN THE Researcher Interface SHALL mark the Status Summary as having incomplete Coverage and SHALL state which Data Sources are affected. Criterion 12.10 limits this disclosure for excluded records.
 
 5.6 IF the Roster read fails and no earlier successful Roster exists for the context, THEN THE Researcher Interface SHALL present the Status Summary as unavailable and SHALL NOT present a total or a count of zero.
 
@@ -431,7 +432,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 11.1 THE Researcher Interface SHALL provide a manual refresh control that re-reads the Data Sources of the current context.
 
-11.2 THE Monitoring Module SHALL NOT refresh any Data Source automatically, on a timer or in the background.
+11.2 THE Monitoring Module SHALL NOT refresh any Data Source automatically, on a timer or in the background. The single targeted Recheck of Requirement 18, where it is approved, is a re-read inside one manual refresh and is not an automatic refresh.
 
 11.3 THE Researcher Interface SHALL present the Last Successful Update of the current view, and THE Monitoring Module SHALL take that time from the server and not from the Researcher's client clock.
 
@@ -469,7 +470,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 12.3 THE Monitoring Module SHALL attach an answer, partial output, time or message to a participant and an occurrence only through matching stable identifiers, and SHALL NOT attach it by a guess, by name, by order or by timestamp.
 
-12.4 WHEN a Verified In-Scope Record cannot be matched to a Roster Row of the Selected Experiment, or, while the plan is available, lacks a Full Configuration Match to every Planned Occurrence, THE Monitoring Module SHALL present it as an Unmatched Record in a separate section of the experiment view, SHALL NOT attach it to a participant or occurrence, SHALL NOT include it in the Status Summary or counts and SHALL mark Coverage incomplete.
+12.4 WHEN a Verified In-Scope Record cannot be matched to a Roster Row of the Selected Experiment, or, while the plan is available, is a record other than a Confirmed Submission of a Roster participant and lacks a Full Configuration Match to every Planned Occurrence, THE Monitoring Module SHALL present it as an Unmatched Record in a separate section of the experiment view, SHALL NOT attach it to a participant or occurrence, SHALL NOT include it in the Status Summary or counts and SHALL mark Coverage incomplete. A Confirmed Submission of a Roster participant that lacks a Full Configuration Match while the plan is available is not an Unmatched Record. It is shown in the participant detail under criterion 6.16 and is never given planned credit.
 
 12.12 WHILE the plan is unavailable, WHEN a returned Confirmed Submission is a Verified In-Scope Record, matches a Roster Row and has a consistent path and Definition Reference, THE Monitoring Module SHALL treat it as a Verified Submitted Occurrence and not as an Unmatched Record, SHALL present it under criterion 3.15, and SHALL NOT mark Coverage incomplete because of it. THE Monitoring Module SHALL NOT treat Partial Output or a progress record as a Verified Submitted Occurrence.
 
@@ -489,7 +490,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 12.9 THE Monitoring Module SHALL map each named error of a provider contract to a defined presentation and SHALL NOT handle provider failures by catching generic exceptions.
 
-12.10 WHEN Coverage is incomplete, THE Researcher Interface SHALL state that Coverage is incomplete and which Data Sources or participants are affected.
+12.10 WHEN Coverage is incomplete, THE Researcher Interface SHALL state that Coverage is incomplete and which Data Sources or participants are affected. For excluded records, criterion 12.14 and MC-22 take precedence over this disclosure: the interface states only the generic Integrity Warning and discloses no content, identifier, count or source of the excluded records.
 
 12.11 WHERE a Runtime, Experiments or AI Interaction read returns its result in pages or reports a partial result, THE Monitoring Module SHALL retrieve every page, and IF it cannot, THEN THE Monitoring Module SHALL mark the affected data as incomplete.
 
@@ -607,6 +608,10 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 16.15 WHERE the statement in criterion 16.10 refers to the last message of a conversation, THE Researcher Interface SHALL qualify it with the Last Successful Update.
 
+16.16 WHERE the linkage guarantees do not hold, namely that a Participant Identifier is unique across all experiments and never reused, that each `activity_id` identifies one occurrence of one path, and that at most one Confirmed Submission exists per participant and `activity_id`, or WHERE no unambiguous verified Roster match exists for a returned message, THE Monitoring Module SHALL withhold that message from every participant and occurrence view, SHALL NOT join it by Participant Code or by timestamp, and SHALL treat it under criterion 12.15.
+
+16.17 THE Researcher Interface SHALL present a recorded message as the exact persisted content and SHALL NOT state or imply that the participant received, displayed or read it.
+
 ### Requirement 17: Review flags
 
 **Status:** Full V1 proposal. Not listed in `docs/release-scope.md`, so the release scope update needs joint approval. The independence of the five checks and their three results are Local (OD-6, approved). The provider operations behind each check are Joint proposals (CG-1, CG-6, CG-8).
@@ -707,7 +712,7 @@ This document specifies Spec 05, Monitoring, for release V1 (an initial end-to-e
 
 20.1 THE Monitoring Module SHALL NOT evaluate, judge, score, weight or rank outputs or participants.
 
-20.2 THE Monitoring Module SHALL NOT exclude, hide or reclassify a participant or record automatically.
+20.2 THE Monitoring Module SHALL NOT exclude, hide or reclassify a participant or record from the research data automatically. This limits research exclusion only. The display isolation of Out-of-Scope Records under criteria 12.14 and 12.15 is not research exclusion, and this criterion never overrides it.
 
 20.3 THE Monitoring Module SHALL NOT compute statistical analyses, group comparisons, completion rates or timing aggregates.
 
@@ -851,18 +856,18 @@ The release scope governs V1. FR identifiers are those of the submitted research
 
 ## Contract Implications and Gaps
 
-No contract, steering file or other spec was modified. Under `contracts/README.md`, the owner lead proposes a contract change in a PR and every consumer lead approves it. This spec tracks `ai-interaction-records-access`, `experiment-definition-access`, `participant-entry-and-assignment`, `runtime-results-access` and `shared-conventions`. It does not track `runtime-activity-context`, and the Monitoring Module does not call `get_activity_context` (criterion 14.4). Dependency directions in `shared-conventions.md` already allow `monitoring` to `experiments`, `participants`, `runtime` and `ai_interaction`, so no new direction is proposed.
+This spec modifies no contract, steering file or other spec. The alignment PR drafts the provider contract text it relies on as provisional, under a one-time joint exception for that PR, and the Gap column describes the contracts as they were on `main` before it. Under `contracts/README.md`, the owner lead proposes a contract change in a PR and every consumer lead approves it. This spec tracks `ai-interaction-records-access`, `experiment-definition-access`, `participant-entry-and-assignment`, `runtime-results-access` and `shared-conventions`. It does not track `runtime-activity-context`, and the Monitoring Module does not call `get_activity_context` (criterion 14.4). Dependency directions in `shared-conventions.md` already allow `monitoring` to `experiments`, `participants`, `runtime` and `ai_interaction`, so no new direction is proposed.
 
 | # | Gap or dependency | Provider and contract | Needed by | Fallback while unapproved |
 | --- | --- | --- | --- | --- |
-| CG-1 | The contract header names `monitoring` only for display labels. `get_execution_path` returns ordered activities, occurrence identifiers, the Condition and `ai_access_allowed`, and is used by Runtime. Monitoring needs it to show future occurrences, the planned count, planned Conditions and AI Permission (Spec 01, D11 and G6). Extending its use is a contract change needing both leads. The freeze at the first assignment and the participant-specific lock are separate events. No field identifies non-task steps. | Experiments (Spec 01), `experiment-definition-access` | Requirements 3, 6, 7, 17 (checks 4 and 5) | Show only labels and Runtime-recorded facts. Plan, order, planned count and AI Permission are unavailable (3.5, 7.2, 6.8), and Verified Submitted Occurrences are shown separately (3.15). Review Checks 4 and 5 are unverifiable and the other checks continue (17.17). Never join by name. |
-| CG-2 | `list_participants` returns participant identifier, code and path identifier. Monitoring needs: the path optional for unassigned participants, the stored `definition_ref` of assigned rows, a distinct cancellation indication in Full V1, a rule that separates an unknown experiment from a valid empty roster, and a deterministic order. No lock field is requested. Monitoring has no implicit permission to call `get_assignment` (Spec 02, R13, CG-7 and OD-7). | Participants (Spec 02), `participant-entry-and-assignment` | Requirements 1, 3, 4, 19 | Flag unsupported roster or plan coverage. Resolve the plan for participants with Runtime records, labeled by source (3.11). Show no cancelled participant, so the state cancelled and its count are absent (19.3). Verify the experiment through its label where available. Unknown is a display fallback and never a synonym for cancelled. |
-| CG-3 | `get_progress` raises `ParticipantNotFound` when no progress exists, so an unknown participant and a known participant with no progress look alike (Spec 03, B1 and 8.6). Even after clarification, Runtime may not know a participant who never entered, so the contract must state how a roster participant with no records is answered. | Runtime (Spec 03), `runtime-results-access` | Requirement 4 (state assigned but not started) | An assigned participant with no progress is unknown (4.11). |
-| CG-4 | The contract does not say whether `get_progress` returns rows for occurrences that have not started, what configuration such rows carry (Spec 03, B8), or whether a successful read returns a record for every started occurrence. Monitoring proposes an explicit Completeness Guarantee, so that the absence of a record establishes that an occurrence did not start. | Runtime (Spec 03), `runtime-results-access` | Requirements 3, 4, 9, 10 | Without the guarantee, an occurrence with no record has a start state that is not established, and the states assigned but not started and in progress between occurrences are not assigned (3.14, 4.11, 4.15). Assign no experienced configuration to a future step (3.10). |
-| CG-5 | No participation-level evidence exists in the contract. Monitoring proposes a minimal completion indication in Minimum V1: the session-finished fact that Spec 03 criteria 2.6 and 10.10 already produce when the last activity is confirmed, exposed read-only with a server timestamp and separable from consent and withdrawal. An indication of an ended participation, such as explicit withdrawal, stays with the proposed Full V1 additions of Spec 03 (PD-5, Requirements 12 to 15). This is a Joint proposal and changes `runtime-results-access`. | Runtime (Spec 03), `runtime-results-access` | Requirement 4 (states completed and ended without completion) | The states completed and ended without completion are not shown. Participants appear as in progress or unknown (4.5, 4.8, 4.10). |
-| CG-6 | The contract returns `duration_ms` "when ended" and does not separate an absent value because the end is unreliable from one that has not ended (Spec 03, B2 and 8.7). Valid combinations of Occurrence State and Confirmed Submission are not defined. A technical interruption of a submission (Spec 03, 3.23) has no field. | Runtime (Spec 03), `runtime-results-access` | Requirements 9, 10, 17 (checks 1, 2 and 3) | Missing values are unavailable without a stated reason (9.6). Review Check 3 is unverifiable with the reason not supported before the combinations are agreed (17.17). |
+| CG-1 | The contract header names `monitoring` only for display labels. `get_execution_path` returns ordered activities, occurrence identifiers, the Condition and `ai_access_allowed`, and is used by Runtime. Monitoring needs it to show future occurrences, the planned count, planned Conditions and AI Permission (Spec 01, D11 and G6). Extending its use is a contract change needing both leads. The alignment PR drafts it as provisional text, and Monitoring treats the operation as unavailable until the contract is Agreed. The freeze at the first assignment and the participant-specific lock are separate events. No field identifies non-task steps. | Experiments (Spec 01), `experiment-definition-access` | Requirements 3, 6, 7, 17 (checks 4 and 5) | Show only labels and Runtime-recorded facts. Plan, order, planned count and AI Permission are unavailable (3.5, 7.2, 6.8), and Verified Submitted Occurrences are shown separately (3.15). Review Checks 4 and 5 are unverifiable and the other checks continue (17.17). Never join by name. |
+| CG-2 | `list_participants` returns participant identifier, code and path identifier. Monitoring needs: the path optional for unassigned participants, the stored `definition_ref` of assigned rows, a distinct cancellation indication in Full V1, a rule that separates an unknown experiment from a valid empty roster, and a deterministic order. No lock field is requested. Monitoring has no implicit permission to call `get_assignment` (Spec 02, R13, CG-7 and OD-7). Drafted in the alignment PR: the path and `definition_ref` are present together only for an assigned participant, the cancellation indicator exists only where cancellation is in the release, there is no lock field, and an unknown experiment is signalled apart from a known empty roster. | Participants (Spec 02), `participant-entry-and-assignment` | Requirements 1, 3, 4, 19 | Flag unsupported roster or plan coverage. Resolve the plan for participants with Runtime records, labeled by source (3.11). Show no cancelled participant, so the state cancelled and its count are absent (19.3). Verify the experiment through its label where available. Unknown is a display fallback and never a synonym for cancelled. |
+| CG-3 | `get_progress` raises `ParticipantNotFound` when no progress exists, so an unknown participant and a known participant with no progress look alike (Spec 03, B1 and 8.6). Even after clarification, Runtime may not know a participant who never entered, so the contract must state how a roster participant with no records is answered. Drafted: Runtime verifies membership through `get_assignment` and returns a successful empty result for a known participant (Spec 03, criterion 8.6). | Runtime (Spec 03), `runtime-results-access` | Requirement 4 (state assigned but not started) | An assigned participant with no progress is unknown (4.11). |
+| CG-4 | The contract does not say whether `get_progress` returns rows for occurrences that have not started, what configuration such rows carry (Spec 03, B8), or whether a successful read returns a record for every started occurrence. Monitoring proposes an explicit Completeness Guarantee, so that the absence of a record establishes that an occurrence did not start. Drafted: rows exist for started occurrences only, and a successful read returns every started one (Spec 03, criterion 8.4). | Runtime (Spec 03), `runtime-results-access` | Requirements 3, 4, 9, 10 | Without the guarantee, an occurrence with no record has a start state that is not established, and the states assigned but not started and in progress between occurrences are not assigned (3.14, 4.11, 4.15). Assign no experienced configuration to a future step (3.10). |
+| CG-5 | No participation-level evidence exists in the contract. Monitoring proposes a minimal completion indication in Minimum V1: the session-finished fact that Spec 03 criteria 2.6 and 10.10 already produce when the last activity is confirmed, exposed read-only with a server timestamp and separable from consent and withdrawal. An indication of an ended participation, such as explicit withdrawal, stays with the proposed Full V1 additions of Spec 03 (PD-5, Requirements 12 to 15). This is a Joint proposal and changes `runtime-results-access`. Drafted: `session_finished_at` as an independent timestamp (Spec 03, criterion 2.12). | Runtime (Spec 03), `runtime-results-access` | Requirement 4 (states completed and ended without completion) | The states completed and ended without completion are not shown. Participants appear as in progress or unknown (4.5, 4.8, 4.10). |
+| CG-6 | The contract returns `duration_ms` "when ended" and does not separate an absent value because the end is unreliable from one that has not ended (Spec 03, B2 and 8.7). Valid combinations of Occurrence State and Confirmed Submission are not defined. A technical interruption of a submission (Spec 03, 3.23) has no field. Drafted: a measurement indicator and a consistency rule (Spec 03, criteria 8.7 and 8.9). | Runtime (Spec 03), `runtime-results-access` | Requirements 9, 10, 17 (checks 1, 2 and 3) | Missing values are unavailable without a stated reason (9.6). Review Check 3 is unverifiable with the reason not supported before the combinations are agreed (17.17). |
 | CG-7 | `list_submissions` has no agreed pagination or ordering (contract open decision 1), and `get_progress` takes one participant. A refresh therefore needs one progress read per Roster participant. | Runtime (Spec 03), `runtime-results-access` | Requirements 1, 5, 12 | Read per participant. Mark Coverage incomplete if reads fail or are partial (12.10, 12.11). A bulk read is a design-stage proposal. |
-| CG-8 | `list_interactions` returns an empty list for unknown identifiers, so Monitoring must verify the participant and occurrence first. The contract does not say whether a participant message survives when no response is produced, or how a response is paired with its turn. Ordering across activities and pagination are open (Spec 04, OD-2, OD-3, OD-5 and OD-12, open PR 5 at review). | AI Interaction (Spec 04), `ai-interaction-records-access` | Requirement 16 | Verify before reading (16.2). Without a pairing guarantee, present ordered records without assigning a missing response to a turn (16.11). |
+| CG-8 | `list_interactions` returns an empty list for unknown identifiers, so Monitoring must verify the participant and occurrence first. The contract does not say whether a participant message survives when no response is produced, or how a response is paired with its turn. Ordering across activities and pagination are open (Spec 04, OD-2, OD-3, OD-5 and OD-12, merged in PR 5 as a provisional baseline). | AI Interaction (Spec 04), `ai-interaction-records-access` | Requirement 16 | Verify before reading (16.2). Without a pairing guarantee, present ordered records without assigning a missing response to a turn (16.11). |
 | CG-9 | Contract headers describe Monitoring as a consumer for "display labels" and "participant listing". If CG-1 and CG-2 are approved, the purpose text changes, and this spec's tracked contract hashes become stale until reviewed. | Experiments and Participants | Contract Sync | The purpose text stays as is. |
 
 **Contract synchronization.** `contract-state.json` was created with `python scripts/contract_sync.py init 05-monitoring --modules monitoring`. The derived tracked contracts are the five named above, and every hash is `null`. Nothing was recorded, no contract approval is claimed, and `record` was not run. `record` requires a developer-approved review after the design is approved (`contracts/README.md`, rules 2 and 3).
@@ -898,7 +903,7 @@ Maor leads Specs 01, 02 and 05. Yehli leads Specs 03 and 04. "Joint approval" me
 ### OD-4. Planned path access for Monitoring
 
 - **Type:** Cross-module contract (CG-1).
-- **Status:** Open. Spec 01 (D11, G6) proposes it and marks it subject to joint approval.
+- **Status:** Open. Spec 01 (D11, G6) proposes it and marks it subject to joint approval. Consolidated in `docs/open-decisions.md`, XD-3.
 - **Recommendation:** Authorize `get_execution_path(path_id, definition_ref)` for `monitoring`, read-only, and update the contract header purpose. Add a way to identify non-task steps only when a definition contains them.
 - **Rationale:** The operation already returns ordered activities for a fixed definition, so it avoids a new operation. Without it, future occurrences, the planned count, planned Conditions and AI Permission are unavailable.
 - **Approvers:** Maor and Yehli.
@@ -915,17 +920,17 @@ Maor leads Specs 01, 02 and 05. Yehli leads Specs 03 and 04. "Joint approval" me
 
 - **Type:** Release scope.
 - **Status:** The independence of the five checks is approved locally by Maor and replaces the earlier rule that all five move together. Pending joint approval: the listing of the status summary, review checks and recheck in `docs/release-scope.md`, which does not list them today.
-- **Recommendation (adopted):** Evaluate each check on its own with the Check Result clear, flagged or unverifiable (Requirement 17). A check that lacks an approved provider operation is unverifiable with the reason not supported, and the other checks continue (17.17). Treat Requirements 17 and 18 as Full V1 proposals and update the release scope only if both developers approve.
+- **Recommendation (adopted):** Evaluate each check on its own with the Check Result clear, flagged or unverifiable (Requirement 17). A check that lacks an approved provider operation is unverifiable with the reason not supported, and the other checks continue (17.17). Treat Requirements 17 and 18 as Full V1 proposals and update the release scope only if both developers approve. Under time pressure, postpone them before the mock chat history (`docs/open-decisions.md`, XD-12).
 - **Rationale:** A missing dependency of one check should not disable the others, and a three-valued result prevents the absence of a flag from being read as proof that the data is sound. The release scope asks for the minimum working path before optional features, and the prototype target is 2026-12-24.
 - **Approvers:** Maor (local, given). Maor and Yehli for the release scope.
 
 ### OD-7. Runtime progress and participation evidence
 
 - **Type:** Cross-module contract (CG-3, CG-4, CG-5). Related to Spec 03, B1, B8 and PD-5.
-- **Status:** Open.
+- **Status:** Open. Yehli's PR 9 review supports a minimal completion indication in principle. The contract shape still needs formal joint approval.
 - **Recommendation:** Runtime returns an empty result, not an error, for a participant with no progress records. Runtime returns rows only for started occurrences and states a Completeness Guarantee, so that the absence of a row establishes that an occurrence did not start. Runtime exposes a minimal completion indication in Minimum V1: the session-finished fact of Spec 03 criteria 2.6 and 10.10, read-only, with a server timestamp, separable from consent and withdrawal. An indication of an ended participation stays with the Full V1 additions of Spec 03.
 - **Rationale:** An absence of progress is reliable only if the contract says so. Spec 03 scopes participation status to Full V1 additions, so without the completion indication the state completed never appears in Minimum V1, and without the guarantee the states assigned but not started and in progress between occurrences never appear.
-- **Approvers:** Yehli and Maor, with mandatory peer review. Not approved. The fallback in criteria 3.14, 4.11 and 4.15 applies until then.
+- **Approvers:** Yehli and Maor, with mandatory peer review. Not approved. The fallback in criteria 3.14, 4.11 and 4.15 applies until then. Consolidated in `docs/open-decisions.md`, XD-4.
 
 ### OD-8. Missing duration and valid state combinations
 
@@ -938,8 +943,8 @@ Maor leads Specs 01, 02 and 05. Yehli leads Specs 03 and 04. "Joint approval" me
 ### OD-9. Unanswered messages and history verification
 
 - **Type:** Cross-module contract (CG-8). Related to Spec 04, OD-2, OD-3 and OD-5.
-- **Status:** Open.
-- **Recommendation:** Spec 04 confirms that an accepted participant message stays recorded when no response is produced, and that a response directly follows the message it answers or carries an explicit link. Monitoring verifies participant and occurrence before presenting an empty result as no recorded messages.
+- **Status:** Open. Yehli's PR 9 review kept the pairing question open and prioritized the mock history.
+- **Recommendation:** Spec 04 confirms that an accepted participant message stays recorded when no response is produced, and that a response directly follows the message it answers or carries an explicit link. Monitoring verifies participant and occurrence before presenting an empty result as no recorded messages. Spec 04 proposes atomic persisted pairs for synthetic Full V1, which records no unanswered prompt. Neither alternative is approved (`docs/open-decisions.md`, XD-9), and Monitoring preserves any stored unanswered prompt regardless (16.9).
 - **Rationale:** `list_interactions` returns an empty list for unknown identifiers, so an empty list alone cannot establish that no messages exist. Interleaved requests could make a later response look like the answer to another message.
 - **Approvers:** Yehli and Maor. Research supervisors for the recording of failed attempts.
 
@@ -979,7 +984,7 @@ Maor leads Specs 01, 02 and 05. Yehli leads Specs 03 and 04. "Joint approval" me
 
 - **Type:** Cross-module contract (shared infrastructure and routing).
 - **Status:** Approved locally by Maor for restricted synthetic demonstrations only (13.7, 13.8). Pending joint approval as shared infrastructure and routing, together with Spec 01 (D6) and Spec 02 (OD-15).
-- **Recommendation (adopted):** No login in V1, a distinct researcher route area, and an entry in the known-gaps list. Add server-side authorization before any real participant.
+- **Recommendation (adopted):** No login in V1, a distinct researcher route area, and an entry in the known-gaps list (`docs/open-decisions.md`, XD-13). Add server-side authorization before any real participant.
 - **Rationale:** `tech.md` requires server-side authorization appropriate to the release, and `release-scope.md` defers production authentication.
 - **Approvers:** Maor and Yehli.
 
@@ -1024,10 +1029,10 @@ FR-18 (population quotas) is not implemented by the Status Summary. FR-43 (data 
 ### Verification Status
 
 - The submitted research document could not be retrieved by Kiro (HTTP 401, authentication required). The section, FR and NFR references were externally verified against the submitted research document (FRs in section 2.3.3, NFRs in section 2.4, NFR-04 concerning authorized access). That verification cannot be checked from repository sources.
-- Specs 01, 02 and 03 were read from the repository on `main` at `82af1ec`. Spec 01 and Spec 02 state that Yehli has not approved them, and Spec 03 is a provisional planning baseline.
-- Spec 04 was read from the git object `8c8d686` of the remote branch `docs/spec-04-ai-interaction`, which is not merged. The page of [PR 5](https://github.com/maorliv/ai-digital-divide-research/pull/5) could not be retrieved (HTTP 404 without authentication), so review comments on that PR were not read.
+- Specs 01 to 04 were read from the repository on `main` at `c3c0354` for the alignment revision. Specs 01 and 02 were reported as approved in provisional form in Yehli's PR 7 and PR 8 reviews, and Specs 03 and 04 are provisional planning baselines. Merge alone grants no approval.
+- Spec 04 is merged to `main` in [PR 5](https://github.com/maorliv/ai-digital-divide-research/pull/5) as a provisional baseline. Kiro did not open the pull request pages. The alignment revision relies on the review positions that the developer supplied and that are linked in Specs 01, 02 and 04.
 - The research protocol and the extended requirements draft were not consulted for this spec.
-- All four provider contracts and `shared-conventions.md` are `Provisional` on `main`. Cross-spec assumptions in this document are proposals, not joint approvals.
+- All four provider contracts and `shared-conventions.md` are `Provisional` on `main`, and the alignment PR keeps them Provisional. Cross-spec assumptions in this document are proposals, not joint approvals.
 
 ## Flagged Inconsistencies and Assumptions
 

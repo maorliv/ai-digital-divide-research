@@ -1,0 +1,13 @@
+{
+  "modules": [
+    "monitoring"
+  ],
+  "contracts": {
+    "ai-interaction-records-access": null,
+    "experiment-definition-access": null,
+    "participant-entry-and-assignment": null,
+    "runtime-results-access": null,
+    "shared-conventions": null
+  },
+  "steering_hash": null
+}

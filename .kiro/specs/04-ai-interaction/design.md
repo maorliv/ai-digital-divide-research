@@ -563,10 +563,10 @@ A custom type name comes from `PydanticCustomError`, so the frontend maps codes 
 
 **Validation error privacy (LD-15).** FastAPI's default 422 body lists, per error, `loc`, `msg`, `type` and also `input` and sometimes `ctx`. `input` echoes the offending value, which can be raw message content, and `msg` for some types quotes the value (for example UUID parse errors). The module registers one handler for `RequestValidationError` on its router with these rules:
 
-- The body keeps the standard shape, `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}`. `loc` and `type` are kept. `msg` is replaced by a fixed text chosen from the `type`, so no submitted value can appear in it.
+- The body keeps the standard shape, `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}`. `msg` is replaced by a fixed text chosen from the `type`, so no submitted value can appear in it. `loc` is rebuilt before it reaches the response or a log: segments that are known schema names (`body`, `path`, `header`, `content`, `request_key`, `activity_id`) and integer indices are kept, and any other segment, such as the name of an unexpected JSON field that a participant chose, is replaced by the fixed placeholder `"<unknown_field>"`. A participant can therefore not smuggle text into the response or the log through a field name.
 - `input`, `ctx`, `url` and the request body are never copied to the response.
 - The credential is read from the `Authorization` header, which is not part of the validated body, and is never echoed. A validation error that involves the `activity_id` path value reports only `loc` and `type`.
-- Operational logs for a validation failure carry the route name, the list of `loc` and `type` pairs and the correlation id only. Never `exc.errors()` with inputs, `exc.body`, the raw request body, headers or the exception text.
+- Operational logs for a validation failure carry the route name, the list of sanitized `loc` and `type` pairs and the correlation id only. Never `exc.errors()` with inputs, `exc.body`, the raw request body, headers or the exception text.
 - The same rule applies to the 401/403/503 bodies and to the handler for unexpected exceptions. No debug mode or framework exception log may print request bodies.
 
 ### Internal components
@@ -1154,7 +1154,7 @@ These are implementation targets from `ui-ux-guidelines.md`. Compliance has not 
 
 - Review Check 5 (17.8) flags records for an occurrence whose condition did not allow AI. Enforcement reads Runtime's copy of `ai_access_allowed`, and Monitoring derives permission from Experiments under the same `definition_ref`. A flagged record therefore signals a defect or a data inconsistency, and it is not a normal case.
 - Records carry no experiment id. Spec 05 isolates experiments through the roster (12.14, 16.8). This design does not add one.
-- There is no Monitoring Design yet. When one appears, check that it groups by `activity_id`, handles `InteractionStoreError`, verifies the participant and occurrence before it reads an empty list as "no messages" (16.2), and states that the chat is mocked (16.14).
+- The Spec 05 Design (PR #15, merged as provisional) groups by `activity_id`, handles `InteractionStoreError`, verifies the participant and occurrence before it reads an empty list as "no messages" (16.2), and states that the chat is mocked (16.14). The final alignment review confirmed this against the Spec 05 gateway table.
 
 ## Correctness Properties
 
@@ -1280,7 +1280,7 @@ Tests use real PostgreSQL, an injected clock, contract-conforming fakes for `par
 | U-6 | Logging. An entry for each technical failure contains no content, credential, identifier or exception text. |
 | U-7 | Turn construction. Odd and even sequences, the same key on both rows, `created_at` order. |
 | U-9 | Validation response shape. For blank, too long, wrong type, missing key, malformed UUID and unknown field, the body is `{"detail": [...]}` with only `loc`, `msg`, `type`. The `msg` is the fixed text of its type. No `input` or `ctx` key exists. A sentinel string placed in the content, in the key and in an unknown field name's value never appears anywhere in the body. |
-| U-10 | Validation logging. A captured log of a validation failure holds route, `loc`/`type` pairs and correlation id, and contains neither the sentinel content, the `Authorization` value, nor the raw body. |
+| U-10 | Validation logging. A captured log of a validation failure holds route, sanitized `loc`/`type` pairs and correlation id, and contains neither the sentinel content, the sentinel field name, the `Authorization` value, nor the raw body. |
 | U-8 | Release scope. An application built with `minimum` has no `/ai-interaction` path in routes or OpenAPI. |
 
 ### Integration tests (PostgreSQL)
@@ -1301,7 +1301,7 @@ Tests use real PostgreSQL, an injected clock, contract-conforming fakes for `par
 | I-12 | Minimum V1 composition. The OpenAPI paths lack the module and a request returns 404. |
 | I-13 | The migration applies cleanly and exactly one head exists (shared CI check). |
 | I-14 | No update or delete path. The module's routes are `GET` and `POST` only, and no service function updates or deletes. |
-| I-16 | Validation privacy end to end. Requests with a sentinel in the message, in a malformed `request_key` and in a malformed `activity_id`, and with a sentinel credential, return 422 or 401 bodies and write log lines that contain none of the sentinels, with no row created and no source call. |
+| I-16 | Validation privacy end to end, through the application as registered (the real handler registration, not a unit call). Requests with a sentinel in the message, in a malformed `request_key`, in a malformed `activity_id`, **in the name of an unknown JSON field**, and with a sentinel credential, return 422 or 401 bodies and write log lines that contain none of the sentinels, with no row created and no source call. The handler registration scope is confirmed with the shared API owner. This test is part of the core gates. |
 | I-15 | Invariant scan after a randomized mixed workload (turns, retries, failures). AP-6 and AP-11 hold. |
 
 ### Frontend tests (Vitest and React Testing Library, only for the logic below)
@@ -1372,10 +1372,10 @@ Not tested in V1: accessibility compliance, load, rate limits, a real model. Kno
 
 | Spec | This design depends on | Status | Items |
 | --- | --- | --- | --- |
-| 01 Experiments | `activity_id` identifies one occurrence of one path (XD-10). The shared UUID alias. No task content flows here. | PR #11 open, changes requested for two other items | None for V1 |
-| 02 Participants | `identify_participant` is a pure check that raises `InvalidCredential` for an invalid or expired credential. `participant_id` is unique and never reused. | PR #13 open and approved as provisional | CS-3 |
-| 03 Runtime | `get_activity_context`. Hosting. The release flag. At most one `in_progress` activity. | PR #12 open, no human review yet | CS-1, CS-2, CS-4, CS-5, CS-7, CS-8 |
-| 05 Monitoring | `list_interactions` | Requirements merged. No Design PR. | CS-6, CF-1 |
+| 01 Experiments | `activity_id` identifies one occurrence of one path (XD-10). The shared UUID alias. No task content flows here. | Design merged (PR #11), provisional | None for V1 |
+| 02 Participants | `identify_participant` is a pure check that raises `InvalidCredential` for an invalid or expired credential. `participant_id` is unique and never reused. | Design merged (PR #13), provisional | CS-3 |
+| 03 Runtime | `get_activity_context`. Hosting. The release flag. At most one `in_progress` activity. | Design merged (PR #12), provisional | CS-1 and CS-8 aligned, CS-2, CS-4, CS-5, CS-7 |
+| 05 Monitoring | `list_interactions` | Design merged (PR #15), provisional | CS-6, CF-1 |
 
 ### Contracts
 
@@ -1393,14 +1393,14 @@ This design changes no contract file. Wording below is proposed for a separate c
 
 | ID | Item | With | Needed |
 | --- | --- | --- | --- |
-| CS-1 | Spec 03 10.25 and its "Chat hosting" section have Runtime label the chat. Spec 04 14.23 has this module label it. Propose that the panel draws the label and Runtime draws none, so the label never appears in an unavailable state. | Spec 03 | Wording alignment |
+| CS-1 | Spec 03 10.25 and its "Chat hosting" section had Runtime label the chat, and Spec 04 14.23 has this module label it. **Aligned in the final cross-spec alignment:** the panel draws the single label and Runtime draws none (JD-6). Spec 03 criterion 10.25 and its design now say so, with Maor's support in PR #12 and PR #14. | Spec 03 | Done |
 | CS-2 | Record that mock responses are owned by this module (option a) in Spec 03 D3 and in `experiment-definition-access` open decision 4. | Spec 03, Spec 01 | Wording alignment |
 | CS-3 | One participant-side credential policy. A bearer header, the shared API layer as the only reader of the stored credential, `sessionStorage` as Spec 03 PA-4 states, and the behavior on an expired credential (a Refusal, then Runtime's re-entry). | Spec 02, Spec 03, shared infrastructure | Joint approval (JD-5) |
 | CS-4 | Runtime states the invariant that a participant has at most one `in_progress` activity, and that `activity_active` turns false at the commit of the confirming submission, while `ended_at` is a receipt time. Criteria 6.2, 6.5 and the overlap analysis rely on this. | Spec 03 | Confirmation |
 | CS-5 | One `release_scope` setting in `core/config.py`, default `minimum`, read by Runtime (payload) and by `main.py` (router). OpenAPI generation and its drift check use `full`. | Spec 03, shared infrastructure | Joint approval (JD-4) |
 | CS-6 | Spec 05 applies the pairing guarantee (16.10), expects no unanswered messages, groups by `activity_id`, handles `InteractionStoreError` and keeps its fallback until the contract is agreed. | Spec 05 | After JD-1 and JD-7 |
 | CS-7 | The hosting mechanism of JD-3 and a note in `structure.md` that a feature may export one component. | Spec 03, shared steering | Joint approval |
-| CS-8 | `get_activity_context(participant_id, activity_id)` takes no session in the Spec 03 Design while the Spec 01 and Spec 02 Designs pass a session first. The gateway absorbs either, but one convention is needed. | Spec 03, shared-conventions | Alignment |
+| CS-8 | `get_activity_context` took no session in the Spec 03 Design while the Spec 01 and Spec 02 Designs pass a session first. **Aligned in the final cross-spec alignment:** every provider read function takes the caller's `Session` first (`shared-conventions.md`, decision 9), and the Spec 03 Design now shows `get_activity_context(db, participant_id, activity_id)`. | Spec 03, shared-conventions | Done in the Provisional contract text. Joint approval of the contract is pending. |
 
 ## Proposed Requirement Changes
 
@@ -1456,8 +1456,8 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 
 | ID | Decision | Status | Affects |
 | --- | --- | --- | --- |
-| JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Conditional: Yehli prefers it (PR #10). Spec 05 OD-9 recommends otherwise. XD-9 is open. | Spec 04, Spec 05, contract |
-| JD-2 | A request authorized at receipt is stored. Nothing is served after authorization fails. | Conditional (XD-8, provisional direction) | Spec 03, Spec 04, Spec 05 |
+| JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Provisional contract. Spec 05 OD-9 is superseded for synthetic data. Contract approval is pending, and research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
+| JD-2 | A request authorized at receipt is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
 | JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Unresolved (OD-11). Matches Spec 03 PA-21. | Spec 03, Spec 04, `structure.md` |
 | JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Proposal (C2, Spec 03 PA-13) | Shared infrastructure |
 | JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Proposal (OD-14, Spec 03 PA-4, Spec 02 DD-3) | Specs 02, 03, 04 |
@@ -1482,7 +1482,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | LD-12 | The advisory lock timeout is a setting, default 3 seconds. |
 | LD-13 | The read transaction ends before the source call. The source runs outside any transaction. |
 | LD-14 | Logs hold a reason code, an exception class name and a correlation id only. |
-| LD-15 | A module-level `RequestValidationError` handler keeps the standard 422 shape, replaces `msg` with a fixed per-type text, drops `input` and `ctx`, and logs only `loc`, `type` and the correlation id. |
+| LD-15 | A module-level `RequestValidationError` handler keeps the standard 422 shape, replaces `msg` with a fixed per-type text, drops `input` and `ctx`, rebuilds `loc` from known schema segments and integer indices with a fixed placeholder for any untrusted field name, and logs only the sanitized `loc`, `type` and the correlation id. |
 
 ### Research decisions (supervisors)
 
@@ -1501,7 +1501,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 
 | ID | Conflict | Needed to resolve |
 | --- | --- | --- |
-| CF-1 | Atomic turns (Spec 04 OD-2 and OD-3, Yehli in PR #10) against Spec 05 OD-9, which asks that an accepted participant message stay recorded without a response. Requirements 16.9 to 16.12 of Spec 05 are neutral. | A joint decision on JD-1 and, for real data, RD-2 |
+| CF-1 | Atomic turns (Spec 04 OD-2 and OD-3) against the earlier Spec 05 OD-9 recommendation that an accepted participant message stay recorded without a response. **Resolved for synthetic Full V1 in the final alignment:** Maor, who owns Spec 05, favors atomic pairs (PR #14 review), as does Yehli (PR #10). Requirements 16.9 to 16.12 of Spec 05 are neutral. | Contract approval. For real data, RD-2 |
 | CF-2 | Two specs require the mocked-chat label (Spec 03 10.25, Spec 04 14.23). | JD-6 |
 | CF-3 | Spec 03 4.2 says Runtime must not expose a chat endpoint, which is a Spec 04 matter, and Spec 04 1.1 covers it. | Wording alignment only |
 | CF-4 | A frontend import from `runtime` to `ai-interaction` is not covered by `structure.md` or the backend direction list. | JD-3, CS-7 |

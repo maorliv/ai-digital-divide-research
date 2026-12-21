@@ -415,7 +415,7 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.24 IF any of the three conditions in Requirement 10.16 does not hold, THEN THE Runtime Module SHALL NOT display AI chat history or content.
 
-10.25 WHILE operating in Full V1 scope, THE Runtime Module SHALL label the chat as a mocked, synthetic chat in the activity views that include it, SHALL NOT show that label or any chat element in an activity where `ai_access_allowed` is false, and SHALL keep the Hebrew right-to-left layout, keyboard operation and focus indicators of Requirements 10.2, 10.11 and 10.13.
+10.25 WHILE operating in Full V1 scope, THE chat component provided by the `ai_interaction` module SHALL display the single Hebrew label that marks the chat as mocked and synthetic (Spec 04 criterion 14.23), THE Runtime Module SHALL mount the component only where chat is available under Requirement 4.4 and SHALL NOT draw a second label, SHALL NOT show that label or any chat element in an activity where `ai_access_allowed` is false, and SHALL keep the Hebrew right-to-left layout, keyboard operation and focus indicators of Requirements 10.2, 10.11 and 10.13 for the host region (alignment edit: one owner of the label).
 
 10.26 THE Runtime Module SHALL provide one editable free-text answer entry for every task variant, because `experiments` stores no response type (Spec 01, criterion 6.7), and SHALL keep the answer entry otherwise identical in all conditions (Requirement 10.3). Yehli supported a common free-text editor in his PR 7 review.
 

@@ -3,7 +3,7 @@
 **Status:** Provisional
 **Owner:** `participants`
 **Consumers:** `runtime` (entry, assignment, lock), `ai_interaction` (participant identification), `monitoring` (participant listing)
-**V1 scope:** Minimum V1 and Full V1. Researcher cancellation is a Full V1 proposal. Every cancellation clause below applies only where cancellation is in the release.
+**V1 scope:** Minimum V1 and Full V1. Researcher cancellation is a Full V1 proposal that both developers recommend to defer, and the Spec 02 Design does not build it (DD-4). Every cancellation clause below is a seam that applies only if a later joint decision puts cancellation in the release.
 
 Operation names and shapes are logical, not final code. See `shared-conventions.md` for identifiers, errors, DTOs and absent versus empty.
 
@@ -19,27 +19,27 @@ Operations and fields marked *proposed* were drafted for the cross-spec alignmen
 | `identify_participant` | read | `runtime`, `ai_interaction` | `credential` | `participant_id` |
 | `get_assignment` | read | `runtime` | `participant_id` | `experiment_id`, `assigned_path_id`, `definition_ref`, `locked` |
 | `lock_assignment` | **write** | `runtime` | `participant_id` | The locked assignment: `experiment_id`, `assigned_path_id`, `definition_ref` |
-| `list_participants` (changed, proposed) | read | `monitoring` | `experiment_id` | Per participant, in a deterministic order: `participant_id`, `participant_code`, and for an assigned participant `assigned_path_id` with the stored `definition_ref`. Where cancellation is in the release, also a `cancelled` indicator. |
+| `list_participants` (changed, proposed) | read | `monitoring` | `experiment_id` | Per participant, ordered by creation time and then `participant_id`: `participant_id`, `participant_code`, and for an assigned participant `assigned_path_id` with the stored `definition_ref`. Where cancellation is in the release, also a `cancelled` indicator. |
 
 Creating a participant and creating, changing or removing an assignment are researcher actions inside `participants`. So are cancellation and the combined creation with an assignment. They are not cross-module operations.
 
 ### Behavior and invariants
 
 - **Identity.** Participants are identified by a pseudonymous code and an opaque `participant_id`. A `participant_id` is unique across all experiments, is never reused, and belongs to exactly one experiment. A code is unique across all experiments and resolves to one participant without the experiment as input. No other identifying data crosses this boundary. `runtime` stores only `participant_id` and never queries `participants` tables.
-- **Credential.** The `credential` is opaque to every consumer. Only `resolve_entry` issues it, and only for a participant who exists, has an assignment and is not cancelled. Consumers pass it back unchanged on every later participant request. `identify_participant` returns the participant it identifies and nothing else. It does not prove an assignment, a lock or that the participant is not cancelled, and it grants no activity access. Activity access is decided per request by `runtime` from the assignment and its lock. Reassignment, unassignment and cancellation do not invalidate a credential, and a later entry does not invalidate an earlier one. Form, lifetime and protection against guessing are open decision 1.
+- **Credential.** The `credential` is opaque to every consumer and carries identity only. Only `resolve_entry` issues it, and only for a participant who exists, has an assignment and is not cancelled. Consumers pass it back unchanged on every later participant request. `identify_participant` returns the participant it identifies and nothing else. It does not prove an assignment, a lock or that the participant is not cancelled, and it grants no activity access. Activity access is decided per request by `runtime` from the assignment and its lock. Reassignment, unassignment and cancellation do not invalidate a credential, and a later entry does not invalidate an earlier one. Form, lifetime and protection against guessing are open decision 1.
 - **Assignment writes.** `participants` stores the path the researcher requested and only the `definition_ref` returned by `commit_assignment` (`experiment-definition-access.md`), in the same unit of work as the assignment, for a first assignment and for every reassignment. The researcher sees a freeze warning before the first assignment of an experiment that is not frozen. Repeating an assignment whose result already holds returns the current state as a success.
-- **Combined creation.** When a researcher creates a participant and assigns a path in one action on an experiment that is not frozen, the warning comes first, and cancelling it creates nothing. A later assignment failure leaves the created record and its code in place, unassigned.
+- **Combined creation.** When a researcher creates a participant and assigns a path in one action on an experiment that is not frozen, the warning comes first, and cancelling it creates nothing. The creation and the assignment are separate transactions with separate outcomes. A confirmed creation keeps its record, identifier and code whatever the assignment does. After a refused assignment the record is in the state that its confirmed commits left, which is unassigned unless another action assigned or locked it in between. An assignment outcome whose commit is unknown is reported as unknown and never as failed or unassigned. An unknown creation outcome asserts no record, starts no assignment, and is reconciled by repeating the same creation request (same request identifier and requested path).
 - **Unassigned participant.** `resolve_entry`, `get_assignment` and `lock_assignment` raise `NoAssignment`. Entry returns no credential. A participant who exists but is unassigned cannot start.
-- **Lock.** `runtime` calls `lock_assignment` when the participant asks to start the first activity, never at entry. The call is idempotent and returns the same values on repetition, including after a failure in `runtime`.
+- **Lock.** `runtime` calls `lock_assignment` when the participant asks to start the first activity, never at entry. The call takes no caller session. `participants` commits it in its own short transaction before it returns, and `runtime` holds no local row lock while it calls (`shared-conventions.md`, decision 9). The call is idempotent and returns the same values and the same stored lock time on repetition, including after a failure in `runtime`.
 - **Serialization.** A lock and a reassignment, unassignment or cancellation of the same participant are applied one after the other, and no acknowledged action contradicts the final state:
   - If a reassignment is applied first, the lock succeeds and returns the reassigned values. Callers use those values, not an earlier `resolve_entry` or `get_assignment` result.
   - If an unassignment is applied first, the lock raises `NoAssignment`, so the start is blocked.
   - Where cancellation is in the release, a cancellation applied first makes the lock raise `ParticipantCancelled`.
   - If the lock is applied first, the competing change is rejected with `AssignmentLocked` and the locked assignment is unchanged.
   - How this is achieved is an implementation detail of `participants`.
-- A failure of `runtime` to load the path after an acknowledged lock leaves the assignment locked. A lock does not show that an activity started.
+- A failure of `runtime` to load the path after an acknowledged lock leaves the assignment locked, and the retry returns the same values. A lock does not show that an activity started.
 - **Cancellation (proposed).** `ParticipantCancelled` is raised by `resolve_entry`, `get_assignment` and `lock_assignment` for a cancelled participant, whether or not an assignment exists, and takes precedence over `NoAssignment` and over any stored assignment values. `identify_participant` keeps recognizing a credential issued earlier. Entry and the lock refuse it. `list_participants` shows the `cancelled` indicator. Cancellation after a lock is refused. Withdrawal by a participant is a separate fact owned by `runtime`.
-- **Listing.** `list_participants` carries no lock field. A known experiment with no participants returns an empty list. An unknown experiment raises `ExperimentNotFound`, which `participants` establishes through `get_assignment_preview` (`experiment-definition-access.md`). `assigned_path_id` and `definition_ref` are absent together for an unassigned participant, and present together otherwise. Whether a cancelled participant keeps them is open decision 4.
+- **Listing.** `list_participants` carries no lock field and no status field. A known experiment with no participants returns an empty list. An unknown experiment raises `ExperimentNotFound`, which `participants` establishes through `get_assignment_preview` (`experiment-definition-access.md`). Because the preview can raise `ExperimentBusy`, so can the listing. It is a failed read and never an empty list, and `monitoring` treats it as an unavailable roster. `assigned_path_id` and `definition_ref` are absent together for an unassigned participant, and present together otherwise. Whether a cancelled participant keeps them is open decision 4.
 
 ### Failure cases
 
@@ -49,18 +49,20 @@ Creating a participant and creating, changing or removing an assignment are rese
 - `InvalidCredential`: the credential is not recognized.
 - `ParticipantNotFound`: unknown `participant_id` in `get_assignment` or `lock_assignment`.
 - `ExperimentNotFound`: unknown `experiment_id` in `list_participants`.
+- `ExperimentBusy` (proposed, from `experiment-definition-access.md`): `list_participants` could not establish a snapshot for its existence check. Retryable.
 - `AssignmentLocked`: raised inside `participants` when a researcher action is attempted after the lock.
 
 ## Proposed decisions
 
 - One active assignment per participant in V1.
-- `participants` owns participant identification for requests after entry, for `runtime` and `ai_interaction` alike.
+- `participants` owns participant identification for requests after entry, for `runtime` and `ai_interaction` alike. A consumer never issues, parses, validates or stores a credential. An invalid, missing or expired credential denies access, and re-entry and the resumption of saved progress belong to `runtime`.
+- A participant code is a string of six ASCII digits in V1, drawn from a cryptographic source. A malformed code and an unknown code are not told apart.
 - `lock_assignment` and `commit_assignment` are the only cross-module writes (`shared-conventions.md`).
 
 ## Open decisions
 
-1. Form and lifetime of the credential, and protection against code guessing, bounded by the V1 access-control scope in `release-scope.md`. Real participants need a production decision.
-2. Whether `lock_assignment` and the caller's own writes share one transaction (`shared-conventions.md`, open decision 2). Exclusivity above is required either way.
+1. Form and lifetime of the credential, and protection against code guessing, bounded by the V1 access-control scope in `release-scope.md`. Working assumption for synthetic V1 only, which Yehli supported in the reviews of PR #10 and PR #13: an HMAC-signed, identity-only credential valid for 24 hours, with no table and no revocation (Spec 02, DD-3), kept by the participant client in `sessionStorage` under code that `runtime` and the shared API layer own (Spec 03, PA-4). V1 limits no entry attempts by code. That limit belongs to the `runtime` entry route or to shared infrastructure, no spec has accepted it yet, and it is required before any real participant (Spec 02, DD-5). Real participants need a production decision.
+2. Resolved in `shared-conventions.md`, decision 9: the lock commits its own transaction, and the assignment write is one `participants` transaction. Pending the approval of both contracts.
 3. Whether a locked assignment may ever be released, for example for a technical failure before any participation. Not allowed unless a research-protocol decision says so.
 4. Whether a cancelled participant keeps its assigned path in the listing (Spec 02, OD-7).
-5. Whether cancellation and bulk creation are in the release at all (Spec 02, OD-14).
+5. Cancellation and bulk creation. Both developers recommend deferring them (Yehli in PR #8, PR #10 and PR #13, and Maor in Spec 02, DD-4), and the Spec 02 Design does not build them. Their requirement text stays a Full V1 proposal until `docs/release-scope.md` is updated jointly (Spec 02, OD-14).

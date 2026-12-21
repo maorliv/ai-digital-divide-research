@@ -400,7 +400,7 @@ How to read this document:
 
 #### Acceptance Criteria
 
-18.1 WHEN the Participants Module requests the Assignment Preview of an experiment, THE Experiments Module SHALL return the experiment identifier, whether it is a Frozen Experiment, the Assignment Confirmation of its entire current definition and, for every path, whether it is Assignable and every issue of that path with its Reason Code and the `activity_id` and position of each affected activity.
+18.1 WHEN the Participants Module requests the Assignment Preview of an experiment, THE Experiments Module SHALL return the experiment identifier, whether it is a Frozen Experiment, the Assignment Confirmation of its entire current definition and, for every path in a deterministic order (creation time, then identifier), the path identifier, the path name, whether it is Assignable and every issue of that path with its Reason Code and the `activity_id` and position of each affected activity. All of these values SHALL describe one consistent state of the experiment, covering both its definition content and its frozen state. IF the Experiments Module cannot establish such a state, THEN it SHALL return a retryable busy error and no preview data (alignment edit, Spec 02 DD-2, Spec 01 U-4 and U-21).
 
 18.2 IF the experiment does not exist, THEN THE Experiments Module SHALL raise an experiment-not-found error.
 
@@ -410,7 +410,7 @@ How to read this document:
 
 18.5 THE Experiments Module SHALL derive the issues of the Assignment Preview from the same rules as the Validation Report (criterion 10.3).
 
-18.6 WHERE the data of criteria 2.1, 2.3 and 2.4 suffices for the Researcher Interface to show the frozen indication, the paths and their issues, a design MAY reuse it for display. The Assignment Preview remains the only source of the Assignment Confirmation and of the existence check for the Participants Module.
+18.6 WHERE the data of criteria 2.1, 2.3 and 2.4 suffices for a display other than the Freeze Warning, a design MAY reuse it. The Assignment Preview remains the only source of the Freeze Warning (frozen indication, path names, issues), of the Assignment Confirmation and of the existence check for the Participants Module (alignment edit: Spec 02 criterion 4.9).
 
 ## Edge Cases
 

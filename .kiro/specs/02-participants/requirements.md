@@ -99,13 +99,13 @@ The study compares how access to an LLM chat affects task performance between gr
 
 1.7 IF the requested experiment does not exist, THEN THE Participants Module SHALL reject the request with a not-found error and persist nothing.
 
-1.8 IF the creation succeeds and the immediate assignment fails for any reason, THEN THE Participants Module SHALL keep the Participant Record with its identifier and code as Unassigned and SHALL leave the freeze state of the experiment as it was before the request.
+1.8 IF the creation succeeds and the immediate assignment is refused or its commit outcome is unknown, THEN THE Participants Module SHALL keep the Participant Record with its identifier and code, SHALL leave it in the state that its confirmed commits left (Unassigned unless another action assigned or locked it in between), and, WHEN the assignment is a confirmed rollback, SHALL leave the freeze state of the experiment as it was before the request. WHEN the commit outcome is unknown, THE Participants Module SHALL NOT state that the participant is unassigned, that the assignment failed or that nothing changed (alignment edit after the PR 13 review).
 
 1.9 WHEN a Researcher retries the assignment of a participant created under criterion 1.8, THE Participants Module SHALL use the existing Participant Record and SHALL NOT create another one.
 
 1.10 WHILE a participant is Unassigned, THE Participants Module SHALL prevent that participant from starting participation, as specified in Requirements 10 and 11.
 
-1.11 IF the creation succeeds and the immediate assignment fails for any reason, THEN THE Participants Module SHALL return a result that identifies the created participant and states the reason the assignment failed.
+1.11 IF the creation succeeds and the immediate assignment is refused or its commit outcome is unknown, THEN THE Participants Module SHALL return a result that identifies the created participant and reports the creation outcome separately from the assignment outcome, stating the reason when the assignment was refused and that the outcome is not known when it was not confirmed.
 
 1.12 WHEN a Researcher requests the creation of a participant together with a path in an experiment that is not a Frozen Experiment, THE Researcher Interface SHALL show the Freeze Warning before the Participant Record is created, and WHEN the Researcher cancels it, THE Participants Module SHALL create no record.
 
@@ -175,9 +175,9 @@ The study compares how access to an LLM chat affects task performance between gr
 
 4.7 IF the requested path belongs to an experiment other than the participant's experiment, THEN THE Participants Module SHALL NOT persist the assignment and SHALL NOT cause any experiment to become a Frozen Experiment.
 
-4.8 IF the server finds that the requested path is not Assignable, THEN THE Researcher Interface SHALL show a Hebrew message that states the reason and SHALL refresh the displayed path eligibility.
+4.8 IF the server finds that the requested path is not Assignable, THEN THE Researcher Interface SHALL show a Hebrew message that states the reason and SHALL refresh the displayed path eligibility from a new Assignment Preview.
 
-4.9 THE Researcher Interface SHALL obtain the frozen indication, the paths and every issue of each path from the data of Spec 01 (its researcher-facing experiment data or its Assignment Preview), SHALL show the Researcher every issue of a path, and SHALL NOT duplicate the eligibility rules of Spec 01.
+4.9 THE Researcher Interface SHALL obtain the frozen indication, the path names, the paths, every issue of each path and the Assignment Confirmation of the Freeze Warning from one Assignment Preview response and from no other read, SHALL show the Researcher every issue of a path, and SHALL NOT duplicate the eligibility rules of Spec 01 (alignment edit: the warning and its confirmation must describe one state of the definition). WHEN the Assignment Preview is reported as busy, THE Researcher Interface SHALL show a retry message, SHALL show no warning, issue or confirmation from older data and SHALL NOT send an assignment request.
 
 4.10 THE Participants Module SHALL state to the Researcher, as the server-side reason for a refusal, the single Reason Code that the Assignment Commit returns, while the Researcher sees all issues of the path under criterion 4.9.
 
@@ -467,7 +467,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 14.3 WHEN a participant is created, THE Researcher Interface SHALL show the Participant Code.
 
-14.4 WHEN creation succeeds and the immediate assignment fails, THE Researcher Interface SHALL tell the Researcher in Hebrew that the participant was created and SHALL state why the assignment failed.
+14.4 WHEN creation succeeds and the immediate assignment is refused or its outcome is unknown, THE Researcher Interface SHALL tell the Researcher in Hebrew that the participant was created and SHALL state why the assignment was refused, or that its outcome is not known.
 
 14.5 WHEN the server refuses a request, THE Researcher Interface SHALL show a Hebrew message through the shared error-handling mechanism.
 
@@ -483,7 +483,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 14.11 WHEN the server refuses a request with the locked-assignment refusal, THE Researcher Interface SHALL refresh the displayed participant state.
 
-14.12 WHEN creation succeeds and the immediate assignment fails, THE Researcher Interface SHALL offer a way to retry the assignment for the same record.
+14.12 WHEN creation succeeds and the immediate assignment is refused or its outcome is unknown, THE Researcher Interface SHALL offer the explicit assignment action for the same record and SHALL NOT repeat the creation request to retry the assignment.
 
 ### Requirement 15: Data handling and privacy
 
@@ -534,7 +534,7 @@ Each edge case lists the criteria that cover it. "Open" marks a case that the ag
 | # | Edge case | Expected behavior | Criteria |
 | --- | --- | --- | --- |
 | E1 | Participant created without a path | Unassigned record with a code. Entry is refused until a path is assigned. The experiment is not frozen. | 1.1, 1.5, 10.3 |
-| E2 | Creation succeeds, immediate assignment fails | The record, identifier and code remain Unassigned. The freeze state is unchanged. The researcher is told why and can retry. | 1.8, 1.9, 1.11, 14.4, 14.12 |
+| E2 | Creation succeeds, immediate assignment is refused or unknown | The record, identifier and code remain, in the state its confirmed commits left. A confirmed rollback leaves the freeze state unchanged. An unknown outcome is reported as unknown. The researcher is told why or that the outcome is unknown, and can retry the assignment explicitly. | 1.8, 1.9, 1.11, 14.4, 14.12 |
 | E3 | Researcher cancels the Freeze Warning | Nothing is assigned. The freeze state is unchanged. | 5.5 |
 | E4 | Every path is Assignable and the experiment is not frozen | The Freeze Warning is still shown. For a Frozen Experiment no warning is required, whether or not every path is Assignable. | 5.3, 5.7 |
 | E5 | Only another path changed after the warning was shown | The assignment is stopped and a fresh confirmation is required. | 5.8, 5.9, 5.12 |

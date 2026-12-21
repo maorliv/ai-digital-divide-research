@@ -71,7 +71,7 @@ All interfaces and behaviors described here must remain consistent with those co
 
 1.3 IF `resolve_entry` raises `NoAssignment` (the participant exists, is not cancelled and has no assigned path), THEN THE Runtime Module SHALL reject the entry request with a distinct no-path-assigned error, SHALL hold no credential for that participant and SHALL NOT proceed toward locking or activity presentation. The contract never returns an entry result without `assigned_path_id`. An assignment that exists but is not yet locked (`locked: false`) is a valid pre-participation state and SHALL NOT be treated as a missing assignment. WHERE researcher cancellation is included in the release, IF `resolve_entry` raises `ParticipantCancelled`, THEN THE Runtime Module SHALL reject the entry request with a distinct entry-refused error and SHALL NOT proceed (alignment edit).
 
-1.4 WHEN a participant requests to begin their first activity, THE Runtime Module SHALL call `lock_assignment` on the `participants` module regardless of whether the assignment is already locked, and SHALL use exclusively the `experiment_id`, `assigned_path_id`, and `definition_ref` values returned by that call for all subsequent processing.
+1.4 WHEN a participant requests to begin their first activity, THE Runtime Module SHALL call `lock_assignment` on the `participants` module regardless of whether the assignment is already locked, and SHALL use exclusively the `experiment_id`, `assigned_path_id`, and `definition_ref` values returned by that call for all subsequent processing. Runtime SHALL store the returned `locked_at` as it is and SHALL NOT generate its own lock time.
 
 1.5 WHEN `lock_assignment` returns successfully, THE Runtime Module SHALL retrieve the full execution path from `experiments` by calling `get_execution_path` with the `assigned_path_id` and `definition_ref` returned by `lock_assignment`, and store the resulting activity list as the authoritative sequence for the session.
 
@@ -415,11 +415,11 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.24 IF any of the three conditions in Requirement 10.16 does not hold, THEN THE Runtime Module SHALL NOT display AI chat history or content.
 
-10.25 WHILE operating in Full V1 scope, THE Runtime Module SHALL label the chat as a mocked, synthetic chat in the activity views that include it, SHALL NOT show that label or any chat element in an activity where `ai_access_allowed` is false, and SHALL keep the Hebrew right-to-left layout, keyboard operation and focus indicators of Requirements 10.2, 10.11 and 10.13.
+10.25 WHILE operating in Full V1 scope, THE chat component provided by the `ai_interaction` module SHALL display the single Hebrew label that marks the chat as mocked and synthetic (Spec 04 criterion 14.23), THE Runtime Module SHALL mount the component only where chat is available under Requirement 4.4 and SHALL NOT draw a second label, SHALL NOT show that label or any chat element in an activity where `ai_access_allowed` is false, and SHALL keep the Hebrew right-to-left layout, keyboard operation and focus indicators of Requirements 10.2, 10.11 and 10.13 for the host region (alignment edit: one owner of the label).
 
 10.26 THE Runtime Module SHALL provide one editable free-text answer entry for every task variant, because `experiments` stores no response type (Spec 01, criterion 6.7), and SHALL keep the answer entry otherwise identical in all conditions (Requirement 10.3). Yehli supported a common free-text editor in his PR 7 review.
 
-Criteria 10.16 and 10.21 to 10.24 follow the responsibility split of Spec 04 (A-4, A-5; `docs/open-decisions.md`, XD-7): Runtime owns the activity view and chat eligibility, and AI Interaction owns the chat component, history retrieval and per-request enforcement. Yehli supported this split in [the PR 5 discussion](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4993070052). The frontend hosting mechanism and the history endpoint remain design matters (D5; Spec 04 OD-11), and final cross-module approval is pending.
+Criteria 10.16 and 10.21 to 10.24 follow the responsibility split of Spec 04 (A-4, A-5; `docs/open-decisions.md`, XD-7): Runtime owns the activity view and chat eligibility, and AI Interaction owns the chat component, history retrieval and per-request enforcement. Yehli supported this split in [the PR 5 discussion](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4993070052). The frontend hosting mechanism and the history endpoint follow the working decision JD-3 (D5; Spec 04 OD-11), and final cross-module approval is pending.
 
 ---
 
@@ -561,6 +561,26 @@ Not decided by these criteria, with recommended approaches for review under the 
 
 15.9 THE Runtime Module SHALL keep the base completion message of Requirements 2.6 and 10.10 independent of Requirements 12 to 15, of researcher-configured content and of the approval of those requirements.
 
+### Requirement 16: Interactive Mobile-Plan Task Presentation (mandatory Full V1)
+
+**Status:** Mandatory Full V1 deliverable, a working engineering decision by Maor, recorded in `docs/release-scope.md`. It depends on the typed content of Spec 01 Requirement 19, which stays Provisional until both leads approve the contract. Layout details are in the Design ("Interactive Mobile-Plan Task Presentation"). Concrete stimulus text needs research approval before real use.
+
+**User Story:** As a participant, I want to compare two mobile-plan offers and read their details, so that I can complete the task.
+
+#### Acceptance Criteria
+
+16.1 WHEN the current activity has typed content of type `mobile_plan`, THE Runtime Module SHALL present the two offers as cards and, per offer, a details dialog with four tabs in a fixed order (plan details, domestic browsing, clarifications, countries) with fixed Hebrew labels.
+
+16.2 THE Runtime Module SHALL present the countries tab as a scrollable list without search, and SHALL show an empty tab with one fixed neutral Hebrew line.
+
+16.3 THE Runtime Module SHALL keep the dialog and tab state local to the browser, SHALL NOT record which tab or offer a participant opened, and SHALL keep offer text selectable.
+
+16.4 THE Runtime Module SHALL present the task identically in every condition and independently of `ai_access_allowed` and of chat availability.
+
+16.5 THE Runtime Module SHALL keep the dialog operable by keyboard with a focus trap, visible focus and right-to-left tab behavior, following `ui-ux-guidelines.md`.
+
+16.6 IF the typed content is malformed, or its `task_type` or `schema_version` has no presentation, THEN THE Runtime Module SHALL start no activity, SHALL return a content-unavailable error and SHALL NOT substitute plain text.
+
 ---
 
 ## Accepted Decisions
@@ -571,7 +591,7 @@ Decisions agreed by both developers that apply to this provisional baseline. The
 | --- | --- | --- | --- | --- |
 | AD-1 | V1 measures activity execution time using authoritative server-side timestamps. Active time-limit enforcement and scheduled timeout evaluation for enforcing time limits are deferred to V2. Future design should accommodate time-limit enforcement without implementing it in V1. The activity states, including `timed_out`, and the data-integrity obligations that apply when a state is reached are unchanged. This resolves the time-limit enforcement and scheduled timeout evaluation portions of B7. | The academic document assigns FR-24 (time-limit enforcement) to V2, as recorded in this spec. V1 requires consistent measurement and not enforcement (`release-scope.md`). Deferral limits V1 scope without removing states or measurement. | Maor's confirmation in [PR #4 comment](https://github.com/maorliv/ai-digital-divide-research/pull/4#issuecomment-7865005872). Yehli's explicit approval, as stated by the developer. | 3.8, 3.13, 3.16, 7.2, 7.10 |
 
-**Shared-document alignment required.** `docs/release-scope.md` does not yet state AD-1. It needs alignment through a coordinated shared-document update under `development-workflow.md`. That update is not made by this spec.
+**Shared-document alignment required.** `docs/release-scope.md` now states AD-1 as a working decision, made in the shared-document update of PR #16 and not by this spec. Both developers still have to approve that shared-document change.
 
 Proposed clause (also in `docs/open-decisions.md`, XD-14) for `docs/release-scope.md`, under "Deferred from V1". It needs joint approval and is not applied by the alignment PR, because that file is outside its joint exception:
 
@@ -915,7 +935,7 @@ Coverage values: baseline, partial, proposed, deferred, cross-cutting, or shared
 
 ### Flagged inconsistencies (not resolved here)
 
-- `docs/release-scope.md` does not yet state the agreed deferral of time-limit enforcement and scheduled timeout evaluation to V2 (AD-1). It needs alignment through a coordinated shared-document update, which this spec does not make. The deferral of automatic abandonment detection remains a proposal (PD-1, B7).
+- `docs/release-scope.md` now states the deferral of time-limit enforcement and scheduled timeout evaluation to V2 (AD-1) as a working decision in the PR #16 update, which still needs both developers' approval. The deferral of automatic abandonment detection remains a proposal (PD-1, B7).
 - The academic document (section 2.10.1) assigns FR-23, FR-25, and FR-31 to V2, while subsequent V1 planning establishes partial V1 coverage of each. `docs/release-scope.md` does not list these requirements by number. The partial-coverage scope needs joint confirmation and, if needed, a `release-scope.md` update.
 - FR-31 is mapped to Requirements 2.9 and 3.9, while `docs/release-scope.md` lists robust recovery and autosave for V2. Only persisted-state restoration is claimed as V1 baseline.
 - No contract defines participant-facing AI chat-history retrieval (D5).

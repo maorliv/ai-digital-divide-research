@@ -30,11 +30,11 @@ How to read this document:
 | Task | A research activity type (for example comparing cellular plans), belonging to exactly one experiment. It has a name and an optional Task Description. It is not a development task. |
 | Task Description | Optional researcher-facing text that describes a Task. It is never part of Variant Content and is never shown to participants. |
 | Task Variant | A specific version of a task, belonging to exactly one task. It holds all participant-facing content of that task version. |
-| Variant Content | The plain-text content of a Task Variant presented to a participant: participant instructions, an optional scenario and optional source materials. |
+| Variant Content | Participant instructions, a scenario and content specific to the task type. For `plain_text`, the scenario and source materials are optional. For `mobile_plan`, the scenario and two offers are required for assignability (19.2–19.3). |
 | Condition | An experimental condition applied to an activity. In V1 it is either AI access or no AI access and carries an `ai_access_allowed` flag. |
 | Activity | One step of one Execution Path. It refers to at most one Task Variant and one Condition while a Draft, and has a position. Its `activity_id` is not shared with any other path. |
 | Execution Path | A linear, ordered sequence of Activities. A Researcher may define several per Experiment. |
-| Draft | Definition content saved while incomplete. A blank name is not a Draft state and is rejected under criterion 1.3. Only missing required content other than a name makes a definition incomplete: participant instructions, or the variant or Condition selection of an activity. Missing optional content (Task Description, scenario, source materials) never makes a definition incomplete. An incomplete definition is not invalid. |
+| Draft | Definition content saved while incomplete. A blank name is not a Draft state and is rejected under criterion 1.3. Missing required Variant Content (6.8, 19.3) or a missing variant or Condition selection for an activity makes a definition incomplete. Missing optional content does not. An incomplete definition is not invalid. |
 | Invalid Reference | A reference to an entity that does not exist or belongs to a different experiment. It is invalid, not merely incomplete. |
 | Validation Error | A rejection of a request because its input breaks a field rule (blank name, duplicate name, text over its maximum length, Invalid Reference). It identifies the field and the rule broken, uses the standard FastAPI `detail`/422 shape and changes nothing. |
 | Read-Only Rejection | A rejection of a change request because the target experiment is a Frozen Experiment. It is a different error from a Validation Error and changes nothing. |
@@ -164,7 +164,7 @@ How to read this document:
 
 #### Acceptance Criteria
 
-6.1 WHEN a Researcher creates a task variant with a non-blank name for a task of an experiment that is not a Frozen Experiment, THE Experiments Module SHALL persist its Variant Content (participant instructions, scenario and source materials).
+6.1 WHEN a Researcher creates a task variant with a non-blank name for a task of an experiment that is not a Frozen Experiment, THE Experiments Module SHALL persist its Variant Content according to the task type (13.5, 19.2).
 
 6.2 WHEN a Researcher edits a task variant of an experiment that is not a Frozen Experiment, THE Experiments Module SHALL persist the change.
 
@@ -174,17 +174,17 @@ How to read this document:
 
 6.5 THE Experiments Module SHALL store Variant Content without any Condition attribute, so that a variant's content is independent of the AI-access condition assigned to it.
 
-6.6 THE Experiments Module SHALL store and return Variant Content as plain text exactly as entered, including line breaks and Hebrew and mixed-direction text.
+6.6 THE Experiments Module SHALL store and return each text field of Variant Content as plain text exactly as entered, including line breaks and Hebrew and mixed-direction text.
 
 6.7 THE Experiments Module SHALL NOT store a response type, file-upload setting or time limit for a task variant in V1.
 
-6.8 IF a task variant has blank participant instructions, THEN THE Experiments Module SHALL accept it as a Draft and SHALL include it as incomplete variant content in the Validation Report of every path that uses it.
+6.8 IF a task variant has blank participant instructions or fails the `mobile_plan` completeness rule in 19.3, THEN THE Experiments Module SHALL accept it as a Draft and SHALL include it as incomplete variant content in the Validation Report of every path that uses it.
 
 6.9 IF a task variant name equals the name of another variant of the same task after trimming surrounding whitespace and ignoring letter case, THEN THE Experiments Module SHALL reject the request with a Validation Error that identifies the name field.
 
 6.10 THE Experiments Module SHALL accept the same variant name in different tasks.
 
-6.11 THE Experiments Module SHALL NOT treat missing optional content (Task Description, scenario or source materials) as an issue of a task variant or of a path that uses it.
+6.11 THE Experiments Module SHALL NOT treat a missing Task Description or other optional fields as an issue of a task variant or of a path that uses it. For `plain_text`, scenario and source materials are optional. For `mobile_plan`, a scenario is required for assignability (19.3) and source materials do not apply.
 
 ### Requirement 7: AI-access conditions
 
@@ -250,7 +250,7 @@ How to read this document:
 
 9.8 IF an activity of a path holds an Invalid Reference, THEN THE Experiments Module SHALL treat the code `REFERENCE_INVALID` as applicable to the path.
 
-9.9 IF a task variant used by a path has blank participant instructions, THEN THE Experiments Module SHALL treat the code `VARIANT_CONTENT_INCOMPLETE` as applicable to the path.
+9.9 IF a task variant used by a path is incomplete under 6.8 or 19.3, THEN THE Experiments Module SHALL treat the code `VARIANT_CONTENT_INCOMPLETE` as applicable to the path.
 
 9.10 WHEN the same stored path state is evaluated repeatedly, THE Experiments Module SHALL return the same Reason Code each time.
 
@@ -324,7 +324,7 @@ How to read this document:
 
 13.4 IF a Definition Reference is not recognized for the requested task variant, THEN THE Experiments Module SHALL raise a definition-reference-not-found error.
 
-13.5 THE Experiments Module SHALL return Variant Content as participant instructions with an optional scenario and optional source materials, as plain text, and SHALL NOT return a researcher-facing description, an answer type, a time limit or a model setting. Runtime therefore provides one editable free-text answer entry for every variant.
+13.5 THE Experiments Module SHALL return participant instructions and content identified by `task_type` and `schema_version`. For `plain_text`, it SHALL return the scenario and source materials when provided. For `mobile_plan`, it SHALL return the required scenario and the two offers defined in 19.2. The Experiments Module SHALL NOT return a researcher-facing description, an answer type, a time limit or a model setting. Runtime therefore provides one editable free-text answer entry for every variant.
 
 ### Requirement 14: Display labels for Monitoring
 
@@ -372,7 +372,7 @@ How to read this document:
 
 16.6 IF saving fails, THEN THE Researcher Interface SHALL keep the entered data on screen.
 
-16.7 THE Researcher Interface SHALL render Variant Content as plain text with line breaks preserved.
+16.7 THE Researcher Interface SHALL render each text field of Variant Content as plain text with line breaks preserved.
 
 16.8 WHILE an experiment is a Frozen Experiment, THE Researcher Interface SHALL show that its definition is read-only and SHALL NOT offer editing controls for it.
 
@@ -400,7 +400,7 @@ How to read this document:
 
 #### Acceptance Criteria
 
-18.1 WHEN the Participants Module requests the Assignment Preview of an experiment, THE Experiments Module SHALL return the experiment identifier, whether it is a Frozen Experiment, the Assignment Confirmation of its entire current definition and, for every path, whether it is Assignable and every issue of that path with its Reason Code and the `activity_id` and position of each affected activity.
+18.1 WHEN the Participants Module requests the Assignment Preview of an experiment, THE Experiments Module SHALL return the experiment identifier, whether it is a Frozen Experiment, the Assignment Confirmation of its entire current definition and, for every path in a deterministic order (creation time, then identifier), the path identifier, the path name, whether it is Assignable and every issue of that path with its Reason Code and the `activity_id` and position of each affected activity. All of these values SHALL describe one consistent state of the experiment, covering both its definition content and its frozen state. IF the Experiments Module cannot establish such a state, THEN it SHALL return a retryable busy error and no preview data (alignment edit, Spec 02 DD-2, Spec 01 U-4 and U-21).
 
 18.2 IF the experiment does not exist, THEN THE Experiments Module SHALL raise an experiment-not-found error.
 
@@ -410,7 +410,25 @@ How to read this document:
 
 18.5 THE Experiments Module SHALL derive the issues of the Assignment Preview from the same rules as the Validation Report (criterion 10.3).
 
-18.6 WHERE the data of criteria 2.1, 2.3 and 2.4 suffices for the Researcher Interface to show the frozen indication, the paths and their issues, a design MAY reuse it for display. The Assignment Preview remains the only source of the Assignment Confirmation and of the existence check for the Participants Module.
+18.6 WHERE the data of criteria 2.1, 2.3 and 2.4 suffices for a display other than the Freeze Warning, a design MAY reuse it. The Assignment Preview remains the only source of the Freeze Warning (frozen indication, path names, issues), of the Assignment Confirmation and of the existence check for the Participants Module (alignment edit: Spec 02 criterion 4.9).
+
+### Requirement 19: Interactive mobile-plan task type (mandatory Full V1)
+
+**Status:** Mandatory Full V1 deliverable, a working engineering decision by Maor, recorded in `docs/release-scope.md`. The typed-content contract change stays Provisional until both leads approve it. Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
+
+**User Story:** As a Researcher, I want to configure a task of two competing mobile-plan offers with their details, so that participants see a realistic comparison task.
+
+#### Acceptance Criteria
+
+19.1 THE Experiments Module SHALL support a task type `mobile_plan` beside `plain_text`, fixed when the task is created. The type SHALL fix the structure of its variants and SHALL NOT fix their content (criterion 5.6).
+
+19.2 THE Experiments Module SHALL store the Variant Content of a `mobile_plan` variant as exactly two offers, each with company, plan name, advertised price, data allowance, optional marketing text and details for four fixed tabs (plan details, domestic browsing, clarifications, countries), and SHALL return it through `get_task_variant_content` as typed content with `task_type` and `schema_version`.
+
+19.3 THE Experiments Module SHALL report a `mobile_plan` variant as incomplete (`VARIANT_CONTENT_INCOMPLETE`) while its instructions, scenario, two offers or the required fields of an offer are blank, and SHALL still save it as a draft.
+
+19.4 THE Researcher Interface SHALL provide a dedicated form to configure the offers and their details in Hebrew right-to-left layout.
+
+19.5 THE Experiments Module SHALL reject unknown keys in typed content, so that no tracking or hidden field can be stored.
 
 ## Edge Cases
 
@@ -439,7 +457,7 @@ Each edge case is covered by the listed acceptance criteria.
 | E19 | Assignment commit is rejected, or requested but the assignment is not persisted | Experiment keeps the frozen or editable state it had before | 4.2, 4.4 |
 | E20 | Path has several issues | Participants gets one Reason Code by fixed precedence; Researcher sees all issues and affected activities | 9.3, 9.4, 10.1, 10.4 |
 | E21 | One experiment is frozen while another is being edited | The other experiment stays editable | 4.7 |
-| E22 | Variant has instructions but no scenario, source materials or Task Description | Not an issue; a path using it can be Assignable | 6.11, 9.1 |
+| E22 | Variant has instructions but no scenario, source materials or Task Description | For `plain_text`, these omissions do not block assignment. For `mobile_plan`, the missing scenario permits draft saving but blocks assignment with `VARIANT_CONTENT_INCOMPLETE` | 6.8, 6.11, 9.9, 19.3 |
 | E23 | Another path is edited after the Researcher saw the freeze warning | The Assignment Commit is rejected as stale and freezes nothing; the Researcher confirms a refreshed warning | 4.14, 18.4 |
 | E24 | Assignment Commit repeated after a lost response, or identical content frozen meanwhile by another assignment | Assignability is re-evaluated and a Definition Reference with the same content is returned | 4.15, 4.17 |
 | E25 | Assignment Commit names a path of another experiment | Rejected; nothing frozen | 4.13 |
@@ -531,7 +549,7 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 #### D4. Shape of task and variant content
 
 - **Status:** Recommendation. Maor and Yehli (Runtime renders the content).
-- **Recommendation:** Task: name and optional researcher-facing Task Description, never shown to participants. Variant: name; participant instructions (required for assignability); optional scenario text; optional source materials as one text block. The answer type is always free text, owned by Runtime, so no response type is carried.
+- **Recommendation:** Task: name and optional researcher-facing Task Description, never shown to participants. Every variant has a name and requires participant instructions for assignability. A `plain_text` variant may include a scenario and a single block of source materials. A `mobile_plan` variant requires a scenario and two offers for assignability (19.2–19.3). The answer type is always free text, owned by Runtime, so no response type is carried.
 - **Rationale:** Participant-facing content has one home, the variant, so the same task can be used with different variants without duplication. Covers examples such as different cellular offers and customer needs per variant. The DTO should be extensible so structured materials can be added later without breaking consumers.
 
 #### D5. How Conditions are modeled

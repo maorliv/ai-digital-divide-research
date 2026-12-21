@@ -291,6 +291,7 @@ def guarded(snap: ReadSnapshot, call: Callable[[], T],
 | Provider error or outcome | Monitoring result | Message class |
 | --- | --- | --- |
 | `ExperimentNotFound` from `list_participants` | HTTP 404 `experiment_not_found` | page text "הניסוי לא נמצא או שלא ניתן לאמת אותו" |
+| `ExperimentBusy` from `list_participants` (its existence check uses the Spec 01 preview, which can be busy, Spec 01 U-21) | Roster `Failed("provider_error")`: the roster is unavailable with retry. Not NotFound, not an empty roster, not unhandled. Provider exception classes are imported from the provider's public interface (MA-4) | MC-7 |
 | `ParticipantNotFound` from `get_progress` for an assigned Roster participant | Conflicting evidence. Without `progress_completeness` it equals "no progress established" | MC-8 |
 | `PathNotFound`, `DefinitionRefNotFound` | Plan unavailable, cause `not_recognized` | MC-9 |
 | `TaskVariantNotFound` | Task content unavailable, cause `not_recognized` | MC-7 |
@@ -878,7 +879,7 @@ Each message shows sender ("משתתף" or "עוזר (מדומה)"), sequence, `
 
 ### Pairing and failed attempts (XD-9)
 
-PR #14 (JD-1) proposes one transaction per turn, so a failed turn leaves no record and every committed participant message has its answer directly after it. Yehli prefers this for the synthetic demo. Spec 05 OD-9 recommends otherwise, keeping a durable prompt with a reliable pairing guarantee. This is an open policy difference whose research consequence, lost failed prompts, the supervisors revisit before any pilot (MA-21). Monitoring supports both.
+PR #14 (JD-1) proposes one transaction per turn, so a failed turn leaves no record and every committed participant message has its answer directly after it. Both developers support this for synthetic Full V1 (Yehli in PR #10, and Maor, who owns this spec, in his PR #14 review), so it is the working decision, and it is written into the Provisional contract `ai-interaction-records-access`. The earlier Spec 05 OD-9 recommendation of a durable prompt with a pairing link is superseded for synthetic data. Its research consequence, lost failed prompts, is for the supervisors to revisit before any pilot (MA-21). Monitoring still supports both shapes.
 
 - Under `pairing_guarantee` a participant message with no answer directly after it may be stated as "לא תועדה תשובת מערכת להודעה זו" (MC-1), qualified by the read marker for the last message (16.15). Under atomic pairs this does not occur.
 - Without the guarantee the ordered records are shown with no statement about a missing response (16.11), and a stored unanswered prompt is preserved regardless (16.9).
@@ -1097,9 +1098,9 @@ After the Minimum V1 checkpoint, no P2 item should start before the P1 history w
 ## Remaining conflicts and open items
 
 - All merged contracts are `Provisional`. Under the `current` profile many participants show as unknown. This is honest, and approving MA-11 and MA-12 resolves most of it.
-- `runtime-results-access.md` states that a returned assignment or `NoAssignment` means the participant is known and the result has empty `activities` and no `session_finished_at`. That wording can be read as "known implies empty" and conflicts with returning existing rows and the finish time. It is flagged for the contract PR (MA-12).
+- The wording of `runtime-results-access.md` that could be read as "known implies empty" was corrected in the final alignment. Verification establishes membership only, and `get_progress` returns existing rows and the recorded finish time (MA-12). The contract is still Provisional.
 - PR #14 proposals (session parameter, `InteractionStoreError`, `created_at` meaning, no pagination, JD-1 pairing) are provisional. Spec 04 CS-6 expects Spec 05 to group by `activity_id`, handle the error and keep its fallback. This design does.
-- Spec 05 OD-9 and Spec 04 JD-1 differ on durable prompts versus atomic pairs. It is an open research policy difference (MA-21).
+- Atomic pairs are the working decision for synthetic Full V1 (Spec 04 JD-1, now in the Provisional contract). Whether failed prompts must be retained before real participants is an open research decision (MA-21).
 - Review comments of PR #9 to #14 were not read directly (see sources).
 - Spec 05 contract synchronization stays unreviewed. After this Design is approved, a developer reviews and records hashes (`contracts/README.md`, rule 2). When contract PRs change contract text, Spec 05 becomes stale and its lead synchronizes it in a follow-up PR (rule 5, CG-9).
 - Requirements issues for the next revision: 12.7 against 5.3 (MA-1), 10.1 `not_started` (MA-15), the unnamed unresolved-plan inconsistency case of 12.4 (MA-14), the reading of "experiment section" for messages (MA-3), and 8.9 numbered after 8.10.

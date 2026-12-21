@@ -26,13 +26,16 @@ Operation names and shapes are logical, not final code. See `shared-conventions.
   - at most one confirmed submission exists for one `participant_id` and `activity_id` (`runtime-results-access.md`).
 
   Without them, `monitoring` withholds every message whose join is ambiguous, and the alternative is a record key scoped by experiment, which is a change to this contract. `monitoring` never joins by participant code or by timestamp.
-- **Pairing and failed attempts (open decision 1).** The working direction for synthetic Full V1 is that a participant message and its answer are persisted together, so every recorded participant message has a recorded answer directly after it. A failed attempt then leaves no record, which loses failed prompts. If a stored participant message may remain without an answer, the contract must also guarantee how an answer is paired with its message. Without a pairing guarantee `monitoring` shows the ordered records only, and with one it may state only that no reply is recorded as of the read.
+- **Pairing and failed attempts (proposed).** For synthetic Full V1 a participant message and its answer are persisted in one transaction. In one activity, a participant message has an odd `sequence` and its answer has the next even `sequence`, so every recorded participant message has its recorded answer directly after it. A failed turn leaves no record and loses the prompt of that turn. Both developers support this for synthetic data (Yehli in PR #10, Maor in the PR #14 review). Missing history therefore never shows that no chat was attempted, and `monitoring` never says that a response was generated, lost or failed. Retaining unanswered prompts, if the supervisors require it before real participants, is a later contract extension with an explicit pairing link or marker (open decision 1).
 - **Mocked chat.** Assistant messages in V1 come from a mocked synthetic source. A message that the source designated as unrelated and its redirect are ordinary records, with no extra field.
-- Ordering across activities comes from the planned order in `experiment-definition-access.md`, not from `runtime`. Records are returned in `sequence` order within an activity.
+- Ordering across activities comes from the planned order in `experiment-definition-access.md`, not from `runtime`. Records are returned grouped by `activity_id` and in `sequence` order within an activity. The order of the groups carries no meaning, and consumers group by `activity_id`.
+- **`created_at`.** A participant message carries the time at which the request was received. An assistant message carries the time at which the response existed. `sequence` is the authority on order, and `created_at` is not proof of authorization or delivery (`runtime-activity-context.md`).
+- **Mock disclosure.** `monitoring` states that the chat is mocked wherever it shows history. The chat component of `ai_interaction` draws the single participant-facing label.
 
 ### Failure cases
 
-- No named domain failure. Unknown ids return an empty list. A technical failure is raised.
+- `InteractionStoreError` (proposed): the read failed technically. It is never an empty list, and `monitoring` shows the history as unavailable with a retry.
+- No other named domain failure. Unknown ids return an empty list.
 
 ## Proposed decisions
 
@@ -40,7 +43,7 @@ Operation names and shapes are logical, not final code. See `shared-conventions.
 
 ## Open decisions
 
-1. Atomic persisted pairs (Spec 04, OD-2 and OD-3) or storing an unanswered participant message with a reliable pairing guarantee (Spec 05, CG-8). Neither is approved.
+1. Atomic persisted pairs are the working decision for synthetic Full V1 (proposed above). Before any real participant the supervisors decide whether lost failed prompts are acceptable or unanswered prompts must be kept (Spec 04, RD-2, and Spec 05, OD-9).
 2. Whether records link directly to a submission or only through `activity_id`. The working direction is the second, under the guarantees above.
 3. Provenance fields (model, prompt, response source). Guardrails require them only when real AI is introduced, which is after V1.
-4. Ordering across activities and pagination, and a scoped provider key if the linkage guarantees are not agreed.
+4. Pagination and size limits for real data. V1 has none, and a consumer must read the whole list. A scoped provider key replaces the linkage guarantees only if they are not approved.

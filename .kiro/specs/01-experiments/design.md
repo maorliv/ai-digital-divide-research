@@ -980,7 +980,7 @@ These are proposals for the requirements document. None is applied here. Each ne
 
 ## Delivery tiers and cut order
 
-The prototype date is 24 December 2026 and the demonstration is 7 January 2027 (`docs/release-scope.md`). The repository dates show little time left, so the tiers matter. `release-scope.md` says that the minimum working path comes before optional Full V1 items. Minimum V1 stays the official fallback. The interactive mobile-plan task (configurable offers, interactive details, polished presentation) is a mandatory Full V1 deliverable, decided by Maor under authority delegated by Yehli and recorded in `docs/release-scope.md`. The mocked chat and its history are also committed, and they keep priority under time pressure.
+The prototype date is 24 December 2026 and the demonstration is 7 January 2027 (`docs/release-scope.md`). The repository dates show little time left, so the tiers matter. `release-scope.md` says that the minimum working path comes before optional Full V1 items. Minimum V1 stays the official fallback. The interactive mobile-plan task (configurable offers, interactive details, polished presentation) is a mandatory Full V1 deliverable, decided by Maor as a working engineering decision and recorded in `docs/release-scope.md`. The mocked chat and its history are also committed, and they keep priority under time pressure.
 
 | Tier | Content | If time runs out |
 | --- | --- | --- |

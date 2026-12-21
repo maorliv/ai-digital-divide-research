@@ -30,7 +30,7 @@ All minimum scope plus:
 - Mocked chat interface for the AI condition, with condition-dependent availability enforced
 - Persist and display relevant chat interaction records
 - Enforce no-AI access restrictions in no-AI conditions
-- Interactive mobile-plan task as a mandatory deliverable: configurable offers, interactive offer details, and a polished visual presentation (decided by Maor, 2026-12-22, under authority delegated by Yehli)
+- Interactive mobile-plan task as a mandatory deliverable: configurable offers, interactive offer details, and a polished visual presentation (working engineering decision by Maor, supported as engineering direction in Yehli's PR #16 review; approval of this shared document by both developers pending)
 
 The mocked chat with its history and the mobile-plan task are both committed Full V1 targets. If time pressure forces a trade-off, the mocked chat and its history keep priority, and the polish of the mobile-plan task is trimmed before the task itself.
 

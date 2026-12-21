@@ -29,7 +29,7 @@ The design uses one table set, one transaction per state change, and no backgrou
 
 - **DA-1, stale and delayed request protection.** The start request may carry an `expected_activity_id` that the server validates against the current activity from persisted state. The server stays authoritative. A request without a reference is accepted only for the first activity. The frontend discards stale responses, with an explicit bootstrap exception for the first start response, which has no expected id to compare. See "Start sequence", "Client key retention and session restoration" and "Frontend stale-response protection".
 - **DA-2, verified outcome of an uncertain commit.** After an uncertain commit the server verifies by participant, activity, idempotency key and content hash, in a new session that first takes the activity row lock with a short timeout, so that a plain read cannot report "nothing found" while the original transaction is unresolved. A definitive "not confirmed" exists only after a successful rollback or after the verification held the lock and found nothing. An unresolved or unavailable check is an unknown outcome and has its own error code. See step 7 of the "Submit sequence".
-- **Scope of the approval.** Both are local to Runtime and change no shared contract. They do not approve A1 to A6, the duplicate-prevention approach (B5), which Maor accepted as designed on 2026-12-22 under authority delegated by Yehli (see "Cross-Spec Decision Status"), or any other joint decision. The error code names are provisional.
+- **Scope of the approval.** Both are local to Runtime and change no shared contract. They do not approve A1 to A6, the duplicate-prevention approach (B5), which Maor accepted as designed as a working engineering decision (see "Cross-Spec Decision Status"), or any other joint decision. The error code names are provisional.
 
 ### Revision for the Alignment Baseline (PR #10)
 
@@ -258,7 +258,7 @@ The server rejects stale requests. The frontend adds a second layer so that a la
 
 ### Participant HTTP API (provisional names)
 
-Base path `/api/v1/runtime`, JSON, snake_case. The session credential is sent as a bearer token and is not stored by Runtime.
+Base path `/api/v1/runtime`, JSON, snake_case. The session credential is sent as a bearer token. The Runtime backend does not persist or log it. The participant client keeps it in `sessionStorage` for synthetic V1 (PA-4).
 
 | Method and path | Purpose | Main outcomes |
 | --- | --- | --- |
@@ -322,7 +322,7 @@ Responsibility split (XD-7, established, pending formal approval of the contract
 
 ## Interactive Mobile-Plan Task Presentation
 
-**Status: provisional direction, aligned with the Spec 01 Design (PR #11, commit `ac4620b`). Not approved.** The Spec 01 Design is itself provisional, and its decisions U-1 to U-20 are Maor-approved recommendations pending joint approval with Yehli. Spec 01 records that the mobile-plan content was agreed verbally in principle (U-5), which is not a formal approval. No requirement, contract or release-scope clause defines this task type yet, and nothing in this section authorizes implementation. Option B (structured content rendered by Runtime) remains the proposed direction.
+**Status: provisional direction, aligned with the Spec 01 Design (PR #11, commit `ac4620b`). Not approved.** The Spec 01 Design is itself provisional, and its decisions U-1 to U-20 are Maor-approved recommendations pending joint approval with Yehli. Spec 01 records that the mobile-plan content was agreed verbally in principle (U-5), which is not a formal approval. The scope is now stated: `docs/release-scope.md` lists the interactive mobile-plan task as a mandatory Full V1 deliverable (a working engineering decision that Yehli's PR #16 review supports as engineering direction), Spec 03 Requirement 16 and Spec 01 Requirement 19 define it, and the typed-content contract text stays Provisional. What is agreed scope is the task as a Full V1 target. The `PlanCatalogView` layout, the typed content shape and the tab structure below are proposed implementation details, and nothing in this section authorizes implementation. Option B (structured content rendered by Runtime) remains the proposed direction.
 
 ### Intent and boundaries
 
@@ -422,11 +422,11 @@ The identifiers are kept from the earlier version. The status column records wha
 | I-6 | Interaction-event collection | None in the proposed V1 baseline: no tab tracking, no clipboard tracking (Spec 01 research notes). A change would need a requirement and research approval | Nothing collected |
 | I-7 | Contract change for typed content | Proposed: `get_task_variant_content` returns the typed union, `VARIANT_CONTENT_INCOMPLETE` widens (U-6), `StoredContentInvalid` named, `Session` argument convention. Contract not edited, joint approval and peer review pending | Not applied here. No hash is recorded. |
 | I-8 | Equivalent content and fallback policy | Unresolved. Spec 01 offers `plain_text` as the P1 fallback (U-7), without deciding whether it is an acceptable research substitute | No automatic substitution. A `plain_text` task is a configuration choice only. |
-| I-9 | Cross-spec delivery priority | Resolved by Maor under delegated authority: the task is a mandatory Full V1 deliverable (configurable offers, interactive details, polished presentation), the mocked chat and history keep priority under time pressure, and both stay committed targets. | See "Delivery sequence" |
+| I-9 | Cross-spec delivery priority | Resolved by Maor as a working engineering decision: the task is a mandatory Full V1 deliverable (configurable offers, interactive details, polished presentation), the mocked chat and history keep priority under time pressure, and both stay committed targets. | See "Delivery sequence" |
 
 ### Delivery sequence (I-9 resolved)
 
-Maor decided I-9 on 2026-12-22 under authority that Yehli delegated to him for engineering decisions (stated by Maor, not verifiable from the repository). `docs/release-scope.md` now lists the task and the chat with its history as Full V1 targets. Yehli's review of PR #16 remains the check on this decision.
+Maor recorded I-9 as a working engineering decision. Maor states that Yehli delegated engineering decisions to him, and the repository cannot verify that. `docs/release-scope.md` now lists the task and the chat with its history as Full V1 targets. Yehli's PR #16 review supports the engineering direction. It does not approve a contract or confirm a delegation.
 
 1. Reliable Minimum V1 end-to-end flow and mandatory persistence.
 2. The interactive mobile-plan presentation, mandatory for Full V1.
@@ -463,7 +463,7 @@ Owned by `runtime`, created by Alembic migrations, registered in `db_models.py`.
 | `id` | Primary key |
 | `participant_id` | Unique. The only identifying value stored (1.9) |
 | `experiment_id`, `path_id`, `definition_ref` | From the `lock_assignment` result. Never re-resolved (4.8, 5.3, 11.1) |
-| `locked_at` | Server time of the lock |
+| `locked_at` | The `locked_at` of the `lock_assignment` result, stored unchanged. Runtime does not generate it, so a retry after a failed insert stores the original lock time |
 | `session_finished_at` | Nullable `timestamptz`. Set once, in the transaction that confirms the last activity (2.12). It is not derived from `locked_at` or from a count of submissions. A check constraint requires that it is not before `locked_at`. |
 
 ### `activity_progress`
@@ -623,7 +623,7 @@ Nothing for Requirements 12 to 15 is built. The design keeps these seams only:
 | --- | --- | --- | --- |
 | PA-1 | Identifiers are UUIDs behind one shared alias, as Spec 01 U-16 proposes. | Joint | B3, U-16 |
 | PA-2 | Runtime uses its own local transactions. `lock_assignment` commits its own short transaction in `participants` before it returns, so the lock is durable before Runtime proceeds and is not rolled back by a later Runtime failure. The participation insert is idempotent after a lock. Spec 01 U-2 and Spec 02 DD-1 state the same per-operation boundary, and it is the aligned working text of `shared-conventions.md` (Provisional). | Joint | B4, U-2, `shared-conventions.md` decision 9 |
-| PA-3 | Duplicate prevention uses a client idempotency key with a content hash, `SELECT ... FOR UPDATE` on the activity row, a unique constraint on the submission, and a verified check after an uncertain commit (DA-2). | Joint. Accepted as designed by Maor under delegated authority, including the planned PostgreSQL concurrency tests. | B5 |
+| PA-3 | Duplicate prevention uses a client idempotency key with a content hash, `SELECT ... FOR UPDATE` on the activity row, a unique constraint on the submission, and a verified check after an uncertain commit (DA-2). | Joint. Accepted as designed by Maor as a working engineering decision, including the planned PostgreSQL concurrency tests. | B5 |
 | PA-4 | The credential is an opaque bearer token validated by `identify_participant` on each request. It identifies the participant and grants no activity access, which Runtime decides per request from its own participation and activity rows (contract text, not agreed). Reassignment and a later entry do not invalidate it. The client keeps it in `sessionStorage`, and a participant who loses it enters the code again. Form, lifetime and guessing protection stay open (XD-2). | Joint | B6, XD-2 |
 | PA-5 | Provisional working assumption that matches the PR #10 draft but is not an approved contract decision: `get_progress` returns started activities only, adds a measurement indicator and `session_finished_at`, and checks the participant through `get_assignment`. | Joint | B8, B2, B1, XD-3, XD-4 |
 | PA-6 | Experienced configuration is stored once on immutable linked rows and joined in DTOs. | Local | 6.3, 11.x wording |
@@ -633,7 +633,7 @@ Nothing for Requirements 12 to 15 is built. The design keeps these seams only:
 | PA-10 | Provisional placeholder. The `partial_output` columns hold at most the latest retained text. They are not claimed to satisfy the retention obligation, which is not narrowed to the latest version (8.11) and stays in force. The final mechanism depends on joint and research approval of A6. | Research and Joint | A6 |
 | PA-11 | Provisional. Only `not_started`, `in_progress` and `completed` are reachable in V1. | Research | A3, A4, PD-1, C2 |
 | PA-12 | One common free-text answer editor serves all activities. | Joint | Spec 01 cross-spec note |
-| PA-13 | The shared `release_scope` setting (default `minimum`, Spec 04 JD-4) selects Minimum or Full V1 for the payload and the chat host. Accepted by Maor under delegated authority. | Joint, accepted | Spec 04 C2 |
+| PA-13 | The shared `release_scope` setting (default `minimum`, Spec 04 JD-4) selects Minimum or Full V1 for the payload and the chat host. Accepted by Maor as a working engineering decision. | Joint, accepted | Spec 04 C2 |
 | PA-14 | One backend instance, so one application clock is the time source. | Local | none |
 | PA-15 | Answers are limited to 10,000 characters. Blank answers are allowed unless reviewers decide otherwise. | Local | none |
 | PA-16 | `list_submissions` and `get_progress` are in-process functions with no researcher HTTP route. Monitoring owns researcher endpoints and access control. | Joint | Spec 05, D6 of Spec 01 |
@@ -641,8 +641,8 @@ Nothing for Requirements 12 to 15 is built. The design keeps these seams only:
 | PA-18 | The start request carries an optional `expected_activity_id` that the server validates (DA-1). The reference is absent only for the first activity, and the frontend applies a first-start response without an expected id only under the bootstrap exception. Developer-approved local amendment. | Local | none |
 | PA-19 | The outcome of an uncertain commit is verified in a new session that takes the activity row lock with a short timeout, then compares participant, activity, key and hash. A lock that is not granted, or a failed check, returns `submission_outcome_unknown` (DA-2). Runtime uses the PostgreSQL default isolation level READ COMMITTED. The code names and the mechanism are provisional with the submission approach. Developer-approved local amendment. | Local, with the joint review of B5 | B5, G9 |
 | PA-20 | `session_finished_at` is a nullable column on `participation`, set from the clock in the transaction of the last confirmation. `stage` `finished` is derived from it. | Joint | Requirement 2.12, XD-4 |
-| PA-21 | The `ChatHost` region imports one exported component from the `ai_interaction` frontend feature and passes only `activity_id`. Accepted by Maor under delegated authority (JD-3): Runtime mounts `ChatPanel`, owned by `ai_interaction`, and `structure.md` records the export. A stub is used until it exists. | Joint with Spec 04, accepted | OD-11, XD-7 |
-| PA-22 | Committed Full V1 deliverable (Maor, delegated authority). The contract text stays Provisional: the mobile-plan task uses the typed content that Spec 01 proposes (`task_type`, `plain_text` and `mobile_plan`, two offers, four tabs). Runtime passes it through unchanged and renders it with one generic `PlanCatalogView` that has local-only dialog and tab state. It fails closed before the start on invalid or unsupported content and substitutes nothing. `plain_text` is a supported type and a configuration choice, and not an automatic fallback. No interaction events are collected. The delivery priority is decided (I-9). | Joint with Spec 01, Research for I-6, I-8 | I-1 to I-9, U-5 to U-9 |
+| PA-21 | The `ChatHost` region imports one exported component from the `ai_interaction` frontend feature and passes only `activity_id`. Accepted by Maor as a working engineering decision (JD-3): Runtime mounts `ChatPanel`, owned by `ai_interaction`, and `structure.md` records the export. A stub is used until it exists. | Joint with Spec 04, accepted | OD-11, XD-7 |
+| PA-22 | Committed Full V1 deliverable (working engineering decision, Maor). The contract text stays Provisional: the mobile-plan task uses the typed content that Spec 01 proposes (`task_type`, `plain_text` and `mobile_plan`, two offers, four tabs). Runtime passes it through unchanged and renders it with one generic `PlanCatalogView` that has local-only dialog and tab state. It fails closed before the start on invalid or unsupported content and substitutes nothing. `plain_text` is a supported type and a configuration choice, and not an automatic fallback. No interaction events are collected. The delivery priority is decided (I-9). | Joint with Spec 01, Research for I-6, I-8 | I-1 to I-9, U-5 to U-9 |
 
 ## Cross-Spec Decision Status
 
@@ -656,10 +656,10 @@ Taken from `docs/open-decisions.md` at PR #10. Nothing here approves a contract,
 | XD-4 | Session-finished fact and server timestamps are established in principle. The drafted shape needs joint approval. | `session_finished_at`, started rows only, measurement indicator, known-participant check | Until the contract is approved, Spec 05 applies its own fallbacks (Runtime-recorded facts only). Runtime still stores the finish value and the started rows, which costs nothing, and exposes the new fields only after approval. |
 | XD-5 | AD-1 is established. A1 to A6 are conditional on research approval. | Start and end capture points, state set, no active time-limit enforcement (AD-1). The states, including `timed_out`, stay. | Capture points are single and behind the clock and `transition()` |
 | XD-6 | Mostly open. Nothing is skipped or reopened automatically (established). | No reachable terminal non-completed state in V1, no researcher action, the known dead end stays visible | Accept the dead end as a known gap, or add a researcher action only after joint and research approval |
-| XD-7 | Ownership split is established, pending formal approval of the contract text. Hosting (`ChatPanel` mounted by Runtime) and the history endpoint were accepted by Maor under delegated authority. | `ChatHost`, availability rule, no backend call to `ai_interaction`, `get_activity_context` | A stub component. Minimum V1 has no chat. |
+| XD-7 | Ownership split is established, pending formal approval of the contract text. Hosting (`ChatPanel` mounted by Runtime) and the history endpoint were accepted by Maor as a working engineering decision. | `ChatHost`, availability rule, no backend call to `ai_interaction`, `get_activity_context` | A stub component. Minimum V1 has no chat. |
 | XD-8 | Partly established: chat never blocks editing or submission, and normal AI waiting stays in the duration. The overlap is open. | The chat state is independent. `activity_active` turns false at the commit. `ended_at` is available. | Spec 04 decides recording. Runtime changes nothing. |
 | XD-10 | Conditional on Runtime's guarantee, which no approved contract states yet | Unique participant and activity pair on `submission`, one occurrence per `activity_id`, stated in 6.12 | Monitoring withholds ambiguous joins (contract text) |
-| XD-12 | Minimum V1 is the fallback and Full V1 the target (established). The mobile-plan task and the mocked chat with its history are both committed Full V1 deliverables, and the chat and history keep priority under time pressure (Maor, delegated authority). | Delivery order. Requirements 12 to 15 are postponed first. | Minimum V1 only |
+| XD-12 | Minimum V1 is the fallback and Full V1 the target (established). The mobile-plan task and the mocked chat with its history are both committed Full V1 deliverables, and the chat and history keep priority under time pressure (working engineering decision, Maor). | Delivery order. Requirements 12 to 15 are postponed first. | Minimum V1 only |
 | XD-14 | AD-1 is established. The release-scope clause is a proposal. PD-1 is open. | No abandonment detection and no time-limit enforcement | The clause is not applied here |
 
 XD-9 and XD-11 concern chat persistence and retention. They do not change Runtime. XD-13 concerns researcher access and does not change the participant flow.
@@ -725,10 +725,10 @@ XD-9 and XD-11 concern chat persistence and retention. They do not change Runtim
 
 1. The shared foundation does not exist: no backend skeleton, `core/clock.py`, Alembic setup or `db_models.py`. B3 (identifier type, Spec 01 U-16) and B4 (transactions, Spec 01 U-2) must be settled jointly before the first migration.
 2. All tracked contracts are `Provisional` and `contract-state.json` holds only `null` hashes, so `contract_sync.py check --require-agreed` cannot pass. The hashes are recorded only after an approved review, by a developer.
-3. The submission path (PA-3, B5) is accepted as designed by Maor under delegated authority. Yehli's review of PR #16 confirms it, and the PostgreSQL concurrency tests of the Testing Strategy are a gate for the submission flow.
+3. The submission path (PA-3, B5) is taken as designed as a working engineering decision. Yehli's PR #16 review supports the engineering direction, and the PostgreSQL concurrency tests of the Testing Strategy are a gate for the submission flow.
 4. The `participants` and `experiments` service interfaces (signatures, DTOs and named errors) must be available as contract-conforming fakes or stubs for isolated work. The real implementations are needed only for the Minimum V1 integration checkpoint.
 5. A1 and A2 are not research-approved. Implementation may follow the provisional design only as an explicit assumption.
-6. `docs/release-scope.md` does not yet state AD-1.
+6. AD-1 and its deferral clause are stated in `docs/release-scope.md` as a working decision. Formal approval of the shared document by both developers remains.
 7. The shared integration document and the cross-spec dependency graph (prepared by Maor after design alignment and after both developers have updated or created their task lists) do not exist yet, and implementation is to be coordinated from them. No batch starts before they are approved.
 
 ## Persistence Obligations and Delivery Order

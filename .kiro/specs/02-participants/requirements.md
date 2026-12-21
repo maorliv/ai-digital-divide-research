@@ -375,7 +375,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 #### Acceptance Criteria
 
-11.1 WHEN `lock_assignment` receives the identifier of a participant who has an assignment and is not cancelled, THE Participants Module SHALL lock the assignment and return `experiment_id`, `assigned_path_id` and `definition_ref` as stored at that moment.
+11.1 WHEN `lock_assignment` receives the identifier of a participant who has an assignment and is not cancelled, THE Participants Module SHALL lock the assignment and return `experiment_id`, `assigned_path_id` and `definition_ref` as stored at that moment, together with `locked_at`, the stored server time of the first lock.
 
 11.2 WHEN `lock_assignment` is repeated for a Locked Assignment, THE Participants Module SHALL return the same values and SHALL NOT change them or the recorded lock time.
 
@@ -391,7 +391,7 @@ The study compares how access to an LLM chat affects task performance between gr
 
 11.8 THE Participants Module SHALL NOT provide an operation that releases a lock in V1.
 
-11.9 WHEN `lock_assignment` is repeated after a failure in Runtime, THE Participants Module SHALL return the same values as the first acknowledged lock.
+11.9 WHEN `lock_assignment` is repeated after a failure in Runtime, THE Participants Module SHALL return the same values and the same `locked_at` as the first acknowledged lock, and SHALL NOT generate a new lock time.
 
 11.10 THE Participants Module SHALL NOT report a Locked Assignment as an activity that started or as execution in progress.
 

@@ -414,7 +414,7 @@ How to read this document:
 
 ### Requirement 19: Interactive mobile-plan task type (mandatory Full V1)
 
-**Status:** Mandatory Full V1 deliverable, decided by Maor on 2026-12-22 under authority delegated by Yehli and recorded in `docs/release-scope.md`. The typed-content contract change stays Provisional until both leads approve it. Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
+**Status:** Mandatory Full V1 deliverable, a working engineering decision by Maor, recorded in `docs/release-scope.md`. The typed-content contract change stays Provisional until both leads approve it. Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
 
 **User Story:** As a Researcher, I want to configure a task of two competing mobile-plan offers with their details, so that participants see a realistic comparison task.
 

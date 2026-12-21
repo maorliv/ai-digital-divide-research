@@ -21,7 +21,7 @@ The module owns the experiment definition: experiment, condition, task, task var
 | # | Assumption | Source and status |
 | --- | --- | --- |
 | AS-1 | Mobile-plan task content as described in "Provisional assumption: mobile-plan task content" | Verbal agreement with Yehli. Not formal approval. Conflicts with existing text |
-| AS-2 | `participants` owns the transaction and passes its SQLAlchemy `Session` to `experiments.commit_assignment`, so the freeze and the assignment share one transaction | `shared-conventions` open decision 2. Maor-approved recommendation (U-2), pending joint approval |
+| AS-2 | Transaction boundaries are fixed per operation (U-2). The assignment write is a short `participants` transaction that calls `experiments.commit_assignment` with its own SQLAlchemy `Session`, so the freeze and the assignment share one transaction. `lock_assignment` is a separate short `participants` transaction that commits before it returns, and Runtime holds no local row lock when it calls it | `shared-conventions` open decision 2. Recommendation (U-2), revised after the PR #11 review. Maor's review of the revision and joint approval are pending. Spec 02 DD-1 and Spec 03 criterion 1.7 are consistent with it |
 | AS-3 | `get_assignment_preview`, `commit_assignment`, the whole-definition confirmation and the dropped reference from the check are assumed as proposed in the alignment PR. Separately, `path_name` for each path of the preview is Maor's recommendation (U-4) | XD-1. The alignment items are proposals that no developer has approved. `path_name` is pending Yehli's approval and is not an existing joint agreement |
 | AS-4 | `monitoring` may call `get_execution_path` | XD-3. No agreement on record. Spec 05 has a fallback |
 | AS-5 | Identifiers are UUIDs behind one type alias | `shared-conventions` open decision 1 |
@@ -36,7 +36,7 @@ The six planning decisions are proposals. This table states the verdict after ch
 | PD-A | Model experiment, task, variant, condition, path and activity as separate logical entities | Adopt | Matches the ownership table, the contract fields and criteria 5.3, 6.4, 8.7. Conditions stay records, as D5 recommends | Data models |
 | PD-B | Freeze at the first successful assignment | Adopt | Already fixed by Requirement 4 and supported by Yehli (XD-1). Stored as `frozen_at`. No status enum, so no new lifecycle state. The freeze is not an edit and does not change `revision` | Freeze and concurrency |
 | PD-C | Unique `definition_ref` on Experiment, no historical versioning | Adopt with one change | The column is nullable and set at the freeze, not at creation. A reference that exists before the freeze would resolve reads against a definition that can still change, which breaks criterion 11.3 | Definition reference |
-| PD-D | Shared SQLAlchemy transaction coordinated by Participants | Adopt, with constraints | It is the only option that satisfies criteria 4.3 and 4.4 without letting `experiments` call `participants` | Freeze and concurrency |
+| PD-D | Shared SQLAlchemy transaction coordinated by Participants, for the assignment write only | Adopt, with constraints | It is the only option that satisfies criteria 4.3 and 4.4 without letting `experiments` call `participants`. The assignment lock is a different operation with its own boundary (U-2) | Freeze and concurrency |
 | PD-E | Experiment revisions and row-level locking | Adopt both, plus a small optional extra | A row lock on the experiment serializes edits and the commit (criterion 4.10). An experiment-wide `revision` is the cheapest sound confirmation (criteria 4.14, 18.4). Per-editor `version` numbers guard lost updates between two researchers and are the first thing to cut | Freeze and concurrency |
 | PD-F | Centralize path validation, derive eligibility and report from the same rules | Adopt | Required by criteria 10.3 and 18.5. One pure function over an in-memory snapshot makes the equivalence a testable property | Path rules |
 
@@ -122,7 +122,7 @@ flowchart LR
         Router[router.py: researcher HTTP]
         Authoring[authoring.py: edit use cases and write gateway]
         Service[service.py: cross-module interface]
-        Def[definition.py: snapshot loader and confirmation]
+        Def[definition.py: consistent snapshot read and confirmation]
         Rules[path_rules.py: pure rules]
         Types[task_types.py: content models and completeness]
         Models[models.py]
@@ -159,7 +159,7 @@ Files follow `structure.md`. Only `service.py` and the DTOs in `schemas.py` are 
 | `router.py` | Researcher HTTP under `/api/v1/researcher/...`. Sync `def` endpoints. Maps domain exceptions to responses |
 | `authoring.py` | Researcher edit use cases. Contains the write gateway |
 | `service.py` | Cross-module interface: preview, check, commit, execution path, variant content, labels |
-| `definition.py` | Loads an experiment into an in-memory snapshot. Builds the confirmation and DTOs |
+| `definition.py` | Owns the shared read algorithm for every multi-query read of a mutable definition ("Consistent reads of a mutable definition"). Loads an experiment into an in-memory snapshot, builds the confirmation and DTOs from the accepted snapshot only |
 | `path_rules.py` | Pure function that evaluates a path against a snapshot |
 | `task_types.py` | Registry of task types: Pydantic content model and completeness function per type |
 | `models.py`, `schemas.py`, `errors.py` | SQLAlchemy models, Pydantic schemas and DTOs, domain exceptions |
@@ -180,7 +180,7 @@ Exactly two code paths write to `experiments` or its definition tables. They are
 | Frozen experiment | Rejects with `ExperimentFrozen` | Accepts. It is idempotent and returns the existing reference |
 | `revision` | Increases on every successful edit | Never changes it |
 | Row lock | `FOR UPDATE` on the experiment row | `FOR UPDATE` on the experiment row |
-| Transaction | Owned by the researcher request. The route commits explicitly before it answers | Owned by `participants`. The function never commits or rolls back |
+| Transaction | Owned by the researcher request. The route commits explicitly before it answers | Owned by the short assignment transaction of `participants`. The function joins that `Session` and never commits, rolls back or closes it |
 
 The authoring gateway is the context manager `editable_experiment(db, experiment_id)`:
 
@@ -203,15 +203,51 @@ Each researcher route commits explicitly, as the last step before it builds its 
 | Full versioned snapshots | Gives history, which no V1 requirement needs. Rejected for V1 (PD-C) |
 | Optimistic `version` on task, variant and path rows (adopted, optional) | Stops one researcher overwriting another's save of the same path or variant. Coarse experiment-wide `revision` would reject unrelated edits, so a separate per-row integer is used. Compared under the lock, not via the ORM version feature |
 
-The freeze sets `frozen_at` and `definition_ref` and does not increase `revision`, because it changes no definition content. A confirmation read before a concurrent freeze of identical content therefore still matches, which criterion 4.15 and the contract require. A researcher edit after the freeze is impossible, so `revision` stays constant for the rest of the experiment's life.
+The freeze sets `frozen_at` and `definition_ref` and does not increase `revision`, because it changes no definition content. A confirmation read before a concurrent freeze of identical content therefore still matches, which criterion 4.15 and the contract require. A researcher edit after the freeze is impossible, so `revision` stays constant for the rest of the experiment's life. Because the freeze does not move `revision`, a check of `revision` alone cannot see a freeze that happens during a read. Multi-query reads therefore verify the pair (`revision`, `frozen_at`), see "Consistent reads of a mutable definition".
 
 #### Confirmation
 
-The confirmation is the opaque string `<experiment_id>:<revision>`. It is evidence for the researcher's warning, not a security token, so it is not signed. It is never stored with an assignment and is never accepted by a read (criteria 4.16, 18.4).
+The confirmation is the opaque string `<experiment_id>:<revision>`, built from the `revision` of the accepted snapshot of a read, or from the `revision` read under the row lock at a commit. It is evidence for the researcher's warning, not a security token, so it is not signed. It is never stored with an assignment and is never accepted by a read (criteria 4.16, 18.4). It does not contain `frozen_at`, so it stays equal across a freeze of identical content (criteria 4.15, 4.17).
+
+#### Consistent reads of a mutable definition
+
+**Scope.** `definition.py` provides one read algorithm, `read_definition(db, experiment_id)`. The assignment preview, the researcher detail (`GET /experiments/{id}`), `check_path_assignable` and any other read that needs several queries of a definition that may still change use it. It returns an immutable in-memory snapshot, and every DTO of such a read is built from that snapshot alone.
+
+| Read | Mechanism |
+| --- | --- |
+| Assignment preview, researcher detail, `check_path_assignable` | `read_definition`, no lock, with the retry below |
+| Validation report after a path save, and the snapshot of `commit_assignment` | Same queries in one pass, with no pair check. The caller already holds the experiment row lock (`editable_experiment`, or step 2 of the commit), and every writer takes that lock first, so no write can commit between the queries |
+| `get_execution_path`, `get_task_variant_content` | Reads under a `definition_ref`. The experiment is frozen and immutable, so no retry is needed. They take no lock |
+| `get_definition_labels` | Not covered. Each name stands alone, and the result makes no claim that the names describe one state |
+
+**Algorithm.** The caller's `Session` and the default READ COMMITTED isolation are kept. The algorithm never changes the isolation level, which cannot be done after a transaction has started. For attempt 1 to `MAX_READ_ATTEMPTS` (3):
+
+1. Read the experiment row with one column-only query. It returns the pair (`revision`, `frozen_at`) and the experiment-level display fields of the result, which are `name` and `updated_at`. No later query reads the experiment again, so these fields never come from a different moment than the loads. If the row is absent, raise `ExperimentNotFound` immediately and do not retry. For `check_path_assignable`, an unknown path raises `PathNotFound` before the pair is read.
+2. Load all inputs with fresh queries, each fully materialized with `.all()`: conditions, tasks, variants, paths and activities of the experiment. Every query selects plain columns and builds frozen dataclasses. No ORM entity is loaded, so the session identity map cannot return state from an earlier read, from the caller's earlier work or from an earlier attempt. No relationship is accessed afterwards, so nothing is loaded lazily. Activities and variants carry `experiment_id`, so each query covers all paths at once.
+3. Read the pair again with the same column-only query. Only the pair is compared. The other columns of this second read are ignored.
+4. If both pairs are equal, accept: the snapshot carries the row read in step 1 (the pair, `name` and `updated_at`) and the algorithm returns. Otherwise discard the whole attempt, with its rows, and start again from step 1.
+
+If the third attempt also fails, the algorithm raises the retryable `ExperimentBusy` and returns nothing. It never returns a partial DTO, a validation issue computed from mixed rows, a confirmation or a `frozen` flag. A caller that gets `ExperimentBusy` shows a "try again" message and reads again. The error and its meaning for a read are a flagged alignment item (U-21).
+
+**Query count.** One attempt runs exactly seven statements: two experiment-row reads (the first also carries the display fields) and five loads. Adding the display fields adds no statement. The count does not depend on the number of paths, activities or variants. At most 21 statements run in total, plus the one path lookup that `check_path_assignable` runs first. Path evaluation runs afterwards in memory.
+
+**Why an accepted snapshot is consistent.**
+
+- Every content change increments `revision` in the same transaction as the change (authoring gateway, step 4), and the transaction commits atomically. A writer that has not committed is invisible under READ COMMITTED, and a committed writer is visible together with its new `revision`.
+- `revision` never decreases, and it changes only with content. The freeze is one-way, so `frozen_at` goes from null to a value once and never changes again. Conditions are created with the experiment and never edited, so the pair also covers them.
+- Suppose a content commit C is visible to one of the five loads but not to the first pair read. C committed after the first pair read, so its `revision` is higher than the first pair's. The second pair read starts after the load that saw C, so it sees C and a `revision` at least as high. The pairs differ and the attempt is discarded.
+- Equal `revision` values therefore mean that no content commit happened between the first and the second pair read. Every load saw exactly the content of the first pair read.
+- The experiment `name` and `updated_at` change only through the authoring gateway, which bumps `revision` in the same transaction. They are part of the content that the equal pair covers, so the name shown with the issues and the confirmation is the name of the same state. A rename between the first read and the loads makes the pairs differ and discards the attempt.
+- Equal `frozen_at` values mean that the experiment did not become frozen in that window. Since the freeze never reverses, a null at the second read means the experiment was unfrozen throughout, and a value at the first read means it was frozen throughout. A freeze that happens during the load, with the same `revision`, makes the pairs differ, so the attempt is retried and the `frozen` flag of the accepted snapshot is correct. The retry after a freeze reads the same content, so the confirmation is the same string as before.
+- All fields of the DTO come from the accepted snapshot: names, `frozen`, the `confirmation` built from its `revision`, the issues, `assignable` and the counts. The warning of Spec 02 uses this one preview and no other read.
+- Paths are ordered by `(created_at, id)`, with the id as a stable tie-breaker, and tasks and variants by the same key. Activities are ordered by `position`. Repeated reads of an unchanged definition return the same order.
+- Guarantee limit: the snapshot is consistent within one call. Two separate requests have no shared snapshot. The commit decides, under the row lock, whether what the researcher confirmed is still current (criteria 4.14, 18.4).
+
+**Interaction with the commit.** The commit compares the confirmation with the `revision` it reads under the row lock. A preview that was accepted at revision 7 and a commit that finds revision 8 gives `ConfirmationStale`. A freeze of identical content after the preview does not change the confirmation, so the commit proceeds on the frozen branch (criterion 4.15).
 
 #### Assignment commit in one transaction
 
-`commit_assignment(db, ...)` runs in the transaction that `participants` owns and commits (U-2). It never calls `commit` or `rollback`. The lock on the experiment row is held until `participants` finishes, which is short. The HTTP success of the assignment is sent only after `participants` has committed.
+`commit_assignment(db, ...)` joins the short transaction of the assignment write in `participants`, which locks the participant row first and then calls it with that `Session` (U-2). It never calls `commit`, `rollback` or `close`. The lock on the experiment row is held until `participants` commits or rolls back, which is short. The freeze and the assignment persist together or neither does. `participants` reports success only after its commit. A separately committed participant creation is not part of this transaction and is preserved when the assignment fails. The assignment lock requested by Runtime is a different operation with its own boundary (see "Transaction boundaries per operation").
 
 ```mermaid
 sequenceDiagram
@@ -225,7 +261,7 @@ sequenceDiagram
     E-->>P: frozen, confirmation, issues per path
     P-->>UI: freeze warning and path issues
     UI->>P: confirm assignment of a path
-    P->>DB: BEGIN, lock participant
+    P->>DB: BEGIN (short assignment transaction), lock participant FOR UPDATE
     P->>E: commit_assignment(db, expected_experiment_id, path_id, confirmation)
     E->>DB: read path (no lock)
     alt path unknown or in another experiment
@@ -233,7 +269,7 @@ sequenceDiagram
         P->>DB: ROLLBACK
     else path belongs to the expected experiment
         E->>DB: SELECT experiment FOR UPDATE
-        E->>DB: load snapshot (queries)
+        E->>DB: load snapshot (one pass, row lock held)
         E->>E: evaluate_path (in memory, no queries)
         alt path not assignable
             E-->>P: PathNotAssignable(reason)
@@ -251,9 +287,17 @@ sequenceDiagram
             Note over E,DB: Not frozen, matching confirmation: set frozen_at and definition_ref.<br/>Frozen, confirmation missing or equal: no write, existing reference.
             E-->>P: experiment_id, definition_ref
             P->>DB: INSERT or UPDATE assignment
-            P->>DB: COMMIT (freeze, if any, and assignment together)
-            P-->>UI: success, sent only after the commit
-            UI->>UI: revalidate the experiment shell
+            alt COMMIT returns success
+                P->>DB: COMMIT (freeze, if any, and assignment together)
+                P-->>UI: success, sent only after the commit returned
+                UI->>UI: revalidate the experiment shell
+            else assignment write fails, or COMMIT is answered with a rollback
+                P->>DB: ROLLBACK (confirmed, the proposed freeze disappears with it)
+                P-->>UI: error, confirmed not saved
+            else connection lost or no answer to COMMIT
+                P-->>UI: ASSIGNMENT_NOT_CONFIRMED, outcome unknown
+                Note over P,DB: No rollback is assumed. Freeze and assignment are both stored or neither is.<br/>A new session verifies, or the assignment is retried only under its expected-path precondition.
+            end
         end
     end
 ```
@@ -261,7 +305,7 @@ sequenceDiagram
 Rules of the commit, in the order the contract requires:
 
 1. The path exists (`PathNotFound`) and belongs to `expected_experiment_id` (`PathNotInExperiment`). A path never changes experiment, so the first read needs no lock.
-2. Lock the experiment row and load the snapshot with fresh queries.
+2. Lock the experiment row and load the snapshot with fresh queries in one pass. The lock excludes every writer, so no pair check or retry is needed (see "Consistent reads of a mutable definition").
 3. Evaluate the path. If it has an issue, raise `PathNotAssignable` with the one reason code of highest precedence.
 4. If the experiment is not frozen: a missing confirmation raises `ConfirmationRequired`, a different one raises `ConfirmationStale`. Otherwise set `frozen_at` from the clock and generate `definition_ref`.
 5. If the experiment is already frozen: a supplied confirmation that differs from the current one raises `ConfirmationStale`, and nothing is written. A missing or equal confirmation is accepted without any write, and the existing `definition_ref` is returned. This covers a retry after a lost response and a confirmation taken before another assignment froze identical content.
@@ -269,16 +313,83 @@ Rules of the commit, in the order the contract requires:
 
 A path that is not assignable is rejected before any confirmation is examined. This is why a frozen experiment with a stale confirmation and a broken path reports `PathNotAssignable`.
 
-A rejection happens before any write, so a rejected commit leaves nothing to undo. If `participants` fails later, rolling back its transaction removes the freeze (criterion 4.4). A repeated commit after a lost response takes the frozen branch and returns the same reference (criterion 4.17).
+A rejection happens before any write, so a rejected commit leaves nothing to undo. After an accepted commit, `participants` can end the transaction in one of three ways, and the design keeps them apart:
 
-Constraints on the shared transaction, to be stated to the `participants` design:
+| Outcome | Evidence | What `participants` reports | State |
+| --- | --- | --- | --- |
+| Committed | `COMMIT` returned successfully | Success, only now | Freeze (if any) and assignment are both stored |
+| Confirmed rollback | The assignment write failed and `participants` issued `ROLLBACK` that completed, or the database answered `COMMIT` with a rollback (for example a deferred constraint failure) | A definite error: nothing was saved | Neither is stored. The proposed freeze never became visible to another session (criterion 4.4). This is not an unfreeze under criterion 4.12. An experiment that was already frozen stays frozen with the same reference |
+| Unknown | The connection was lost, or `COMMIT` got no answer | `ASSIGNMENT_NOT_CONFIRMED` (the code of Spec 02 DD-12), never success and never "not saved" | Atomicity still holds, because the freeze and the assignment are in one transaction: both are stored or neither is. Which one is not known to the caller |
+
+Rollback is never assumed after a lost connection, because the server may have processed the `COMMIT` before the connection broke. The unknown state is resolved only by the steps below, and none of them assumes a result:
+
+- **Verify in a new session.** `participants` reads the assignment and its stored `definition_ref`. The assignment present with the requested path means it committed, and the freeze is then present with it. A different path, a different reference, or no assignment is not proof that this attempt failed or succeeded. The original transaction may still be resolving, or a competing researcher action may have been applied. The caller keeps the outcome unknown and does not act on it.
+- **Retry the assignment, under conditions.** Experiments only makes `commit_assignment` safe to repeat: on a frozen experiment it writes nothing and returns the same `definition_ref` (criterion 4.17). That does not make an assignment retry unconditional. The decision belongs to `participants`, which repeats the assignment only as the explicit assignment action, with the `expected_path_id` precondition of Spec 02 DD-16 that states what the researcher last saw as current. Under the participant row lock it then applies these rules:
+  - The stored assignment already equals the requested path and is not locked: return it as a success and write nothing (Spec 02 criterion 6.12).
+  - The stored path differs and the requested state does not hold, because of an intervening reassignment or unassignment: fail with `ASSIGNMENT_CHANGED` and change nothing. A competing assignment is never overwritten.
+  - The assignment is locked: fail with `ASSIGNMENT_LOCKED` and change nothing, including after an unknown outcome. If the lock happened first, the lock result stands.
+  - The stored state matches the precondition (still unassigned, or still the path that was expected): the retry runs as an ordinary assignment, with a normal `commit_assignment`. The `confirmation` is the one of the preview that the researcher confirmed. If the definition changed meanwhile, `ConfirmationStale` or `PathNotAssignable` applies as usual, and the researcher confirms again.
+- **Not a creation replay.** A combined creation request that is replayed with the same `creation_request_id` returns the existing participant in its current state, runs no assignment step and calls no `commit_assignment` (Spec 02 DD-11). Recovery of an unknown assignment outcome is therefore never done by replaying the creation. It is the separate assignment retry above. If the unknown outcome came from the second transaction of a combined creation, the participant record stays, and the retry is the explicit assignment action.
+
+The researcher interface shows the unknown outcome as "unknown, check and try again" and refreshes the preview and the roster, because the experiment may now be frozen and the participant may now be assigned. It never offers a blind resend.
+
+Constraints on the joined assignment transaction, to be stated to the `participants` design:
 
 - `participants` must not catch a rejection from `experiments` and continue to commit its assignment.
+- `participants` acknowledges the assignment only after its own commit has returned.
+- `participants` reports "not saved" only after a confirmed rollback. After a lost connection or an unanswered `COMMIT` it reports the unknown outcome and assumes neither state.
 - `experiments` must not call `commit`, `rollback` or `close` on the session it receives.
 - Lock order is participant row, then experiment row. `experiments` never locks anything of `participants`, so no cycle exists.
+- The transaction does nothing slow between the call and its commit, because it holds the experiment row lock.
 - A lock timeout maps to the retryable `EXPERIMENT_BUSY` error.
 
 Alternatives considered and rejected: a separate transaction in `experiments` with compensation (cannot unfreeze, breaks 4.4 and 4.12), and `experiments` calling `participants` (forbidden dependency direction). A database trigger that rejects writes to frozen rows is not added in V1. The gateway and the tests enforce the rule, and a trigger adds migration cost. It can be added if review asks for defense in depth.
+
+#### Transaction boundaries per operation
+
+The transaction boundary is stated for each operation. No general rule about callers or about the owner of the written data is adopted, because `commit_assignment` also writes Experiments-owned data inside a Participants transaction. The table lists the cross-module operations that involve this module, and the lock that Runtime requests from `participants` for contrast. The mechanism is a proposal that needs joint approval (U-2). Specs 02 and 03 are not edited here.
+
+| Operation | Transaction owner and `Session` | Locks held during the call | Commit point | If a later step fails |
+| --- | --- | --- | --- | --- |
+| Assignment write (Spec 02) | A short transaction of `participants`. It locks the participant row, then calls `commit_assignment` with its `Session`, writes the assignment and commits | Participant row, then experiment row, until the commit or rollback | Once, by `participants`. The freeze and the assignment become visible together | A confirmed rollback by `participants` removes the proposed freeze and the assignment write. A lost connection or an unanswered `COMMIT` is an unknown outcome (`ASSIGNMENT_NOT_CONFIRMED`): both are stored or neither, and a new-session check or a guarded assignment retry (`expected_path_id`, lock state) resolves it, and never an unconditional resend. A separately committed participant creation stays |
+| Assignment lock requested by Runtime (`participants`, Spec 02 and 03) | `participants` opens a separate short `Session`, locks the assignment and commits **before** it returns. It takes no session of the caller. Runtime holds no local row lock while it calls | The participant row, inside that short transaction only | Once, by `participants`, before the acknowledgement | Nothing in Runtime can undo it. The assignment stays locked |
+| Path retrieval after the lock (Runtime calls `get_execution_path`) | The caller's `Session`, read only. The read uses only the `experiment_id`, `assigned_path_id` and `definition_ref` returned by the lock | None. Reads never lock | None | An error is returned, no activity starts and the assignment stays locked. A retry repeats the idempotent lock, gets the same values and repeats the read (Spec 02 criteria 11.9, 11.11, Spec 03 criteria 1.5, 1.7) |
+| Runtime start of the first activity | A local write transaction of Runtime, opened only after the path was retrieved | Runtime's own rows | Once, by Runtime | A failure leaves the assignment locked and no activity started. The lock is not evidence of a start (Spec 02 criterion 11.10, Spec 03 criterion 1.7) |
+| Researcher edit | The researcher route of `experiments` | Experiment row | Once, by the route, before it answers | Rollback, nothing persisted |
+| Multi-query definition read | The caller's `Session`, read only | None | None | `ExperimentBusy` after three discarded attempts, nothing returned |
+
+```mermaid
+sequenceDiagram
+    participant RT as runtime
+    participant P as participants
+    participant E as experiments.service
+    participant DB as PostgreSQL
+
+    Note over RT: Participant asks to start the first activity.<br/>Runtime holds no local row lock.
+    RT->>P: lock_assignment(participant_id)
+    P->>DB: own Session: BEGIN, lock participant row, set locked
+    P->>DB: COMMIT
+    P-->>RT: locked assignment (experiment_id, assigned_path_id, definition_ref)
+    RT->>E: get_execution_path(db, assigned_path_id, definition_ref)
+    alt path retrieval fails
+        E-->>RT: error
+        RT-->>RT: error to the client, no activity started
+        Note over P,DB: The assignment stays locked in the database
+        RT->>P: retry: lock_assignment(participant_id)
+        P-->>RT: same values, idempotent
+    else path retrieved
+        E-->>RT: execution path
+        RT->>DB: local write transaction: participation and activity rows
+        RT->>DB: COMMIT
+    end
+```
+
+Verification, from a new session each time:
+
+- After `commit_assignment` with a forced failure in the assignment write, and again with a database-reported rollback at `COMMIT`, a new session sees the experiment not frozen with a null `definition_ref` and the previous assignment unchanged. The same test on an already frozen experiment sees it still frozen with the same reference. Both are confirmed rollbacks.
+- After a lost connection at `COMMIT`, the result is the unknown outcome, and a new session sees either both the freeze and the assignment or neither, never one of them. The test asserts that pairing for both ways the connection can be lost (before the server processes `COMMIT`, and after it commits but before the answer arrives), and that an assignment retry with the same `expected_path_id` ends in the committed state with one assignment record and one `definition_ref`. A retry never overwrites a competing change: after the unknown outcome, an intervening reassignment gives `ASSIGNMENT_CHANGED` and keeps the other path, an intervening lock gives `ASSIGNMENT_LOCKED` and keeps the locked values, and a replayed combined creation returns the existing participant and runs no assignment step.
+- After `lock_assignment` and a forced failure in `get_execution_path`, a new session sees the assignment locked. The retried lock returns the same values.
+- Tests for these lock rows belong to Specs 02 and 03. They are listed under "Tests proposed for Specs 02 and 03".
 
 #### Definition reference
 
@@ -292,7 +403,7 @@ This resolves Spec 01 D13 provisionally. Contract open decision 1 and D13 need p
 
 ### Path rules
 
-`path_rules.evaluate_path(snapshot, path_id) -> list[PathIssue]` is pure. It receives plain data and does no queries. `definition.py` loads the snapshot with a fixed number of queries, and evaluation then runs in memory. The same function therefore serves the researcher detail, the preview, the check and the commit re-check, and a request that evaluates many paths adds no queries.
+`path_rules.evaluate_path(snapshot, path_id) -> list[PathIssue]` is pure. It receives plain data and does no queries. `definition.py` loads the snapshot with the fixed number of queries of the shared read algorithm ("Consistent reads of a mutable definition"), and evaluation then runs in memory on the accepted snapshot only. The same function therefore serves the researcher detail, the preview, the check and the commit re-check, and a request that evaluates many paths adds no queries. An issue is never computed from rows of a discarded attempt, so a variant and an activity that were both committed by one edit cannot produce a spurious `REFERENCE_INVALID`.
 
 | Rule | Code | Issue carries | Condition |
 | --- | --- | --- | --- |
@@ -368,20 +479,22 @@ There is no new state library. A loader plus revalidation is enough for data of 
 
 ### Cross-module service interface
 
-Signatures are logical. Code and OpenAPI become authoritative once they exist. Every function takes the caller's `Session` first. Reads never lock. All return DTOs from `schemas.py`.
+Signatures are logical. Code and OpenAPI become authoritative once they exist. Every function of this module takes the caller's `Session` first and none of them commits, rolls back or closes it. This says nothing about the functions of other modules, whose boundaries are in "Transaction boundaries per operation". Reads never lock. All return DTOs from `schemas.py`.
 
 | Function | Kind | Result and errors |
 | --- | --- | --- |
-| `get_assignment_preview(db, experiment_id)` | read | `AssignmentPreview`: `experiment_id`, `frozen`, `confirmation`, per path `path_id`, `path_name`, `assignable`, `issues` (code, optional `activity_id` and `position`). `ExperimentNotFound` |
-| `check_path_assignable(db, path_id)` | read | `AssignabilityResult`: `assignable`, then `experiment_id` or exactly one `reason_code`. No reference. `PathNotFound` |
+| `get_assignment_preview(db, experiment_id)` | read | `AssignmentPreview`: `experiment_id`, `frozen`, `confirmation`, per path `path_id`, `path_name`, `assignable`, `issues` (code, optional `activity_id` and `position`), with the paths ordered by `(created_at, id)`. All fields describe one accepted snapshot. `ExperimentNotFound`, and `ExperimentBusy` when the snapshot could not be established (U-21) |
+| `check_path_assignable(db, path_id)` | read | `AssignabilityResult`: `assignable`, then `experiment_id` or exactly one `reason_code`. No reference. `PathNotFound`, and `ExperimentBusy` as for the preview |
 | `commit_assignment(db, expected_experiment_id, path_id, confirmation)` | write | `AssignmentCommitResult`: `experiment_id`, `definition_ref`. `PathNotFound`, `PathNotInExperiment`, `PathNotAssignable`, `ConfirmationRequired`, `ConfirmationStale` |
 | `get_execution_path(db, path_id, definition_ref)` | read | `ExecutionPath`: `experiment_id` and activities by `position` with `activity_id`, `task_id`, `task_variant_id`, `condition_id`, `ai_access_allowed`. `PathNotFound`, `DefinitionRefNotFound` |
 | `get_task_variant_content(db, task_variant_id, definition_ref)` | read | `TaskVariantContent`, see below. `TaskVariantNotFound`, `DefinitionRefNotFound` |
 | `get_definition_labels(db, request, definition_ref=None)` | read | Display names keyed by id. Unknown ids omitted. `request` holds one optional id list per entity kind |
 
-`get_assignment_preview` is a separate function built from the same snapshot loader and rules as the researcher detail. This resolves contract open decision 5 provisionally. It is not an HTTP endpoint. `participants` exposes the data to its own UI. It carries `path_name` for each path (U-4), so the assignment dialog can list the paths from one read taken with the confirmation. A separate labels call would read names at a different moment than the confirmation, and a rename between the two would show a name the researcher did not confirm.
+`get_assignment_preview` is a separate function built with the same read algorithm, snapshot and rules as the researcher detail. This resolves contract open decision 5 provisionally. It is not an HTTP endpoint. `participants` exposes the data to its own UI. It carries `path_name` for each path (U-4), so the assignment dialog can list the paths from one read taken with the confirmation. A separate labels call would read names at a different moment than the confirmation, and a rename between the two would show a name the researcher did not confirm.
 
-`check_path_assignable` stays on the current stored definition and takes no lock. After the commit it still works for a frozen experiment (criterion 4.11).
+The guarantee of the preview is: `frozen`, `confirmation`, the path names, the issues, `assignable` and the path order all come from one accepted snapshot of the experiment, covering the definition content and the frozen state (Spec 02 DD-2, Codex and Yehli on PR #11, Yehli on PR #10 XD-1). The freeze warning of Spec 02 must use this response and no other read, such as the researcher detail. The guarantee holds within one call only. `participants` passes the `confirmation` back unchanged, and the commit verifies it again under the row lock.
+
+`check_path_assignable` stays on the current stored definition, takes no lock and uses the same read algorithm. After the commit it still works for a frozen experiment (criterion 4.11).
 
 `ExecutionPath` does not repeat task data beyond `task_id`. The `task_id` is derived from the activity's variant.
 
@@ -487,7 +600,7 @@ The base path is `/api/v1/researcher`. This table is illustrative. OpenAPI is th
 | `/paths/{id}` | PUT | Replaces name and the whole ordered activity list. Returns the path and its report |
 | `/paths/{id}/duplicate` | POST | Proposed |
 
-`GET /experiments/{id}` returns the conditions, the tasks with their variants (each with `missing_fields`), the paths with their activities, per path the `assignable` flag and issues, and a summary with `path_count` and `assignable_path_count`. It never returns `definition_ref` or the confirmation. The researcher UI needs neither.
+`GET /experiments/{id}` returns the experiment `name` and `updated_at` (taken from the first statement of the snapshot, without an extra query), the conditions, the tasks with their variants (each with `missing_fields`), the paths with their activities, per path the `assignable` flag and issues, and a summary with `path_count` and `assignable_path_count`. All of it comes from one accepted snapshot of the shared read algorithm, so the frozen flag, the variants, the activities and the issues describe one state. If no snapshot is established after three attempts, the route answers 409 `EXPERIMENT_BUSY` and returns no partial body. It never returns `definition_ref` or the confirmation. The researcher UI needs neither.
 
 Path save semantics:
 
@@ -609,7 +722,7 @@ sequenceDiagram
         R-->>UI: 409 EDIT_CONFLICT
     else valid
         A->>DB: apply diff, bump revision and version, flush
-        A->>DB: load snapshot (queries)
+        A->>DB: load snapshot (one pass, row lock held)
         A->>A: evaluate_path (in memory)
         R->>DB: COMMIT
         R-->>UI: 200 path with report, only after the commit succeeded
@@ -653,13 +766,13 @@ Each property is stated so a test can check it. "Validates" lists the criteria i
 
 | # | Property | Validates |
 | --- | --- | --- |
-| P1 | For any successful `commit_assignment`, rolling back the caller's transaction leaves `frozen_at` and `definition_ref` null (or unchanged if already frozen) | 4.3, 4.4 |
+| P1 | For any successful `commit_assignment`, `experiments` has not committed, rolled back or closed the joined `Session`. Until the caller's `COMMIT` is processed, a new session sees `frozen_at` and `definition_ref` unchanged. After a confirmed rollback (a completed `ROLLBACK`, or a `COMMIT` that the database answers with a rollback), a new session sees them null (or unchanged if already frozen) and the assignment as before. After the caller's commit, the freeze and the assignment are visible together. When the `COMMIT` outcome is unknown because the connection was lost, the freeze and the assignment are still both visible or both absent, and no rollback is assumed: the caller reports the unknown outcome, and a repeated `commit_assignment` of the same path on a frozen experiment returns the same `definition_ref`. Whether `participants` may repeat the assignment is its own precondition check (`expected_path_id`, lock state, Spec 02 criterion 6.12), not a property of the commit | 4.3, 4.4, 4.17 |
 | P2 | Once `frozen_at` is set it is never cleared, and `definition_ref` never changes. No service function unfreezes | 4.12, 11.5 |
 | P3 | For any frozen experiment and any definition-editing function or route (those that pass through the authoring gateway), the result is `ExperimentFrozen` and no definition row, `revision` or `updated_at` changes. Every definition-editing function passes through the gateway. The property does not cover the assignment commit, the check, the preview or reads, which stay available on a frozen experiment | 3.1, 4.6, 4.9, 4.11 |
 | P4 | Reads under a reference return identical results before and after further commits, failed edits and failed commits | 4.5, 4.8, 11.3, 11.5 |
 | P5 | For any non-frozen experiment, a successful `commit_assignment` implies that the supplied confirmation equals the confirmation at that moment. If any entity changed between the preview and the commit, the commit freezes nothing and is rejected. The rejection follows the contract order: `PathNotFound` or `PathNotInExperiment` first, then `PathNotAssignable`, and only when those checks pass `ConfirmationRequired` (none supplied) or `ConfirmationStale` (different). A change that also makes the path not assignable therefore yields `PathNotAssignable`, not `ConfirmationStale` | 4.2, 4.13, 4.14, 18.4, E23 |
-| P6 | The freeze does not change `revision` and therefore does not change the confirmation. A confirmation read before a concurrent freeze of identical content is accepted afterwards | 4.15, 4.17, E24 |
-| P7 | For any path snapshot, `assignable` is true if and only if the validation report is empty. The assignment preview reports the same issues as the researcher report | 10.3, 18.5 |
+| P6 | The freeze does not change `revision` and therefore does not change the confirmation. A confirmation read before a concurrent freeze of identical content is accepted afterwards. A preview that is retried because a freeze happened during its read reports `frozen` true and the same confirmation string as before | 4.15, 4.17, E24 |
+| P7 | For any path snapshot, `assignable` is true if and only if the validation report is empty. The assignment preview reports the same issues as the researcher report, and both are computed from one accepted snapshot of the read algorithm, so concurrent authoring commits never add or hide an issue | 10.3, 18.5 |
 | P8 | The returned reason code is the issue code that ranks first in the fixed precedence. Repeated evaluation of the same stored state returns the same code | 9.4, 9.10 |
 | P9 | `check_path_assignable`, `get_assignment_preview` and all reads change no stored data | 9.14, 18.3 |
 | P10 | After any successful path save, positions are exactly 1..n, `activity_id` values of kept activities are unchanged, and no `activity_id` occurs in two paths. After a failed save the path is as before | 8.5 to 8.7, 17.2 |
@@ -674,6 +787,8 @@ Each property is stated so a test can check it. "Validates" lists the criteria i
 | P19 | `experiments` imports no other module and touches only its own tables | 15.1 to 15.3 |
 | P20 | After `create_experiment`, the experiment has exactly two conditions, one with key `ai` and `ai_access_allowed` true and one with key `no_ai` and false. No authoring function inserts, edits or removes a condition. The database rejects a third key and a flag that contradicts its key. A loaded snapshot without both conditions raises `StoredDefinitionInvalid` | 7.1, 7.2 |
 | P21 | A researcher route answers with success only after its transaction committed. If the commit fails, the answer is an error and the stored state is unchanged | 3.2, 17.2 |
+| P22 | Every multi-query read of a mutable definition (assignment preview, researcher detail, `check_path_assignable`) returns data from one accepted snapshot: the pair (`revision`, `frozen_at`) read before the loads equals the pair read after them, and every field of the result, including the experiment name read by that first statement, derives from that snapshot. A commit of content between the queries, or a freeze with an unchanged `revision`, discards the attempt. After three discarded attempts the read raises `ExperimentBusy` and returns no data. Cached ORM state never affects the result. Statements per attempt are constant in the number of paths. A missing experiment or path still raises its not-found error | 4.14, 10.3, 18.1, 18.4, 18.5 |
+| P23 | Reads under a `definition_ref` take no row lock and write nothing. A failure of `get_execution_path` or `get_task_variant_content` after an acknowledged assignment lock therefore cannot change or release that lock, and a retry returns the same result | 4.8, 12.5 |
 
 ## Error handling
 
@@ -684,7 +799,7 @@ Domain exceptions are defined in `errors.py` and mapped by the router. Cross-mod
 | Validation Error | Blank or duplicate name, text over limit, content shape, reference to another experiment, wrong `task_type` | 422, standard list shape, `type` carries a stable code such as `duplicate_name` | Names the field. Nothing persisted |
 | `ExperimentFrozen` (Read-Only Rejection) | Any definition edit of a frozen experiment | 409, `detail.code = EXPERIMENT_FROZEN` | Checked before service-level validation. Not raised by the commit, which is idempotent on a frozen experiment |
 | `EditConflict` | `version` differs from the stored row | 409, `EDIT_CONFLICT` | Optional guard. The form keeps its input |
-| `ExperimentBusy` | Lock timeout | 409, `EXPERIMENT_BUSY` | Retryable |
+| `ExperimentBusy` | Lock timeout, or a definition read that did not reach a consistent snapshot in three attempts (U-21) | 409, `EXPERIMENT_BUSY` | Retryable. Never carries partial data. Cross-module callers of the preview and the check receive the exception itself |
 | `ExperimentNotFound`, `TaskNotFound`, `PathNotFound`, `TaskVariantNotFound` | Unknown id | 404, `detail.code` is `EXPERIMENT_NOT_FOUND`, `TASK_NOT_FOUND`, `PATH_NOT_FOUND` or `TASK_VARIANT_NOT_FOUND` | Never an empty success |
 | `StoredDefinitionInvalid` | A loaded experiment lacks one of its two conditions | 500, generic | Logged with ids only. Indicates a bug or manual SQL |
 | `DefinitionRefNotFound` | Reference does not match the entity | Not exposed over HTTP | Cross-module only |
@@ -713,8 +828,20 @@ Tests follow `tech.md`: pytest, real PostgreSQL, injectable clock, no live LLM, 
 
 - Create experiment: two conditions exist, list empty before and one after.
 - Every definition-editing route and `authoring` function rejects on a frozen experiment with no change (P3). The test iterates the router's mutating routes so a new route cannot be forgotten. The same test asserts that check, preview, reads and a repeated commit still work on a frozen experiment.
+- Commit transaction boundary (P1), run with a harness that stands for the `participants` transaction and checks every outcome from a new session: after `commit_assignment` and before the harness commits, the experiment is not frozen; after the harness commits, freeze and assignment row are both visible; a forced error in the assignment write, and a rollback reported by the database at `COMMIT` (a deferred constraint violation of the harness table), each give a confirmed rollback and leave the experiment not frozen with a null `definition_ref` and no assignment row; the same two failures on an already frozen experiment leave it frozen with the same reference; a lost connection at `COMMIT` is tested twice, once with the backend terminated before it processes `COMMIT` and once with a wrapper that lets `COMMIT` run on the server and then raises a connection error before the answer. Both report the unknown outcome and not "not saved", and the new session sees the freeze and the assignment row together in the second case and neither in the first, never only one. An assignment retry that carries the same `expected_path_id` then ends committed in both cases, with one assignment row and one `definition_ref`. Further cases, after the unknown outcome and before the retry: a competing reassignment by another session makes the retry fail with `ASSIGNMENT_CHANGED` and leaves the other path and its reference; a competing lock makes it fail with `ASSIGNMENT_LOCKED` and leaves the locked values; an unassignment makes it fail with `ASSIGNMENT_CHANGED` unless the precondition states unassigned; and a creation replay with the same request identifier returns the existing participant and calls no `commit_assignment` (counted with a wrapper); a wrapper around the `Session` records that `experiments` never called `commit`, `rollback` or `close`. A separately committed participant row from before the call survives each failure.
 - Commit rollback (P1), idempotent repeat, wrong experiment, not assignable with each reason code, missing and stale confirmation, frozen-with-supplied-equal and frozen-with-supplied-different confirmation.
 - Concurrency (P17, P5): two sessions in threads with a barrier. Edit versus commit, two commits, two edits of the same path with `version`. Asserts one consistent outcome.
+- Consistent reads (P22, P6, P7, P23), deterministic, on real PostgreSQL with two or more separate `Session` objects on separate connections and no sleeps. The test pauses the reading session between two of its statements. A test-only SQLAlchemy `after_cursor_execute` listener recognizes the algorithm's statements by an execution option that names the step (for example `read_step`), sets an event, and waits for a second event with a timeout so a failure cannot hang. The writer runs on the test thread while the reader is paused, and each case asserts the attempt counter that the algorithm exposes for tests. The cases:
+  - **Variant and activity committed together.** Pause the reader after the variants load. The writer commits, through the real authoring gateway, a new variant and a change of an activity to that variant. The reader resumes, discards attempt 1 and returns data where no path has `REFERENCE_INVALID`. The researcher detail contains the new variant and the changed activity. The preview has the same issues and `confirmation` equal to `<id>:<new revision>`. Run the same case with the pause after the paths load and after the activities load, and for the detail, the preview and `check_path_assignable`.
+  - **Freeze with an unchanged `revision`.** Take a preview as a baseline. Pause a second preview after the conditions load, run the real `commit_assignment` from a harness transaction and commit it. The second preview retries once, returns `frozen` true, and its `confirmation` string equals the baseline. A third case freezes before the first pair read and expects no retry.
+  - **Stale ORM state.** The reader session first loads the experiment, a variant and an activity as ORM entities, and the writer commits a rename and an activity change. A read in the same session returns the new values on attempt 1. Then repeat with a pause that forces attempt 2, and assert that attempt 2 contains none of the values of attempt 1 and none of the cached entities.
+  - **Exhausted retries.** The writer commits an edit during each of the three attempts. The call raises `ExperimentBusy`, returns no DTO, and no issue or confirmation is observable. At most 21 statements ran. The route for the detail answers 409 `EXPERIMENT_BUSY` with no partial body, and the same call succeeds after the writer stops.
+  - **Missing resources.** An unknown experiment raises `ExperimentNotFound` on attempt 1 with no retry, and an unknown path raises `PathNotFound`, also while a writer is active.
+  - **Experiment name in the snapshot.** Pause the reader after the first experiment-row read. The writer renames the experiment through the gateway and commits. The reader discards attempt 1, and the detail returns the new name together with the new `revision`, so it never shows the old name with the new content or the reverse. A second case pauses after the loads and expects the same.
+  - **Statement count.** One uncontended attempt runs exactly seven statements for a definition with 1 path and for one with 50 paths with many activities, and the detail with its `name` and `updated_at` runs no additional statement.
+  - **Deterministic order.** Two paths with equal `created_at` appear in `id` order in every preview, and repeated previews of an unchanged definition are identical.
+  - **Locked passes.** The commit and the path save take one pass under the row lock. A writer started during the pass waits for the lock and does not commit before the pass ends.
+  - Spec 02 DD-2 relies on this group as its integration check against the real module.
 - Path save: add, remove, reorder with the deferrable constraint, kept `activity_id`, failure part way, cross-experiment reference rejected by service and by direct SQL (composite foreign key).
 - Uniqueness races on names through the constraint.
 - Reads under a reference: execution path order, variant content for both types, labels with unknown ids, a reference of another experiment.
@@ -758,6 +885,23 @@ Each item pins one correction of this review and stays in the suite.
 | Shell refresh after assignment | The frontend test in the previous list, plus the manual checklist item |
 | Mobile completeness (U-6) | The per-field tests in the unit list. A path using a variant with a missing offer plan-details field reports `VARIANT_CONTENT_INCOMPLETE` for that activity and is not assignable |
 | Preview carries `path_name` | The preview lists every path with its current name. After a rename the confirmation changes and the old one is stale |
+| Spurious `REFERENCE_INVALID` from a torn read (PR #11, Codex) | The "variant and activity committed together" case of the consistent-reads group. It fails on a loader that runs its queries once without the pair check |
+| A freeze during the read is invisible to a `revision` check (PR #11, Yehli) | The "freeze with an unchanged `revision`" case. It fails on a loader that compares only `revision` |
+| Stale identity map on a read or a retry | The "stale ORM state" case |
+| Assignment failure after an accepted commit leaves a freeze (PR #11, U-2) | The commit-transaction-boundary test, with a new session verifying the confirmed rollbacks and both lost-connection cases (unknown outcome, freeze and assignment never split, a retry under `expected_path_id` converges, and never overwrites a competing reassignment or lock) on a not frozen and on a frozen experiment |
+
+### Tests proposed for Specs 02 and 03
+
+These tests are proposals. Specs 02 and 03 are not edited here, and their leads decide where each one belongs. Spec 02 already lists the first two items in its own wording (assignment failure after the commit, and a lock undone by a Runtime failure), so only the gaps are noted.
+
+| Spec | Proposed test | Why |
+| --- | --- | --- |
+| 02 | The assignment write calls the real `commit_assignment` with its own `Session`, takes the participant row lock before the experiment row lock, and a failure in its write or a database-reported rollback at `COMMIT` leaves the previous assignment and the freeze state as before, checked from a new session. A lost connection at `COMMIT` returns `ASSIGNMENT_NOT_CONFIRMED`, never "not saved", leaves the freeze and the assignment both stored or both absent, and a retry that carries the same `expected_path_id` converges to one assignment, while an intervening reassignment, unassignment or lock makes the retry fail with `ASSIGNMENT_CHANGED` or `ASSIGNMENT_LOCKED` without overwriting it. A replayed creation request is not a retry of the assignment | Spec 01 P1 and the boundary table. Participants owns the boundary |
+| 02 | `lock_assignment` opens its own `Session` and commits before it returns. A caller that rolls back its own session afterwards cannot undo the lock, checked from a new session. A repeat returns the same values and the same lock time | Criteria 11.2, 11.9, 11.11. The call takes no caller session |
+| 02 | A separately committed participant creation survives a failed assignment | Boundary table, Spec 02 criterion 1.8 |
+| 03 | Runtime has executed no write and holds no row lock when it calls `lock_assignment`, checked with a statement listener on its session | The lock must not wait on, or be blocked by, Runtime's own rows |
+| 03 | `get_execution_path` fails after a successful lock: the call returns the error, no participation or activity row exists, a new session sees the assignment locked, and a retry returns the same locked values and then succeeds | Criterion 1.7, Spec 02 criterion 11.11 |
+| 03 | Runtime uses only the values returned by the lock to fetch the path, and opens its local write transaction only after the fetch | Criteria 1.4, 1.5 |
 
 ## Requirement traceability
 
@@ -766,13 +910,13 @@ Each item pins one correction of this review and stays in the suite.
 | 1 Creation and drafts | `authoring.create_experiment`, two conditions created in the same transaction, name validation, drafts valid and incomplete (P14) |
 | 2 Listing and viewing | `GET /experiments`, `GET /experiments/{id}` with reports and summary |
 | 3 Editing before freeze | Write gateway, P3. Edits that break assignability are accepted |
-| 4 Commit and freeze | Freeze and concurrency, `frozen_at`, shared `Session`, P1 to P6, P17 |
+| 4 Commit and freeze | Freeze and concurrency, `frozen_at`, the joined assignment transaction and "Transaction boundaries per operation", P1 to P6, P17 |
 | 5 Tasks | `tasks` table, `task_type` (proposed), name uniqueness |
 | 6 Variants | `task_variants`, `content` JSONB, registry, completeness |
 | 7 Conditions | `conditions` table, `ai_access_allowed`, no AI Interaction import |
 | 8 Paths | `execution_paths`, `activities`, replace-style path save, deferrable position constraint, composite foreign keys |
 | 9 Assignability | `path_rules`, `check_path_assignable` |
-| 10 Validation report | Same rules, report on every path in the detail (P7) |
+| 10 Validation report | Same rules, report on every path in the detail, built from one accepted snapshot (P7, P22) |
 | 11 Definition reference | Nullable unique `definition_ref` set at the freeze |
 | 12 Execution path access | `get_execution_path` |
 | 13 Variant content access | `get_task_variant_content` with typed union |
@@ -780,7 +924,7 @@ Each item pins one correction of this review and stays in the suite.
 | 15 Module boundary | Layout, `service.py` as the only interface, P19 |
 | 16 Researcher interface | Frontend structure and behavior, Hebrew messages, keyboard ordering, read-only mode, plain text rendering |
 | 17 Data handling | Pydantic limits, atomic path save, injectable clock, logging rule, `seed.py` |
-| 18 Assignment preview | `get_assignment_preview`, confirmation from `revision` |
+| 18 Assignment preview | `get_assignment_preview`, consistent read algorithm over (`revision`, `frozen_at`), confirmation from the `revision` of the accepted snapshot (P6, P22) |
 
 Edge cases E1 to E25 map to tests as in the testing section. E6 (stale tab) is P3, E7 is P17, E10 is P11, E14 is P13, E23 is P5 and E24 is P6.
 
@@ -792,9 +936,9 @@ Requested changes are listed here for disclosure. No contract file is edited by 
 
 | Contract | Needed change or confirmation | Approval |
 | --- | --- | --- |
-| `experiment-definition-access` | `get_task_variant_content` output: `instructions`, optional `scenario`, and a typed `content` union with `task_type` and `schema_version`. `VARIANT_CONTENT_INCOMPLETE` means the type's completeness rule (U-6). Mechanism for `definition_ref` (open decision 1, U-1). Preview as a separate function that also returns `path_name` per path (open decision 5, U-4). Add the `Session` argument convention. Close open decision 3 on shape | Joint (Maor and Yehli). Mandatory peer review |
-| `shared-conventions` | Open decision 2: cross-module calls take the caller's `Session`, `participants` owns and commits the transaction, and `commit_assignment` must not commit or roll back (U-2). Decision 4 names both cross-module writes. Open decision 1: identifier type (U-16) | Joint. Needed before the shared foundation |
-| `participant-entry-and-assignment` | Confirm that `participants` owns the transaction, calls the commit inside it, never swallows a rejection, sends success only after its commit, and uses `path_name` from the preview | Joint |
+| `experiment-definition-access` | `get_task_variant_content` output: `instructions`, optional `scenario`, and a typed `content` union with `task_type` and `schema_version`. `VARIANT_CONTENT_INCOMPLETE` means the type's completeness rule (U-6). Mechanism for `definition_ref` (open decision 1, U-1). Preview as a separate function that also returns `path_name` per path in a deterministic order (open decision 5, U-4). The preview, its `frozen` flag, `confirmation`, names and issues are one consistent snapshot, and the preview and the check may raise a retryable `ExperimentBusy` (U-21). Add the `Session` argument convention for the functions of `experiments`. Close open decision 3 on shape | Joint (Maor and Yehli). Mandatory peer review |
+| `shared-conventions` | Open decision 2, stated per operation (U-2): the assignment write is a short `participants` transaction that calls `commit_assignment` with its `Session`, and `commit_assignment` never commits, rolls back or closes it. `lock_assignment` commits its own short transaction in a separate `Session` before it returns, and its caller holds no local row lock. Functions of `experiments` take the caller's `Session`. No rule of the form "the caller owns the transaction" or "the data owner owns the transaction". Decision 4 names both cross-module writes. Open decision 1: identifier type (U-16) | Joint. Needed before the shared foundation |
+| `participant-entry-and-assignment` | Confirm that the assignment write is one short `participants` transaction that calls the commit inside it, never swallows a rejection and acknowledges only after its commit. Confirm that `lock_assignment` takes no caller session, commits before it returns, stays locked after a later Runtime failure and is idempotent. Confirm that `participants` uses `path_name` and the order from the preview | Joint |
 | `runtime-activity-context`, `runtime-results-access`, `ai-interaction-records-access` | No change from this design | None |
 
 After approval of Design, the lead of each affected spec reviews against the changed contracts and a developer records state through the documented script. This design does not record anything, and under `contracts/README.md` rule 5 the contract PR does not edit other specs' state files.
@@ -803,8 +947,8 @@ After approval of Design, the lead of each affected spec reviews against the cha
 
 | Spec | Dependency or effect |
 | --- | --- |
-| 02 Participants | Calls preview, check, commit and labels. Must pass its `Session` and keep the freeze warning. Exports the `participants` tab route and revalidates the shell after a successful assignment (U-13). Needs the researcher route area and UUID identifier assumption. Takes path names from the preview, so its dependency on labels for the assignment dialog falls away (U-4) |
-| 03 Runtime | Consumes the typed content union and must present each task type. Owns the mobile-plan presentation component and the task-type to component mapping (U-8). Criteria 5.1, 5.2, 10.3 and D2 are affected. Needs requirements for: fixed four-tab structure with fixed Hebrew labels, a scrollable countries list without search, no tab-navigation tracking, text selectable and copyable, accessible tabs in RTL, same layout in all conditions, stored offer order preserved. Behavior for an empty tab (U-9) |
+| 02 Participants | Calls preview, check, commit and labels. Owns the short assignment transaction and passes its `Session` to the preview, the check and the commit. Takes the freeze warning from one preview only, and maps `ExperimentBusy` to a retryable message. Owns the separate short transaction of `lock_assignment`. Exports the `participants` tab route and revalidates the shell after a successful assignment (U-13). Needs the researcher route area and UUID identifier assumption. Takes path names from the preview, so its dependency on labels for the assignment dialog falls away (U-4) |
+| 03 Runtime | Holds no local row lock when it calls `lock_assignment`, uses only the returned locked assignment to call `get_execution_path`, and starts its own local write transaction after that. A failed path retrieval starts nothing and leaves the assignment locked. Consumes the typed content union and must present each task type. Owns the mobile-plan presentation component and the task-type to component mapping (U-8). Criteria 5.1, 5.2, 10.3 and D2 are affected. Needs requirements for: fixed four-tab structure with fixed Hebrew labels, a scrollable countries list without search, no tab-navigation tracking, text selectable and copyable, accessible tabs in RTL, same layout in all conditions, stored offer order preserved. Behavior for an empty tab (U-9) |
 | 04 AI Interaction | No dependency. Task content must not flow to AI Interaction by any automatic path. Recorded interaction follows Spec 04 as written: an Interaction Record is a persisted chat message, and assigned access is separate from recorded use |
 | 05 Monitoring | Uses labels. Its need for `get_execution_path` is open (XD-3). Exports the `monitoring` tab route. Task type does not matter to it |
 
@@ -846,7 +990,7 @@ The prototype date is 24 December 2026 and the demonstration is 7 January 2027 (
 
 ## Shared decisions
 
-Each decision below is a Maor-approved recommendation, pending joint approval with Yehli unless stated otherwise. None is a formal contract approval. Owners follow the spec table of `docs/release-scope.md`. "Peer review" is the mandatory review of `development-workflow.md`.
+Each decision below is a Maor-approved recommendation, pending joint approval with Yehli unless stated otherwise. U-2 was revised and U-21 was added after the PR #11 review, and their status lines say that Maor has not yet reviewed them. None is a formal contract approval. Owners follow the spec table of `docs/release-scope.md`. "Peer review" is the mandatory review of `development-workflow.md`.
 
 ### U-1. Definition reference mechanism
 
@@ -858,16 +1002,26 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Owners:** Maor (Spec 01). Yehli reviews as consumer.
 - **Approval status:** Maor-approved recommendation. Needs peer review (shared models and migrations) and joint approval before the shared foundation.
 
-### U-2. Shared Session with a Participants-owned transaction
+### U-2. Explicit transaction boundary for each cross-module operation
 
-- **Problem:** The freeze and the stored assignment must succeed or fail together (criteria 4.3, 4.4), and `experiments` may not call `participants`.
-- **Alternatives:** (a) `participants` passes its `Session`, owns and commits the transaction, and `experiments` only locks, validates and writes inside it; (b) `experiments` opens its own transaction and `participants` compensates on failure; (c) `experiments` owns the transaction and calls back into `participants`; (d) an explicit unit-of-work object passed between modules.
-- **Recommendation:** (a).
-- **Rationale:** (b) cannot unfreeze, which breaks criteria 4.4 and 4.12. (c) reverses the allowed dependency direction. (d) adds an abstraction over the one thing SQLAlchemy already provides. With (a) the row lock held by the commit also serializes concurrent edits (criterion 4.10).
-- **Affects:** `shared-conventions` (open decision 2, decision 4), `participant-entry-and-assignment`, `experiment-definition-access`. Specs 02 (design of the assignment write), 03 (`lock_assignment` under the same rule), 01.
-- **Constraints to record:** `experiments` never commits, rolls back or closes the session. `participants` never swallows a rejection and sends success only after its commit. Lock order is participant, then experiment.
+- **Problem:** The freeze and the stored assignment must succeed or fail together (criteria 4.3, 4.4), and `experiments` may not call `participants`. The assignment lock that Runtime requests has the opposite need: it must stay effective when a later Runtime step fails (Spec 03 criterion 1.7, Spec 02 criteria 11.9 and 11.11). One rule for both would break one of them. A rule that the caller owns the transaction, or that the owner of the written data owns it, is also wrong for `commit_assignment`, which writes Experiments-owned data inside a Participants transaction.
+- **Alternatives:** (a) fix the boundary per operation: the assignment write is a short `participants` transaction that calls `commit_assignment` with its `Session`, and `lock_assignment` commits its own short transaction in a separate `Session` before it returns; (b) one convention for all cross-module writes in which the caller's `Session` is shared, with the caller committing after the lock; (c) `experiments` opens its own transaction and `participants` compensates on failure; (d) `experiments` owns the transaction and calls back into `participants`; (e) an explicit unit-of-work object passed between modules.
+- **Recommendation:** (a), as in the table "Transaction boundaries per operation".
+- **Rationale:** (b) makes a research-integrity invariant depend on the discipline of every caller, and a Runtime rollback after a failed path read would undo the lock. (c) cannot unfreeze, which breaks criteria 4.4 and 4.12. (d) reverses the allowed dependency direction. (e) adds an abstraction over the one thing SQLAlchemy already provides. With (a) the row lock held by the commit also serializes concurrent edits (criterion 4.10), and the lock is durable before Runtime reads the path.
+- **Affects:** `shared-conventions` (open decision 2, decision 4), `participant-entry-and-assignment`, `experiment-definition-access`. Spec 02 (assignment write, and the lock that takes no caller session, DD-1) and Spec 03 (the call site of `lock_assignment`, criterion 1.7). Spec 01.
+- **Constraints to record:** For the assignment write: `participants` locks the participant row, then calls `commit_assignment` with its `Session`. `experiments` never commits, rolls back or closes that `Session`. `participants` never swallows a rejection, acknowledges only after its commit returned, reports "not saved" only after a confirmed rollback, reports an unknown `COMMIT` outcome (lost connection, no answer) as `ASSIGNMENT_NOT_CONFIRMED` without assuming rollback, and keeps any separately committed participant creation. For the lock: `participants` uses a separate short `Session` and commits before it returns. Runtime holds no local row lock when it calls it, uses only the returned locked assignment to fetch the path, and then starts its own local write transaction. A path retrieval failure starts nothing, leaves the assignment locked and permits an idempotent retry with the same values. The lock is not evidence that an activity started.
 - **Owners:** Maor and Yehli.
-- **Approval status:** Maor-approved recommendation. Joint approval needed before the shared foundation. Mandatory peer review.
+- **Approval status:** Revised recommendation in response to the PR #11 and PR #13 review comments of Yehli. Maor's review of this revision is pending. The mechanism stays subject to joint approval before the shared foundation. Mandatory peer review.
+
+### U-21. Consistent read of a mutable definition and its exhaustion error
+
+- **Problem:** The preview, the researcher detail and the check run several queries under READ COMMITTED, so concurrent authoring can commit between them (PR #11, Codex and Yehli). A `revision` check alone does not see a freeze, which leaves `revision` unchanged (Spec 02 DD-2).
+- **Alternatives:** (a) verify the pair (`revision`, `frozen_at`) before and after the loads, discard the attempt on a mismatch and retry up to three times; (b) read the experiment row with a shared lock first, so that edits and commits wait for every preview; (c) a separate snapshot counter that edits and the freeze both increase; (d) run reads under REPEATABLE READ.
+- **Recommendation:** (a), and on exhaustion the retryable `ExperimentBusy`.
+- **Rationale:** (a) needs no lock, no new column and no change of isolation, and it is sound because content only moves forward with `revision` and the freeze is one-way. (b) makes every read block researcher saves and the commit. (c) adds a column that must be bumped by two writers. (d) cannot be set inside the caller's started transaction. Reusing `ExperimentBusy` keeps the closed set of error codes (U-12) and the "try again" behavior of the lock timeout, at the cost that a read operation now raises it.
+- **Affects:** Contract `experiment-definition-access` (failure cases of the preview and the check gain `ExperimentBusy`). Spec 02 (maps it to a retryable message, and takes the warning from the preview only). Researcher detail route (409 `EXPERIMENT_BUSY`). Whether a read that cannot complete should instead be a distinct code or a different HTTP status is open.
+- **Owners:** Maor (Specs 01 and 02), Yehli reviews.
+- **Approval status:** New recommendation, pending Maor's review. Spec 02 prefers (a). The new public error semantics need joint approval and peer review.
 
 ### U-4. Path name in the assignment preview
 
@@ -984,8 +1138,8 @@ These stay unresolved until the owners approve the changes. Work that depends on
 | C-1 | Structured, type-dependent content versus the plain-text Variant Content definition | Spec 01 glossary, 6.1, 6.6, 13.1, 13.5, 16.2, D4. Contract `get_task_variant_content`. Spec 03 D2 | Joint approval of U-5 and the contract change |
 | C-2 | Scenario and plan details required for `mobile_plan` assignability versus "optional scenario never an issue" | Spec 01 6.8, 6.11, 9.9, E22, glossary "Draft". Contract reason code | Joint approval of U-6 |
 | C-3 | A scenario-shaped task type versus criterion 5.6 and the configurable principle | Spec 01 5.6. `product.md` | Wording that allows a type fixing structure only (RC-6). PR disclosure |
-| C-4 | Preview carries `path_name` | Requirement 18.1. Contract preview output. Spec 02 criteria that use labels | Joint approval of U-4 and XD-1 |
-| C-5 | Participants owns the transaction and the experiment lock is held across its writes | `shared-conventions` open decision 2. `participant-entry-and-assignment`. Spec 02 criterion 6.1 | Joint approval of U-2 |
+| C-4 | Preview carries `path_name` in a deterministic order, and its content, issues, names, confirmation and frozen flag are one snapshot. Requirement 18.1 does not yet say so, and the preview and check gain `ExperimentBusy` | Requirement 18.1. Contract preview output and failure cases. Spec 02 criteria that use labels and DD-2 | Joint approval of U-4, U-21 and XD-1 |
+| C-5 | The transaction boundary differs by operation: the assignment write is a short `participants` transaction joined by `commit_assignment` and holding the experiment lock until its commit, and `lock_assignment` commits its own transaction before it returns. `shared-conventions` open decision 2 still asks for one answer, and Spec 03 still leaves open which module commits the unit of work of the lock | `shared-conventions` open decision 2. `participant-entry-and-assignment` open decision 2. Spec 02 criteria 6.1, 11.9, 11.11 and DD-1. Spec 03 criterion 1.7 | Joint approval of U-2, then matching wording in the three documents before the shared foundation |
 | C-6 | Spec 02 must revalidate the shell after assignment. Existing criterion 16.8 covers only the read-only display of a Frozen Experiment, so the refresh is a proposed additional requirement | Spec 02 UI requirements. Spec 01 Requirement 16 (new criterion proposed in RC-13) | Add the criterion to Spec 01 and the matching requirement to Spec 02 |
 | C-7 | Spec 03 has no presentation requirements for task types, no tab-navigation tracking rule and no empty-tab rule | Spec 03 Requirement 5 and 10 | New criteria in Spec 03 (U-8, U-9) |
 | C-8 | `monitoring` use of `get_execution_path` has no agreement | Contract header. Spec 05 CG-1. XD-3 | Joint approval. Spec 05 fallback applies meanwhile |
@@ -1000,8 +1154,10 @@ These stay unresolved until the owners approve the changes. Work that depends on
 - U-6 makes the scenario and plan details required for assignability of a mobile-plan variant. This widens an existing reason code and changes which paths Participants may assign.
 - A scenario-shaped task type touches the "configurable, not hardcoded" principle. The type fixes structure only.
 - Spec 03 criteria 5.1, 5.2, 10.3 and D2 are affected, and Spec 03 needs new presentation requirements, including a countries list without search and no tab tracking.
-- Spec 02 is affected by the shared `Session`, the `path_name` field of the preview, and the shell revalidation after assignment.
-- The shared-session transaction, the preview, the `definition_ref` mechanism, the UUID alias and the initial schema need peer review and joint approval before the shared foundation.
+- Spec 02 is affected by the `Session` it passes to the assignment commit, the `path_name` and order of the preview, the consistent snapshot of the preview, the new retryable `ExperimentBusy` of the preview and the check (U-21), and the shell revalidation after assignment.
+- Transaction boundaries are stated per operation (U-2). The assignment write joins one short `participants` transaction. The lock requested by Runtime commits its own short transaction before it returns, and Runtime holds no local row lock when it calls it. This is a proposal. Specs 02 and 03, `shared-conventions` and `participant-entry-and-assignment` are not edited by this design.
+- Multi-query reads of a mutable definition verify (`revision`, `frozen_at`) before and after their loads and retry up to three times (U-21). This design proposes tests for it but runs none.
+- The transaction boundary, the consistent read, the preview, the `definition_ref` mechanism, the UUID alias and the initial schema need peer review and joint approval before the shared foundation.
 - Copying and pasting are not recorded as AI use. Recorded use is defined by Specs 04 and 05 as persisted chat messages.
 - Path duplication, the comparison matrix and edit-conflict handling are proposed additions without requirement text and are the last items in the delivery order.
 - Task content must come from approved research documents before any real use. The seed is fictional.

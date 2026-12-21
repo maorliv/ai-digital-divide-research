@@ -412,6 +412,24 @@ How to read this document:
 
 18.6 WHERE the data of criteria 2.1, 2.3 and 2.4 suffices for a display other than the Freeze Warning, a design MAY reuse it. The Assignment Preview remains the only source of the Freeze Warning (frozen indication, path names, issues), of the Assignment Confirmation and of the existence check for the Participants Module (alignment edit: Spec 02 criterion 4.9).
 
+### Requirement 19: Interactive mobile-plan task type (mandatory Full V1)
+
+**Status:** Mandatory Full V1 deliverable, decided by Maor on 2026-12-22 under authority delegated by Yehli and recorded in `docs/release-scope.md`. The typed-content contract change stays Provisional until both leads approve it. Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
+
+**User Story:** As a Researcher, I want to configure a task of two competing mobile-plan offers with their details, so that participants see a realistic comparison task.
+
+#### Acceptance Criteria
+
+19.1 THE Experiments Module SHALL support a task type `mobile_plan` beside `plain_text`, fixed when the task is created. The type SHALL fix the structure of its variants and SHALL NOT fix their content (criterion 5.6).
+
+19.2 THE Experiments Module SHALL store the Variant Content of a `mobile_plan` variant as exactly two offers, each with company, plan name, advertised price, data allowance, optional marketing text and details for four fixed tabs (plan details, domestic browsing, clarifications, countries), and SHALL return it through `get_task_variant_content` as typed content with `task_type` and `schema_version`.
+
+19.3 THE Experiments Module SHALL report a `mobile_plan` variant as incomplete (`VARIANT_CONTENT_INCOMPLETE`) while its instructions, scenario, two offers or the required fields of an offer are blank, and SHALL still save it as a draft.
+
+19.4 THE Researcher Interface SHALL provide a dedicated form to configure the offers and their details in Hebrew right-to-left layout.
+
+19.5 THE Experiments Module SHALL reject unknown keys in typed content, so that no tracking or hidden field can be stored.
+
 ## Edge Cases
 
 Each edge case is covered by the listed acceptance criteria.

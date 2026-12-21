@@ -30,6 +30,9 @@ All minimum scope plus:
 - Mocked chat interface for the AI condition, with condition-dependent availability enforced
 - Persist and display relevant chat interaction records
 - Enforce no-AI access restrictions in no-AI conditions
+- Interactive mobile-plan task as a mandatory deliverable: configurable offers, interactive offer details, and a polished visual presentation (decided by Maor, 2026-12-22, under authority delegated by Yehli)
+
+The mocked chat with its history and the mobile-plan task are both committed Full V1 targets. If time pressure forces a trade-off, the mocked chat and its history keep priority, and the polish of the mobile-plan task is trimmed before the task itself.
 
 No real LLM calls and no real participant involvement in V1. If deadline pressure requires a trade-off, deliver the minimum working path before optional full-target features. Any inability to satisfy the guardrails in `research-guardrails.md` must be clearly reported; a synthetic demo is not pilot-ready.
 
@@ -50,6 +53,8 @@ No real LLM calls and no real participant involvement in V1. If deadline pressur
 - Full evaluation interfaces and LLM-judge workflow
 - Data export
 - Production auth, security, privacy, and resilience features beyond synthetic-demo needs
+- Limiting of participant entry attempts by code (owned by the Runtime entry route). Not needed for synthetic V1 and mandatory before any real participant
+- Active enforcement of task time limits and scheduled time-limit evaluation (V2). V1 measures activity execution time with authoritative server-side timestamps. Activity states, including `timed_out`, and the data-integrity obligations that apply when a state is reached are unchanged. Automatic abandonment detection is not decided by this clause
 - Full deployment, backup, and university hosting
 - Systematic frontend unit testing and Playwright E2E suite
 

@@ -56,7 +56,7 @@ Each module is feature-oriented with separation of internal responsibilities: ro
 
 ### Frontend
 
-One application; `app/` handles top-level role routing and app composition. Features export their routes. `shared/` contains only genuinely reused components, the API access layer and generated types, and the MUI theme. Frontend features consume the shared API access layer rather than implementing independent request or error-handling mechanisms; see `tech.md` for the type generation and client rules.
+One application; `app/` handles top-level role routing and app composition. Features export their routes. One feature may also export a single, named component for another feature to mount, through its public `index.ts` and with a minimal prop interface. The only such export in V1 is `ChatPanel` from `ai-interaction`, which `runtime` mounts and which takes only `activityId`. No other cross-feature import is allowed. `shared/` contains only genuinely reused components, the API access layer and generated types, and the MUI theme. Frontend features consume the shared API access layer rather than implementing independent request or error-handling mechanisms; see `tech.md` for the type generation and client rules.
 
 ## Entity Ownership
 

@@ -561,6 +561,26 @@ Not decided by these criteria, with recommended approaches for review under the 
 
 15.9 THE Runtime Module SHALL keep the base completion message of Requirements 2.6 and 10.10 independent of Requirements 12 to 15, of researcher-configured content and of the approval of those requirements.
 
+### Requirement 16: Interactive Mobile-Plan Task Presentation (mandatory Full V1)
+
+**Status:** Mandatory Full V1 deliverable, decided by Maor on 2026-12-22 under authority delegated by Yehli and recorded in `docs/release-scope.md`. It depends on the typed content of Spec 01 Requirement 19, which stays Provisional until both leads approve the contract. Layout details are in the Design ("Interactive Mobile-Plan Task Presentation"). Concrete stimulus text needs research approval before real use.
+
+**User Story:** As a participant, I want to compare two mobile-plan offers and read their details, so that I can complete the task.
+
+#### Acceptance Criteria
+
+16.1 WHEN the current activity has typed content of type `mobile_plan`, THE Runtime Module SHALL present the two offers as cards and, per offer, a details dialog with four tabs in a fixed order (plan details, domestic browsing, clarifications, countries) with fixed Hebrew labels.
+
+16.2 THE Runtime Module SHALL present the countries tab as a scrollable list without search, and SHALL show an empty tab with one fixed neutral Hebrew line.
+
+16.3 THE Runtime Module SHALL keep the dialog and tab state local to the browser, SHALL NOT record which tab or offer a participant opened, and SHALL keep offer text selectable.
+
+16.4 THE Runtime Module SHALL present the task identically in every condition and independently of `ai_access_allowed` and of chat availability.
+
+16.5 THE Runtime Module SHALL keep the dialog operable by keyboard with a focus trap, visible focus and right-to-left tab behavior, following `ui-ux-guidelines.md`.
+
+16.6 IF the typed content is malformed, or its `task_type` or `schema_version` has no presentation, THEN THE Runtime Module SHALL start no activity, SHALL return a content-unavailable error and SHALL NOT substitute plain text.
+
 ---
 
 ## Accepted Decisions

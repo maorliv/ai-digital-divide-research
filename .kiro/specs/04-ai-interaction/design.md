@@ -1395,11 +1395,11 @@ This design changes no contract file. Wording below is proposed for a separate c
 | --- | --- | --- | --- |
 | CS-1 | Spec 03 10.25 and its "Chat hosting" section had Runtime label the chat, and Spec 04 14.23 has this module label it. **Aligned in the final cross-spec alignment:** the panel draws the single label and Runtime draws none (JD-6). Spec 03 criterion 10.25 and its design now say so, with Maor's support in PR #12 and PR #14. | Spec 03 | Done |
 | CS-2 | Record that mock responses are owned by this module (option a) in Spec 03 D3 and in `experiment-definition-access` open decision 4. | Spec 03, Spec 01 | Wording alignment |
-| CS-3 | One participant-side credential policy. A bearer header, the shared API layer as the only reader of the stored credential, `sessionStorage` as Spec 03 PA-4 states, and the behavior on an expired credential (a Refusal, then Runtime's re-entry). | Spec 02, Spec 03, shared infrastructure | Joint approval (JD-5) |
+| CS-3 | One participant-side credential policy. A bearer header, the shared API layer as the only reader of the stored credential, `sessionStorage` as Spec 03 PA-4 states, and the behavior on an expired credential (a Refusal, then Runtime's re-entry). | Spec 02, Spec 03, shared infrastructure | Accepted by Maor under delegated authority (JD-5) |
 | CS-4 | Runtime states the invariant that a participant has at most one `in_progress` activity, and that `activity_active` turns false at the commit of the confirming submission, while `ended_at` is a receipt time. Criteria 6.2, 6.5 and the overlap analysis rely on this. | Spec 03 | Confirmation |
-| CS-5 | One `release_scope` setting in `core/config.py`, default `minimum`, read by Runtime (payload) and by `main.py` (router). OpenAPI generation and its drift check use `full`. | Spec 03, shared infrastructure | Joint approval (JD-4) |
+| CS-5 | One `release_scope` setting in `core/config.py`, default `minimum`, read by Runtime (payload) and by `main.py` (router). OpenAPI generation and its drift check use `full`. | Spec 03, shared infrastructure | Accepted by Maor under delegated authority (JD-4) |
 | CS-6 | Spec 05 applies the pairing guarantee (16.10), expects no unanswered messages, groups by `activity_id`, handles `InteractionStoreError` and keeps its fallback until the contract is agreed. | Spec 05 | After JD-1 and JD-7 |
-| CS-7 | The hosting mechanism of JD-3 and a note in `structure.md` that a feature may export one component. | Spec 03, shared steering | Joint approval |
+| CS-7 | The hosting mechanism of JD-3 and a note in `structure.md` that a feature may export one component. | Spec 03, shared steering | Accepted by Maor under delegated authority (JD-3). `structure.md` now carries the note |
 | CS-8 | `get_activity_context` took no session in the Spec 03 Design while the Spec 01 and Spec 02 Designs pass a session first. **Aligned in the final cross-spec alignment:** every provider read function takes the caller's `Session` first (`shared-conventions.md`, decision 9), and the Spec 03 Design now shows `get_activity_context(db, participant_id, activity_id)`. | Spec 03, shared-conventions | Done in the Provisional contract text. Joint approval of the contract is pending. |
 
 ## Proposed Requirement Changes
@@ -1458,9 +1458,9 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | --- | --- | --- | --- |
 | JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Provisional contract. Spec 05 OD-9 is superseded for synthetic data. Contract approval is pending, and research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
 | JD-2 | A request authorized at receipt is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
-| JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Unresolved (OD-11). Matches Spec 03 PA-21. | Spec 03, Spec 04, `structure.md` |
-| JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Proposal (C2, Spec 03 PA-13) | Shared infrastructure |
-| JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Proposal (OD-14, Spec 03 PA-4, Spec 02 DD-3) | Specs 02, 03, 04 |
+| JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Accepted by Maor under delegated authority. Matches Spec 03 PA-21. `structure.md` updated. Runtime mounts `ChatPanel`, which AI Interaction owns. | Spec 03, Spec 04, `structure.md` |
+| JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Accepted by Maor under delegated authority (C2, Spec 03 PA-13). Default `minimum`. | Shared infrastructure |
+| JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Accepted by Maor under delegated authority for synthetic V1 (OD-14, Spec 03 PA-4, Spec 02 DD-3): bearer credential through `shared/api`. Production transport is a separate decision. | Specs 02, 03, 04 |
 | JD-6 | The panel owns the label. Runtime draws none. | Proposal (CS-1) | Spec 03, Spec 04 |
 | JD-7 | Contract wording: `created_at` meaning, order across activities, a named read error, the session parameter. | Proposal | `ai-interaction-records-access` |
 
@@ -1514,10 +1514,10 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | --- | --- | --- |
 | BL-1 | The shared foundation does not exist: backend skeleton, `core/clock.py`, `core/config.py` with `release_scope`, Alembic, `db_models.py`, the UUID alias (Spec 01 U-16), the shared API layer and the type generation. | Everything |
 | BL-2 | All tracked contracts are Provisional, `contract-state.json` holds `null`, and `check --require-agreed` cannot pass. | Authorization of any batch |
-| BL-3 | JD-1 is not decided (atomic turns and the pairing text). | The persistence batch |
+| BL-3 | JD-1 is decided for synthetic data. Contract approval is pending. | The persistence batch |
 | BL-4 | JD-2 is not confirmed. | The send batch |
-| BL-5 | JD-3 is not approved. | The history endpoint and the frontend composition |
-| BL-6 | The credential mechanism and transport (JD-5) are not approved. | Integration. Work with fakes continues. |
+| BL-5 | JD-3 is accepted by Maor under delegated authority. Yehli's PR #16 review and the contract approvals remain. | The history endpoint and the frontend composition |
+| BL-6 | JD-5 is accepted by Maor for synthetic V1. The credential contract approval remains. | Integration. Work with fakes continues. |
 | BL-7 | The real `get_activity_context` and `identify_participant` do not exist. | The integration checkpoint only |
 | BL-8 | Mandatory peer review of persistence, enforcement and the schema. | Merging |
 | BL-9 | The integration plan and the central coordination do not exist. | Starting any batch |

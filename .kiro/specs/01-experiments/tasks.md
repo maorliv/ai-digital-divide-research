@@ -228,8 +228,8 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 7.3, 7.4, 15.1, 15.2, 15.3, 15.4_
     - _Design: Backend layout, P19_
   - [ ] 6.5 Provide the first idempotent synthetic seed for the module
-    - `seed.py` creates one experiment through the normal creation path, one `plain_text` task with two fictional variants and two counterbalanced paths that use both conditions. It is registered with the shared seed command, is idempotent on a second run, and is separate from the reset. The `mobile_plan` content is added in Task 9.4. Contains no real company, offer or participant data.
-    - Test: running the seed twice leaves one experiment and an assignable path in each path.
+    - `seed.py` creates one experiment through the normal creation path, one `plain_text` task with two fictional variants and two counterbalanced paths that use both conditions. It is the deterministic Minimum V1 seed profile (a fixed experiment label and fixed identifiers), registered with the shared seed command, idempotent on a second run, and separate from the reset. Assigning a participant freezes an experiment definition, so this experiment is never extended with `mobile_plan` content after participants are assigned. The Full V1 content is a separate deterministic profile (Task 9.4). Contains no real company, offer or participant data.
+    - Test: running the seed twice leaves one experiment and an assignable path in each path, with the same identifiers and the same `revision` on both runs.
     - _Requirements: 17.6_
     - _Design: Migrations and seed data, U-20_
 
@@ -301,9 +301,9 @@ Concrete task content and wording of any real stimulus need research approval be
     - Tests: round trip under a `definition_ref`. A `mobile_plan` and a `plain_text` variant return their own shapes. A variant of the referenced definition returns the same content after later failed edits.
     - _Requirements: 6.6, 13.1, 13.5, 19.2_
     - _Design: Task content DTO, P4, P13_
-  - [ ] 9.4 Extend the seed with fictional `mobile_plan` content
-    - Add one `mobile_plan` task with two fully fictional variants (invented companies, plans and countries) and use them in the two counterbalanced paths. The seed remains idempotent and complete only when this task is done.
-    - Test: running the seed twice leaves valid, assignable paths, and no seed text matches a real company.
+  - [ ] 9.4 Add the separate Full V1 seed profile with fictional `mobile_plan` content
+    - Add a separate deterministic Full V1 seed profile: a second experiment with its own fixed label and identifiers that holds one `plain_text` task and one `mobile_plan` task with two fully fictional variants (invented companies, plans and countries), used in two counterbalanced paths. The profile is created complete through the normal creation path before any participant is assigned to it, and never by editing the frozen Minimum V1 experiment. If a developer database already holds assignments to the Minimum experiment, the Full profile is added beside it, or the dev and test database is rebuilt by the controlled reset and reseed, which is limited to development and test databases and never touches research data. Both profiles are idempotent and independent, and a Minimum V1 demo uses only the Minimum profile.
+    - Test: running both profiles twice leaves two experiments with the same identifiers, the Minimum experiment's `revision` and content unchanged by the Full profile, the Full experiment complete and assignable before its first assignment, and no seed text matching a real company. A rerun after the participant seed has assigned to the Minimum experiment does not mutate it or raise a freeze error.
     - _Requirements: 17.6_
     - _Design: Migrations and seed data_
 

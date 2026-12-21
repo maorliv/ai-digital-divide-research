@@ -419,7 +419,7 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 10.26 THE Runtime Module SHALL provide one editable free-text answer entry for every task variant, because `experiments` stores no response type (Spec 01, criterion 6.7), and SHALL keep the answer entry otherwise identical in all conditions (Requirement 10.3). Yehli supported a common free-text editor in his PR 7 review.
 
-Criteria 10.16 and 10.21 to 10.24 follow the responsibility split of Spec 04 (A-4, A-5; `docs/open-decisions.md`, XD-7): Runtime owns the activity view and chat eligibility, and AI Interaction owns the chat component, history retrieval and per-request enforcement. Yehli supported this split in [the PR 5 discussion](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4993070052). The frontend hosting mechanism and the history endpoint remain design matters (D5; Spec 04 OD-11), and final cross-module approval is pending.
+Criteria 10.16 and 10.21 to 10.24 follow the responsibility split of Spec 04 (A-4, A-5; `docs/open-decisions.md`, XD-7): Runtime owns the activity view and chat eligibility, and AI Interaction owns the chat component, history retrieval and per-request enforcement. Yehli supported this split in [the PR 5 discussion](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4993070052). The frontend hosting mechanism and the history endpoint follow the working decision JD-3 (D5; Spec 04 OD-11), and final cross-module approval is pending.
 
 ---
 

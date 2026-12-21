@@ -39,7 +39,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 ## Scope and fallback
 
-- **Target:** Full V1. Batches 1 to 7 and 9 deliver the Minimum V1 spine (design tier P0): creation, assignment, reassignment, unassignment, the freeze warning, entry, identification, locking, listing and the core researcher screens. This set is the official Minimum V1 fallback.
+- **Target:** Full V1. Batches 1 to 7 and Tasks 9.1 to 9.3 (Minimum V1 parts) deliver the Minimum V1 spine (design tier P0): creation, assignment, reassignment, unassignment, the freeze warning, entry, identification, locking, listing and the core researcher screens. This set is the official Minimum V1 fallback.
 - **Mandatory Full V1 additions:** Batch 8 (design tier P1: copy button, search by code, summary filters, path filter, create-another, filters in the URL). These are mandatory for Full V1 and are the first items trimmed under time pressure, in the order the design gives. The mocked chat and its history keep priority over them (`docs/release-scope.md`).
 - **Deferred, with source:** researcher cancellation (Requirement 9, and the cancellation parts of 10.5, 11.7, 12.8 and 13.2) and bulk creation (Requirement 3) are not built. The source is Spec 02 DD-4, the recommendation of Yehli in PR #8, PR #10 and PR #13, `docs/open-decisions.md` XD-12, and the fact that `docs/release-scope.md` lists neither. Criterion 6.8 and the cancellation clauses of 7.3 and 7.6 are excluded for the same reason, because no participant can be cancelled. Assignment history is also not built (DD-4). Its lack is a known gap, and operational logs are not a substitute. Automatic allocation and a researcher-chosen research identifier (OD-12) are not built.
 - **Not planned here:** allocation bars and Monitoring deep links (design tier P2). They have no requirement text, and the deep link needs a Spec 05 decision (DD-7).
@@ -254,9 +254,9 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 - [ ] 9. Batch 9: Seed, module verification and demo readiness
   - Deliverable: the synthetic participant seed, the evidence that the module meets its acceptance criteria and its part of the V1 verification list, and its section of the manual end-to-end demo checklist.
-  - Prerequisites: Batches 1 to 8 merged. The Experiments seed. Shared CI jobs for tests, drift check and migration head.
-  - Verification: the full backend and frontend suites, lint, type checks, the migration and generation checks, and the Minimum V1 fallback run without Batch 8.
-  - Completion: results are reported with actual commands, failures and skipped checks, and the demo checklist covers the researcher steps of this module.
+  - Prerequisites: Minimum V1 (Tasks 9.1 to 9.3 apart from the Full V1 additions): Batches 1 to 7 merged, with no dependency on Batch 8. Full V1 additions: Batch 8 merged as well. The Experiments seed. Shared CI jobs for tests, drift check and migration head.
+  - Verification: Minimum V1: the full backend and frontend suites, lint, type checks, the migration and generation checks, and the researcher flow without the Batch 8 features. Full V1 adds: the Batch 8 tests and the checks over the Batch 8 features.
+  - Completion: Minimum V1: results are reported with actual commands, failures and skipped checks, and the demo checklist covers the core researcher steps. Full V1 adds: the same reporting for Batch 8 and its checklist steps. Minimum V1 completion never waits for Batch 8.
   - Stop point: report and wait for approval.
   - [ ] 9.1 Provide the idempotent synthetic seed
     - `seed.py` builds participants through the service functions after the Experiments seed, with fixed request identifiers per experiment so a rerun finds its own rows as replays, and fixed demonstration codes inserted by the seed only. The set has one unassigned participant, two assigned participants on different paths and one locked participant. A separate reset command limited to development and test databases removes them. No real person or personal data.
@@ -264,10 +264,11 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 15.6_
     - _Design: Migration and seed, DD-10_
   - [ ] 9.2 Run the module checks and the Minimum V1 fallback
-    - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check. Then run the researcher flow without the Batch 8 features to show that the fallback holds. Report every command and result honestly, and list unrun checks as unrun.
+    - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check. Then run the researcher flow without the Batch 8 features to show that the fallback holds. This part needs only Batches 1 to 7. Once Batch 8 is merged, repeat the checks and run the Batch 8 features as the Full V1 addition. Report every command and result honestly, and list unrun checks as unrun.
     - _Requirements: 15.1, 15.3, 15.4_
     - _Design: Testing strategy_
   - [ ] 9.3 Write the module's demo checklist section and known gaps
-    - Steps: create a participant without a path and copy the code, assign a path, see the freeze warning, confirm, and see the header change to read-only without a reload. Enter the code in Runtime, reassign before the lock, start the first activity, and confirm that the row shows locked and that reassign and unassign are unavailable. Create several participants and confirm that no path is preselected. Confirm that no text says a locked participant started.
+    - Minimum V1 steps (Batches 1 to 7): create a participant without a path and read the code, assign a path, see the freeze warning, confirm, and see the header change to read-only without a reload. Enter the code in Runtime, reassign before the lock, start the first activity, and confirm that the row shows locked and that reassign and unassign are unavailable. Confirm that no text says a locked participant started.
     - Known gaps to list: guessable six-digit codes and no entry-attempt limit, no credential revocation, no authorization, no assignment history, no cancellation or bulk creation, and integration depends on Specs 01, 03, 04 and 05.
+    - Full V1 additions (after Batch 8): copy the code with the copy button, find a participant by code search, filter by status and path, and create several participants with create-another, confirming that no path is preselected.
     - _Design: Manual checklist items, Items for pull request disclosure_

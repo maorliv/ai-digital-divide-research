@@ -240,7 +240,7 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 1.4, 1.5, 1.7_
     - _Design: Testing Strategy, Contract conformance, Delivery order step 6_
   - [ ] 8.2 Run the Minimum V1 end-to-end flow and the module checks
-    - Run Ruff, pytest, ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check, then the written manual flow for condition enforcement, submission persistence and result visibility with the Minimum V1 setting, confirming that no chat endpoint or AI element exists. Report every command and result honestly and list unrun checks as unrun.
+    - Run Ruff, pytest, ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check, then the written manual flow for condition enforcement, submission persistence and result visibility with the Minimum V1 setting, confirming that no chat endpoint or AI element exists. Write the Minimum V1 section of the demo checklist (enter with a code, start the first activity, refresh without resetting the start, submit with and without a simulated lost response, finish the path and read the results) and its known gaps. This task needs only Batches 1 to 7 and no Full V1 batch. Report every command and result honestly and list unrun checks as unrun.
     - _Requirements: 4.2, 10.4_
     - _Design: Minimum V1 and Full V1, Testing Strategy_
 
@@ -298,5 +298,5 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 4.2, 10.3, 16.4_
     - _Design: Testing Strategy, Minimum V1 and Full V1_
   - [ ] 11.2 Write the module's demo checklist section and known gaps
-    - Steps: enter with a code, start the first activity, confirm that a refresh does not reset the start, submit with and without a simulated lost response, confirm that the AI condition shows the chat and the no-AI condition shows nothing, finish the path and read the results in Monitoring. Known gaps to list: provisional timing semantics (A1 to A6), the stopped-path dead end, no abandonment detection or time-limit enforcement, no consent or withdrawal screens, no autosave, and the gate that limiting entry attempts by code is mandatory before any real participant and is not built.
+    - Add the Full V1 steps to the section written in Task 8.2: confirm that the AI condition shows the chat and the no-AI condition shows nothing, complete a mobile-plan activity, and read the results and the history in Monitoring. Known gaps to add to those of Task 8.2: provisional timing semantics (A1 to A6), the stopped-path dead end, no abandonment detection or time-limit enforcement, no consent or withdrawal screens, no autosave, and the gate that limiting entry attempts by code is mandatory before any real participant and is not built.
     - _Design: Testing Strategy, Items disclosed, Implementation Blockers_

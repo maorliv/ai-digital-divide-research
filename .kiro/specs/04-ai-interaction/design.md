@@ -22,7 +22,7 @@ Design priorities, in order:
 | Persistence | One table, `interaction_record`. A turn is two rows inserted in one transaction after the response exists. A failed turn leaves nothing. | Joint (OD-2, OD-3), conditional |
 | Duplicates | A unique constraint on participant, activity, `request_key` and sender. A retry returns the stored turn. | Local (OD-4) |
 | Ordering | A per-conversation advisory lock and `sequence` assigned inside the insert transaction. | Local (OD-5) |
-| Overlap with activity end | A request authorized at receipt is completed and stored. Nothing is served after authorization fails. | Joint, conditional (OD-1) |
+| Overlap with activity end | A request authorized by a committed-state context read is completed and stored. Nothing is served after authorization fails. | Joint, conditional (OD-1) |
 | Mock source | A replaceable `MockResponseSource` with a scripted, deterministic implementation owned by this module. | Established direction (A-4), local detail |
 | Frontend | An exported `ChatPanel` that takes only `activityId`, hosted by Runtime. | Joint (OD-11) |
 | Monitoring | `list_interactions` returns DTOs only, grouped by activity and ordered by `sequence`. | Provisional contract |
@@ -134,7 +134,7 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 
 | ID | Topic | Class | Recommended V1 approach | Blocks |
 | --- | --- | --- | --- | --- |
-| OD-1 | Request that overlaps activity end | Joint, Research | Store an exchange authorized at receipt. Serve nothing after authorization fails. | The chat send batch, until the developers confirm |
+| OD-1 | Request that overlaps activity end | Joint, Research | Store an exchange authorized by a committed-state context read. Serve nothing after authorization fails. | The chat send batch, until the developers confirm |
 | OD-2, OD-3 | Failed attempts and atomicity | Joint, Research | One transaction per turn after the response exists. A failed turn leaves nothing. | The persistence batch and the pairing text in the contract |
 | OD-4 | Request identity and retries | Local | Client `request_key`, unique constraint, retry returns the stored turn | The chat send batch (peer review) |
 | OD-5 | Concurrency and order | Local | One in flight in the UI. Server serializes per conversation. `sequence` assigned in the insert transaction. | The persistence batch |
@@ -155,7 +155,7 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 - **Problem and evidence.** An exchange can be authorized while the activity is `in_progress` and finish after Runtime confirms the submission. `runtime-activity-context` open decision 3 and XD-8 leave it open. Yehli (PR #10) supports the direction only as provisional, asks that submission stays independent of chat, asks how authorization is ordered against the end boundary (Spec 03 A2: receipt of the confirmed submission) and how late responses are suppressed, and warns that timestamps alone prove neither authorization nor delivery.
 - **Alternatives.**
   - A. Re-check the Activity Context before commit and reject if inactive.
-  - B. Store an exchange that was authorized at receipt. Never re-check at commit.
+  - B. Store an exchange whose context read authorized it. Never re-check at commit.
   - C. Store the participant message and discard or mark the late response.
   - D. Store, then re-check after commit and withhold the content.
 - **Recommended.** B, with frontend suppression of late display (14.14, 14.15).
@@ -561,7 +561,7 @@ class MockResponseSource(Protocol):
 
 A custom type name comes from `PydanticCustomError`, so the frontend maps codes and never message text. A rejected request calls no source and writes nothing (5.4). The frontend applies the same two rules before it sends.
 
-**Validation error privacy (LD-15).** FastAPI's default 422 body lists, per error, `loc`, `msg`, `type` and also `input` and sometimes `ctx`. `input` echoes the offending value, which can be raw message content, and `msg` for some types quotes the value (for example UUID parse errors). The module registers one handler for `RequestValidationError` on its router with these rules:
+**Validation error privacy (LD-15).** FastAPI's default 422 body lists, per error, `loc`, `msg`, `type` and also `input` and sometimes `ctx`. `input` echoes the offending value, which can be raw message content, and `msg` for some types quotes the value (for example UUID parse errors). The sanitizing behavior below is required for every route of this module. **Registration scope (open with the shared API owner, JD-8).** FastAPI registers exception handlers on the application (`app.add_exception_handler` or `@app.exception_handler`), and `APIRouter` has no exception-handler registration, so this design does not assume a router-level handler. Two supported mechanisms exist. (a) An application-level `RequestValidationError` handler registered in `main.py`, which is shared infrastructure and changes the 422 body of every module, which is the working direction because the same leak applies to every module. (b) A route-scoped mechanism, a custom `APIRoute` subclass set as `route_class` of this module router, whose route handler catches `RequestValidationError` for that router only. The shared API owner chooses between them, and the rules below hold for either. The application-level handler also needs a handler for unexpected exceptions with the same rules. The behavior, with these rules:
 
 - The body keeps the standard shape, `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}`. `msg` is replaced by a fixed text chosen from the `type`, so no submitted value can appear in it. `loc` is rebuilt before it reaches the response or a log: segments that are known schema names (`body`, `path`, `header`, `content`, `request_key`, `activity_id`) and integer indices are kept, and any other segment, such as the name of an unexpected JSON field that a participant chose, is replaced by the fixed placeholder `"<unknown_field>"`. A participant can therefore not smuggle text into the response or the log through a field name.
 - `input`, `ctx`, `url` and the request body are never copied to the response.
@@ -972,7 +972,7 @@ sequenceDiagram
     FE->>AI: POST message (request_key K)
     AI->>RN: get_activity_context (fresh)
     RN-->>AI: access allowed, activity_active true
-    Note over AI: Authorized at receipt (provisional rule, OD-1)
+    Note over AI: Authorized by the committed-state read (provisional rule, OD-1)
     AI->>MS: generate(content)
     RV->>RN: Submit the answer (independent of chat, never waits for it)
     RN->>RN: Commit the confirmed submission, activity_active becomes false
@@ -993,7 +993,7 @@ The diagram shows a provisional rule. It does not settle OD-1.
 
 ### Ordering of chat authorization against the Runtime end boundary
 
-Three server instants matter. Runtime sets `ended_at` to the receipt time of the confirming submission (Spec 03 A2). Runtime reports `activity_active` false when that submission's transaction commits. A chat request is authorized by a `get_activity_context` read, which sees committed state only.
+Three server instants matter. Runtime sets `ended_at` to the receipt time of the confirming submission (Spec 03 A2). Runtime reports `activity_active` false when that submission's transaction commits. A chat request is authorized by a `get_activity_context` read, which sees committed state only. The authorization decision point is that committed-state read. The receipt time of the chat request is not the decision point, and it is not compared with `ended_at` to decide anything.
 
 | Rule | Statement |
 | --- | --- |
@@ -1002,6 +1002,7 @@ Three server instants matter. Runtime sets `ended_at` to the receipt time of the
 | R3 | Persistence does not re-check. A turn authorized under R1 is stored even if the response is produced after the commit. |
 | R4 | After a Refusal, no send, retry or history request returns content, and nothing reopens the chat. |
 | R5 | A response already generated cannot be recalled. The frontend does not display it after the panel is unmounted or a Refusal was learned. |
+| R7 | The UI suppression guarantee (R5) holds only from the moment the client has learned that the activity or the access ended, by a Refusal, by Runtime unmounting the panel, or by an activity change. Before that, a tab that does not know yet can display an already-authorized response. Example: tab B still shows the activity after tab A submitted, a request from tab B is authorized before the commit and its response arrives at tab B before tab B learns of the completion. That display is a known limitation of the synthetic demo. No synchronization mechanism between tabs (broadcast, polling or push) is added unless both developers agree. |
 | R6 | Submission never waits for chat. This module never calls a Runtime write and never changes activity state or time (10.1, 10.4). |
 
 | Situation | Context read | Stored | Participant message `created_at` against `ended_at` | Assistant message `created_at` against `ended_at` |
@@ -1178,7 +1179,7 @@ Each property holds for every request and every interleaving unless a condition 
 | AP-14 | History, a retry that finds a turn and `list_interactions` write nothing. An empty result is not an error. A failed read is never an empty result. | 6.4, 9.8, 12.5, 12.6, 12.11 | I-2, I-10 |
 | AP-15 | The module has no operation that updates or deletes a record, and no route other than `GET` and `POST`. A failure never deletes a stored record. | 7.6, 7.8, 8.3, 12.7, 12.8 | I-14 |
 | AP-16 | Failures are honest and distinguishable. A Refusal, a validation error and a technical failure have different statuses and codes. No response carries internal identifiers, stack traces or other participants' content. A failure never fabricates or substitutes content. | 2.5, 3.7, 3.10, 3.11, 5.3, 8.1, 8.4, 8.5, 11.6 | U-4, I-3, I-4 |
-| AP-17 | Overlap (provisional, OD-1). A request authorized at receipt completes and is stored even if the activity ends meanwhile. Every later send, retry or history request for that activity is refused. | 3.4, 10.1 | I-9 |
+| AP-17 | Overlap (provisional, OD-1). A request authorized by a committed-state context read completes and is stored even if the activity ends meanwhile. Every later send, retry or history request for that activity is refused. | 3.4, 10.1 | I-9 |
 | AP-18 | This module never calls a Runtime write and never changes activity state, submission data or timing. A pending chat request never delays a submission. | 10.1, 10.4, 10.5 | I-9, F-6, M-3 |
 | AP-19 | The response source is separate from authorization, ordering and persistence, calls no network service and receives only the current message text. | 11.1 to 11.7, 6.3 | U-3 |
 | AP-20 | The frontend shows each persisted message at most once. It shows no content after a refusal, after an activity change or after unmount, shows no message as saved before confirmation, and never offers a retry that bypasses authorization. | 14.5 to 14.8, 14.10, 14.14 to 14.16, 14.20, 14.22 | F-1 to F-5, F-8 |
@@ -1301,7 +1302,8 @@ Tests use real PostgreSQL, an injected clock, contract-conforming fakes for `par
 | I-12 | Minimum V1 composition. The OpenAPI paths lack the module and a request returns 404. |
 | I-13 | The migration applies cleanly and exactly one head exists (shared CI check). |
 | I-14 | No update or delete path. The module's routes are `GET` and `POST` only, and no service function updates or deletes. |
-| I-16 | Validation privacy end to end, through the application as registered (the real handler registration, not a unit call). Requests with a sentinel in the message, in a malformed `request_key`, in a malformed `activity_id`, **in the name of an unknown JSON field**, and with a sentinel credential, return 422 or 401 bodies and write log lines that contain none of the sentinels, with no row created and no source call. The handler registration scope is confirmed with the shared API owner. This test is part of the core gates. |
+| I-16 | Validation privacy end to end, through the application as registered (the real handler registration, not a unit call). Requests with a sentinel in the message, in a malformed `request_key`, in a malformed `activity_id`, **in the name of an unknown JSON field**, and with a sentinel credential, return 422 or 401 bodies and write log lines that contain none of the sentinels, with no row created and no source call. The test builds the application through the real composition (`main.py`), so it exercises whichever registration mechanism JD-8 selects, and it fails if the sanitizer is not active on this module's routes. Sentinels are checked in the response body, in captured log records and in the sanitized `loc`. This test is part of the core gates. |
+| I-17 | Authorization ordering (the server half of F-9), with a fake Runtime that exposes the commit instant. A context read before the commit authorizes the turn whatever its receipt time is against `ended_at`, and a read after the commit gives a Refusal with no row and no source call. No Runtime write is called in either case. |
 | I-15 | Invariant scan after a randomized mixed workload (turns, retries, failures). AP-6 and AP-11 hold. |
 
 ### Frontend tests (Vitest and React Testing Library, only for the logic below)
@@ -1316,6 +1318,7 @@ Tests use real PostgreSQL, an injected clock, contract-conforming fakes for `par
 | F-6 | With a fake Runtime editor beside the panel, a pending request does not disable the editor or the submit control. |
 | F-7 | Message text is rendered literally, with line breaks preserved. |
 | F-8 | The label and input exist only in the available states. |
+| F-9 | Two-tab test with two panel instances against one fake server and one fake Runtime, in both orderings. Ordering 1: tab B sends before tab A's submission commits, and the response reaches tab B before tab B learns of the completion. The turn is stored and tab B may display it (the documented limitation). Ordering 2: the submission commits first, then tab B sends and receives a Refusal, so tab B displays no content, disables input and drops its messages. After tab B has learned of the end (Refusal or unmount), a late response for an in-flight request is discarded and the input stays disabled. In every ordering the submission control of tab A works while tab B has a pending request, and submission never waits for chat. |
 
 ### Manual checklist items for the V1 demonstration
 
@@ -1395,11 +1398,11 @@ This design changes no contract file. Wording below is proposed for a separate c
 | --- | --- | --- | --- |
 | CS-1 | Spec 03 10.25 and its "Chat hosting" section had Runtime label the chat, and Spec 04 14.23 has this module label it. **Aligned in the final cross-spec alignment:** the panel draws the single label and Runtime draws none (JD-6). Spec 03 criterion 10.25 and its design now say so, with Maor's support in PR #12 and PR #14. | Spec 03 | Done |
 | CS-2 | Record that mock responses are owned by this module (option a) in Spec 03 D3 and in `experiment-definition-access` open decision 4. | Spec 03, Spec 01 | Wording alignment |
-| CS-3 | One participant-side credential policy. A bearer header, the shared API layer as the only reader of the stored credential, `sessionStorage` as Spec 03 PA-4 states, and the behavior on an expired credential (a Refusal, then Runtime's re-entry). | Spec 02, Spec 03, shared infrastructure | Accepted by Maor under delegated authority (JD-5) |
+| CS-3 | One participant-side credential policy. A bearer header, the shared API layer as the only reader of the stored credential, `sessionStorage` as Spec 03 PA-4 states, and the behavior on an expired credential (a Refusal, then Runtime's re-entry). | Spec 02, Spec 03, shared infrastructure | Accepted by Maor as a working engineering decision (JD-5) |
 | CS-4 | Runtime states the invariant that a participant has at most one `in_progress` activity, and that `activity_active` turns false at the commit of the confirming submission, while `ended_at` is a receipt time. Criteria 6.2, 6.5 and the overlap analysis rely on this. | Spec 03 | Confirmation |
-| CS-5 | One `release_scope` setting in `core/config.py`, default `minimum`, read by Runtime (payload) and by `main.py` (router). OpenAPI generation and its drift check use `full`. | Spec 03, shared infrastructure | Accepted by Maor under delegated authority (JD-4) |
+| CS-5 | One `release_scope` setting in `core/config.py`, default `minimum`, read by Runtime (payload) and by `main.py` (router). OpenAPI generation and its drift check use `full`. | Spec 03, shared infrastructure | Accepted by Maor as a working engineering decision (JD-4) |
 | CS-6 | Spec 05 applies the pairing guarantee (16.10), expects no unanswered messages, groups by `activity_id`, handles `InteractionStoreError` and keeps its fallback until the contract is agreed. | Spec 05 | After JD-1 and JD-7 |
-| CS-7 | The hosting mechanism of JD-3 and a note in `structure.md` that a feature may export one component. | Spec 03, shared steering | Accepted by Maor under delegated authority (JD-3). `structure.md` now carries the note |
+| CS-7 | The hosting mechanism of JD-3 and a note in `structure.md` that a feature may export one component. | Spec 03, shared steering | Accepted by Maor as a working engineering decision (JD-3). `structure.md` now carries the note |
 | CS-8 | `get_activity_context` took no session in the Spec 03 Design while the Spec 01 and Spec 02 Designs pass a session first. **Aligned in the final cross-spec alignment:** every provider read function takes the caller's `Session` first (`shared-conventions.md`, decision 9), and the Spec 03 Design now shows `get_activity_context(db, participant_id, activity_id)`. | Spec 03, shared-conventions | Done in the Provisional contract text. Joint approval of the contract is pending. |
 
 ## Proposed Requirement Changes
@@ -1457,12 +1460,13 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | ID | Decision | Status | Affects |
 | --- | --- | --- | --- |
 | JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Provisional contract. Spec 05 OD-9 is superseded for synthetic data. Contract approval is pending, and research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
-| JD-2 | A request authorized at receipt is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
-| JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Accepted by Maor under delegated authority. Matches Spec 03 PA-21. `structure.md` updated. Runtime mounts `ChatPanel`, which AI Interaction owns. | Spec 03, Spec 04, `structure.md` |
-| JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Accepted by Maor under delegated authority (C2, Spec 03 PA-13). Default `minimum`. | Shared infrastructure |
-| JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Accepted by Maor under delegated authority for synthetic V1 (OD-14, Spec 03 PA-4, Spec 02 DD-3): bearer credential through `shared/api`. Production transport is a separate decision. | Specs 02, 03, 04 |
+| JD-2 | A request authorized by a committed-state context read is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
+| JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Accepted by Maor as a working engineering decision. Matches Spec 03 PA-21. `structure.md` updated. Runtime mounts `ChatPanel`, which AI Interaction owns. | Spec 03, Spec 04, `structure.md` |
+| JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Accepted by Maor as a working engineering decision (C2, Spec 03 PA-13). Default `minimum`. | Shared infrastructure |
+| JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Accepted by Maor as a working engineering decision for synthetic V1 (OD-14, Spec 03 PA-4, Spec 02 DD-3): bearer credential through `shared/api`. Production transport is a separate decision. | Specs 02, 03, 04 |
 | JD-6 | The panel owns the label. Runtime draws none. | Proposal (CS-1) | Spec 03, Spec 04 |
 | JD-7 | Contract wording: `created_at` meaning, order across activities, a named read error, the session parameter. | Proposal | `ai-interaction-records-access` |
+| JD-8 | Where the validation sanitizer (LD-15) is registered. FastAPI exception handlers belong to the application, and `APIRouter` has none. Working direction: one application-level handler in `main.py` (shared infrastructure). Alternative: a `route_class` on this module router. | Open with the shared API owner. Either mechanism satisfies LD-15 and the I-16 gate. | Shared infrastructure, all modules |
 
 ### Local decisions (Spec 04 developer)
 
@@ -1482,7 +1486,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | LD-12 | The advisory lock timeout is a setting, default 3 seconds. |
 | LD-13 | The read transaction ends before the source call. The source runs outside any transaction. |
 | LD-14 | Logs hold a reason code, an exception class name and a correlation id only. |
-| LD-15 | A module-level `RequestValidationError` handler keeps the standard 422 shape, replaces `msg` with a fixed per-type text, drops `input` and `ctx`, rebuilds `loc` from known schema segments and integer indices with a fixed placeholder for any untrusted field name, and logs only the sanitized `loc`, `type` and the correlation id. |
+| LD-15 | A `RequestValidationError` sanitizer (registered at application level or route-scoped, see JD-8, never assumed on `APIRouter`) keeps the standard 422 shape, replaces `msg` with a fixed per-type text, drops `input` and `ctx`, rebuilds `loc` from known schema segments and integer indices with a fixed placeholder for any untrusted field name, and logs only the sanitized `loc`, `type` and the correlation id. |
 
 ### Research decisions (supervisors)
 
@@ -1516,7 +1520,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | BL-2 | All tracked contracts are Provisional, `contract-state.json` holds `null`, and `check --require-agreed` cannot pass. | Authorization of any batch |
 | BL-3 | JD-1 is decided for synthetic data. Contract approval is pending. | The persistence batch |
 | BL-4 | JD-2 is not confirmed. | The send batch |
-| BL-5 | JD-3 is accepted by Maor under delegated authority. Yehli's PR #16 review and the contract approvals remain. | The history endpoint and the frontend composition |
+| BL-5 | JD-3 is a working engineering decision that Yehli's PR #16 review supports. The contract approvals remain. | The history endpoint and the frontend composition |
 | BL-6 | JD-5 is accepted by Maor for synthetic V1. The credential contract approval remains. | Integration. Work with fakes continues. |
 | BL-7 | The real `get_activity_context` and `identify_participant` do not exist. | The integration checkpoint only |
 | BL-8 | Mandatory peer review of persistence, enforcement and the schema. | Merging |

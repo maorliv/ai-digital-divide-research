@@ -1,6 +1,6 @@
 # Contract: Participant Entry and Assignment
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** `participants`
 **Consumers:** `runtime` (entry, assignment, lock), `ai_interaction` (participant identification), `monitoring` (participant listing)
 **V1 scope:** Minimum V1 and Full V1. Researcher cancellation is a Full V1 proposal that both developers recommend to defer, and the Spec 02 Design does not build it (DD-4). Every cancellation clause below is a seam that applies only if a later joint decision puts cancellation in the release.

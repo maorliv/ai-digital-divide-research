@@ -1,6 +1,6 @@
 # Contract: Shared Conventions
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** Joint
 **Consumers:** all modules
 

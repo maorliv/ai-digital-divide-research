@@ -1,6 +1,6 @@
 # Contract: Runtime Activity Context
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** `runtime`
 **Consumers:** `ai_interaction`
 **V1 scope:** Full V1 only. Minimum V1 has no chat, so `runtime` exposes no AI functionality in any condition and `ai_interaction` exposes no chat endpoint.

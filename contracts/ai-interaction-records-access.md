@@ -1,6 +1,6 @@
 # Contract: AI Interaction Records Access
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** `ai_interaction`
 **Consumers:** `monitoring`
 **V1 scope:** Full V1 only. Interactions in V1 come from the mocked chat. No real LLM calls. Minimum V1 has no chat, creates no records and `monitoring` does not call this contract.

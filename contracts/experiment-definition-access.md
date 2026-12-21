@@ -1,6 +1,6 @@
 # Contract: Experiment Definition Access
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** `experiments`
 **Consumers:** `participants` (assignment preview, eligibility check and assignment commit), `runtime` (execution path and task content), `monitoring` (display labels, and the execution path where proposed)
 **V1 scope:** Minimum V1 and Full V1. No operation differs between the two.

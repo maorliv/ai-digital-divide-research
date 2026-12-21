@@ -1,6 +1,6 @@
 # Contract: Runtime Results Access
 
-**Status:** Provisional
+**Status:** Agreed (2026-12-21, Maor and Yehli)
 **Owner:** `runtime`
 **Consumers:** `monitoring`
 **V1 scope:** Minimum V1 and Full V1. No operation differs between the two.

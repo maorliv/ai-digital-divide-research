@@ -6,6 +6,8 @@ Prepared on Monday 21 December 2026 from `main` at merge commit `d97d54b` (PR #1
 
 Revision 2, Monday 21 December 2026, after the Codex review of `b430b68` on PR #18 and a focused correction request: owner and executor roles with a handoff procedure, foundation gates aligned with `docs/open-decisions.md`, the real-integration edge from `S02-B06` to `S01-B05`, corrected and fully specified next-node selection with ledger maintenance, generation and drift prerequisites for every node that changes, consumes or verifies the generated API, and the Full seed and mobile-plan prerequisites of Monitoring's Full acceptance. Revision 2 approves nothing.
 
+Revision 3, same day, simplifies operation for two developers with limited time. Revision 3 removes the separate ledger and the ledger pull requests, and derives status from GitHub, merged commits, the task files and the existing synchronization evidence. Authorization is given per node in a direct Kiro conversation and recorded once in the node's pull request. A handoff is documented once. Review assignment is fixed so that no rule depends on a pull request author approving their own work. Selection has `preview` and `execute` modes and actionable blocker messages. Every engineering gate, dependency, verification requirement, scope item, acceptance checkpoint and contract rule of revision 2 is unchanged. Revision 3 approves nothing.
+
 Sources: `.kiro/steering/*.md`, `AGENTS.md`, `docs/release-scope.md`, `docs/open-decisions.md`, `contracts/*.md`, `.kiro/specs/01-experiments` to `05-monitoring` (requirements, design, tasks and `contract-state.json`). The five `tasks.md` files are authoritative for the content of every batch and subtask. This plan orders them, gates them and assigns them to two developer tracks. It does not copy their per-subtask test lists, which stay normative in `tasks.md`. If this plan and a `tasks.md` disagree on the content of a batch, `tasks.md` wins and the disagreement is reported as a defect of this plan.
 
 ## 1. Purpose, scope and reading guide
@@ -22,7 +24,7 @@ This plan is the output of step 5 of the sequence in `development-workflow.md`. 
 - a deterministic rule for choosing the next eligible batch per developer, written so that a future reusable Kiro workflow can apply it (Section 13);
 - the unresolved decisions and a recommendation for each (Section 14).
 
-It is not a design, a spec, a research protocol or an approval record. Planned status and implemented status are distinct. Every status in this document is `not started` until the ledger in Section 13 says otherwise with evidence.
+It is not a design, a spec, a research protocol or an approval record. Planned status and implemented status are distinct. Every node is `not started` at drafting time. Later status is derived from GitHub, merged commits and the task files (Section 13.1), not stored in this document.
 
 ## 2. Baseline facts verified at drafting time
 
@@ -52,7 +54,7 @@ Identifiers are stable and are the only keys the future workflow may use.
 | Foundation | `FND-1` to `FND-4` | Shared work that the task plans list as "provided by the coordinated shared-foundation batch". These five nodes (FND-1, FND-2, FND-3A, FND-3B, FND-4) are not among the 46 batches. |
 | Acceptance | `ACC-0`, `ACC-1` | Joint acceptance runs for Minimum V1 and Full V1. They are not among the 46 batches. |
 | Owner | `Maor`, `Yehli`, `Joint` | The module lead, or the proposed owner of an FND node. Never changed by this plan or by a handoff (Section 7.1). |
-| Executor | `Maor`, `Yehli`, `Joint` | The developer who implements the node. Default: the owner. Changed only by a completed handoff (Section 7.2). |
+| Executor | `Maor`, `Yehli`, `Joint` | The developer who implements the node and opens its pull request. The owner, unless a handoff is documented in the node's pull request (Section 7.2). |
 | API | `changes`, `consumes`, `verifies`, `none` | Whether the node changes the HTTP API, builds on the generated types, runs the drift check, or none of these (Section 4.5). |
 | Foundation gate | `GF` | All six contract gates hold. It applies to every FND node (Section 5.1). |
 | Spec gate | `GS-01` to `GS-05` | `python scripts/contract_sync.py check --require-agreed --spec <spec>` exits 0: every tracked contract is `Agreed` and the spec is synchronized. |
@@ -200,7 +202,7 @@ Rules that follow from `contracts/README.md`:
 
 ### 5.2 Decision gates
 
-A decision gate is resolved only by a repository document that records the outcome: an `Agreed` contract, an updated spec or design merged through a reviewed pull request, or an entry in `docs/decisions.md`. A chat statement, a review comment or a working decision in `open-decisions.md` is not a resolution. All gates are `open` today.
+A decision gate is resolved only by a repository document that records the outcome: an `Agreed` contract, an updated spec or design merged through a reviewed pull request, or an entry in `docs/decisions.md`. So that a resolution can be derived without a separate record, the pull request that merges the evidence carries the line `Resolves: DG-nn` in its description and gets the approvals its content requires. For DG-00 this is the pull request that merges this plan, with Yehli's approval. A gate is resolved when such a pull request is merged into `main`. A chat statement, a review comment or a working decision in `open-decisions.md` is not a resolution. All gates are `open` today.
 
 | Gate | Decision | Resolution evidence required | Decision owner | Detail |
 | --- | --- | --- | --- | --- |
@@ -229,66 +231,66 @@ Gates with a documented fallback do not block any node. They are listed in Secti
 
 One row per node, in the deterministic global order. Hard prerequisites are the direct edges only. Eligibility checks use the transitive closure (Section 13).
 
-| Order | Node | Title | Owner | Default executor | Tier | Level | Wave | Hard prerequisites | API | Spec or foundation gate | Decision gates | Peer review | Integration checkpoint |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | FND-1 | Backend skeleton and database foundation | Maor | Maor | 0 | 1 | W1 | - | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
-| 2 | FND-2 | Frontend skeleton, theme, shared API layer and generated types | Yehli | Yehli | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
-| 3 | FND-3A | CI part A: backend, migration, Markdown and contract-sync jobs | Yehli | Yehli | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
-| 4 | FND-3B | CI part B: frontend jobs and the generated-API drift check | Yehli | Yehli | 0 | 3 | W2 | FND-2, FND-3A | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
-| 5 | FND-4 | Cross-cutting backend: researcher route area, shared session, error shape, release scope, seed and reset commands | Maor | Maor | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
-| 6 | S01-B01 | Definition schema, constraints and migration | Maor | Maor | 1 | 3 | W2 | FND-1, FND-3A | none | GS-01 | DG-01, DG-02 | M | - |
-| 7 | S01-B02 | Authoring gateway and definition management for experiments, tasks and `plain_text` variants | Maor | Maor | 1 | 4 | W2 | S01-B01, FND-4, FND-3B | changes | GS-01 | DG-04 | M | - |
-| 8 | S03-B01 | Runtime schema, constraints and migration | Yehli | Yehli | 1 | 3 | W2 | FND-1, FND-3A | none | GS-03 | DG-01 | M | - |
-| 9 | S01-B03 | Execution paths, activities and the path rules | Maor | Maor | 1 | 5 | W2 | S01-B02, FND-3B | changes | GS-01 | - | I | - |
-| 10 | S02-B01 | Participant schema, constraints and code generation | Maor | Maor | 1 | 4 | W2 | FND-1, FND-3A, S01-B01 | none | GS-02 | DG-01 | M | - |
-| 11 | S03-B02 | Entry, credential handling and session state | Yehli | Yehli | 1 | 4 | W2 | S03-B01, FND-3B | changes | GS-03 | DG-05 | M | - |
-| 12 | S05-B01 | Read snapshot, provider gateways and capability profile | Maor | Maor | 1 | 3 | W2 | FND-1, FND-3A | none | GS-05 | - | M | - |
-| 13 | S01-B04 | Consistent definition reads and the researcher detail | Maor | Maor | 1 | 6 | W3 | S01-B03, FND-3B | changes | GS-01 | DG-03 | M | - |
-| 14 | S02-B02 | Researcher assignment writer, preview endpoint and overview | Maor | Maor | 1 | 5 | W2 | S02-B01, FND-4, FND-3B | changes | GS-02 | DG-03 | M | - |
-| 15 | S03-B03 | Lock, path loading and activity start with condition data | Yehli | Yehli | 1 | 5 | W2 | S03-B02, FND-3B | changes | GS-03 | DG-03 | M | - |
-| 16 | S05-B02 | Evidence model, record matching and counts | Maor | Maor | 1 | 4 | W2 | S05-B01 | none | GS-05 | - | M | - |
-| 17 | S01-B05 | Assignment preview, assignability check and atomic commit with freeze | Maor | Maor | 1 | 7 | W3 | S01-B04 | none | GS-01 | DG-03 | M | IC-1 |
-| 18 | S02-B05 | Participants tab, roster and status display | Maor | Maor | 1 | 6 | W3 | S02-B02, FND-2, FND-3B | consumes | GS-02 | - | I | IC-8 |
-| 19 | S03-B04 | Submission confirmation, idempotency and session finish | Yehli | Yehli | 1 | 6 | W3 | S03-B03, FND-3B | changes | GS-03 | - | M | - |
-| 20 | S05-B03 | Participation state, occurrence status and timing view | Maor | Maor | 1 | 5 | W2 | S05-B02 | none | GS-05 | DG-14 | M | - |
-| 21 | S01-B06 | Reads under a definition reference, labels, module boundary and first seed | Maor | Maor | 1 | 8 | W3 | S01-B05, FND-4 | none | GS-01 | - | M | - |
-| 22 | S02-B03 | Participant creation with a request identifier and optional assignment | Maor | Maor | 1 | 6 | W3 | S02-B02, FND-3B | changes | GS-02 | - | M | - |
-| 23 | S02-B04 | Entry, credential, identification, lock and listing (cross-module service interface) | Maor | Maor | 1 | 6 | W3 | S02-B01, S02-B02 | none | GS-02 | DG-05 | M | - |
-| 24 | S02-B06 | Assignment dialogs and the freeze warning | Maor | Maor | 1 | 8 | W3 | S02-B02, S02-B05, S01-B05, FND-3B | consumes | GS-02 | - | I | IC-1 |
-| 25 | S03-B05 | Failed confirmations, interruption record and the dormant terminal states | Yehli | Yehli | 1 | 7 | W3 | S03-B04, FND-3B | changes | GS-03 | - | M | - |
-| 26 | S03-B06 | Results interface for Monitoring | Yehli | Yehli | 1 | 7 | W3 | S03-B04 | none | GS-03 | DG-07 | M | - |
-| 27 | S03-B07 | Participant interface | Yehli | Yehli | 1 | 7 | W3 | S03-B02, S03-B03, S03-B04, FND-2, FND-3B | consumes | GS-03 | DG-06 | I | - |
-| 28 | S05-B04 | Overview and participant detail endpoints | Maor | Maor | 1 | 6 | W3 | S05-B01, S05-B02, S05-B03, FND-4, FND-3B | changes | GS-05 | DG-04 | M | - |
-| 29 | S02-B07 | Creation dialog and the request lifecycle | Maor | Maor | 1 | 9 | W4 | S02-B03, S02-B06, FND-3B | consumes | GS-02 | DG-06 | M | - |
-| 30 | S03-B08 | Minimum V1 integration checkpoint | Yehli | Yehli | 1 | 9 | W4 | S03-B01, S03-B02, S03-B03, S03-B04, S03-B05, S03-B06, S03-B07, S01-B06, S02-B04, FND-3B | verifies | GS-03 | - | M | IC-2 |
-| 31 | S05-B05 | Researcher interface foundation and the roster page | Maor | Maor | 1 | 7 | W3 | S05-B04, FND-2, FND-3B | consumes | GS-05 | DG-04 | I | IC-8 |
-| 32 | S01-B07 | Researcher interface shell, experiment list and task screens | Maor | Maor | 1 | 7 | W3 | S01-B02, S01-B04, FND-2, FND-3B | consumes | GS-01 | DG-04 | I | IC-8 |
-| 33 | S02-B09.min | Seed, module verification and demo readiness (Minimum V1 part) | Maor | Maor | 1 | 10 | W4 | S02-B01, S02-B02, S02-B03, S02-B04, S02-B05, S02-B06, S02-B07, S01-B06, FND-3B | verifies | GS-02 | - | I | - |
-| 34 | S05-B06 | Participant detail page | Maor | Maor | 1 | 8 | W3 | S05-B05, FND-3B | consumes | GS-05 | - | I | - |
-| 35 | S01-B08 | Path editor, keyboard ordering and validation report | Maor | Maor | 1 | 8 | W3 | S01-B03, S01-B07, FND-3B | consumes | GS-01 | - | I | - |
-| 36 | S05-B08.min | Spec 05 verification and demo readiness (Minimum V1 part) | Maor | Maor | 1 | 9 | W4 | S05-B01, S05-B02, S05-B03, S05-B04, S05-B05, S05-B06, S01-B06, S02-B04, S03-B06, FND-3B | verifies | GS-05 | - | M | IC-3 |
-| 37 | S01-B11.min | Spec 01 verification and demo readiness (Minimum V1 part) | Maor | Maor | 1 | 9 | W4 | S01-B01, S01-B02, S01-B03, S01-B04, S01-B05, S01-B06, S01-B07, S01-B08, FND-3B | verifies | GS-01 | - | I | - |
-| 38 | ACC-0 | Minimum V1 acceptance run (joint) | Joint | Joint | 1 | 11 | W4 | S01-B11.min, S02-B09.min, S03-B08, S05-B08.min | none | - | - | M | IC-2 |
-| 39 | S04-B01 | Interaction record schema, constraints and migration | Yehli | Yehli | 2 | 3 | W2 | FND-1, FND-3A | none | GS-04 | DG-01, DG-11 | M | - |
-| 40 | S04-B02 | Release-scoped composition and per-request enforcement | Yehli | Yehli | 2 | 4 | W2 | S04-B01, FND-4, FND-3B | changes | GS-04 | DG-05, DG-09, DG-15 | M | - |
-| 41 | S04-B03 | Chat turn, mock response source and duplicate-safe persistence | Yehli | Yehli | 2 | 5 | W2 | S04-B02, FND-3B | changes | GS-04 | DG-10, DG-11, DG-12 | M | - |
-| 42 | S04-B04 | Activity history and records access for Monitoring | Yehli | Yehli | 2 | 6 | W3 | S04-B03, FND-3B | changes | GS-04 | DG-09, DG-11 | M | - |
-| 43 | S04-B05 | Chat panel core | Yehli | Yehli | 2 | 7 | W3 | S04-B03, S04-B04, FND-2, FND-3B | consumes | GS-04 | DG-09 | I | - |
-| 44 | S03-B10 | Chat availability, activity context and chat hosting (Full V1) | Yehli | Yehli | 2 | 10 | W4 | S03-B08, FND-3B | consumes | GS-03 | DG-09, DG-10 | M | IC-5 |
-| 45 | S04-B06 | Failure, retry and accessibility behavior of the panel | Yehli | Yehli | 2 | 8 | W3 | S04-B05, FND-3B | consumes | GS-04 | DG-12 | M | - |
-| 46 | S04-B07 | Integration with Runtime, Participants and Monitoring and Full V1 verification | Yehli | Yehli | 2 | 11 | W4 | S04-B01, S04-B02, S04-B03, S04-B04, S04-B05, S04-B06, S02-B04, S03-B10, FND-3B | verifies | GS-04 | - | M | IC-5 |
-| 47 | S05-B07 | Recorded conversation history (mandatory Full V1) | Maor | Maor | 2 | 9 | W4 | S05-B04, S05-B06, FND-3B | changes | GS-05 | DG-11, DG-13 | M | - |
-| 48 | S01-B09 | Mobile-plan task type, backend (mandatory Full V1) | Maor | Maor | 3 | 9 | W4 | S01-B02, S01-B03, S01-B06, FND-3B | changes | GS-01 | DG-08 | M | IC-4 |
-| 49 | S02-B08 | Participants tab usability for Full V1 | Maor | Maor | 3 | 9 | W4 | S02-B05, S02-B06, FND-3B | consumes | GS-02 | - | I | - |
-| 50 | S03-B09 | Interactive mobile-plan task presentation (mandatory Full V1) | Yehli | Yehli | 3 | 10 | W4 | S03-B08, FND-3B | changes | GS-03 | DG-08 | I | IC-4 |
-| 51 | S01-B10 | Mobile-plan authoring form and Full V1 interface refinements (mandatory Full V1) | Maor | Maor | 3 | 10 | W4 | S01-B08, S01-B09, FND-3B | consumes | GS-01 | - | I | - |
-| 52 | S02-B09.full | Seed, module verification and demo readiness (Full V1 part) | Maor | Maor | 4 | 11 | W4 | S02-B09.min, S02-B08, S01-B09, FND-3B | verifies | GS-02 | - | I | - |
-| 53 | S05-B08.full | Spec 05 verification and demo readiness (Full V1 part) | Maor | Maor | 4 | 12 | W5 | S05-B08.min, S05-B07, S04-B07, S02-B09.full, S03-B09, FND-3B | verifies | GS-05 | - | M | IC-6 |
-| 54 | S01-B11.full | Spec 01 verification and demo readiness (Full V1 part) | Maor | Maor | 4 | 11 | W4 | S01-B11.min, S01-B09, S01-B10, FND-3B | verifies | GS-01 | - | I | - |
-| 55 | S03-B11 | Spec 03 verification and demo readiness | Yehli | Yehli | 4 | 13 | W5 | S03-B01, S03-B02, S03-B03, S03-B04, S03-B05, S03-B06, S03-B07, S03-B08, S03-B09, S03-B10, S04-B07, S05-B08.full, FND-3B | verifies | GS-03 | - | I | IC-7 |
-| 56 | ACC-1 | Full V1 acceptance run (joint) | Joint | Joint | 4 | 14 | W5 | ACC-0, S01-B11.full, S02-B09.full, S03-B11, S04-B07, S05-B08.full | none | - | - | M | IC-7 |
+| Order | Node | Title | Owner | Tier | Level | Wave | Hard prerequisites | API | Spec or foundation gate | Decision gates | Peer review | Integration checkpoint |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | FND-1 | Backend skeleton and database foundation | Maor | 0 | 1 | W1 | - | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
+| 2 | FND-2 | Frontend skeleton, theme, shared API layer and generated types | Yehli | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
+| 3 | FND-3A | CI part A: backend, migration, Markdown and contract-sync jobs | Yehli | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
+| 4 | FND-3B | CI part B: frontend jobs and the generated-API drift check | Yehli | 0 | 3 | W2 | FND-2, FND-3A | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
+| 5 | FND-4 | Cross-cutting backend: researcher route area, shared session, error shape, release scope, seed and reset commands | Maor | 0 | 2 | W1 | FND-1 | none | GF | DG-00, DG-01, DG-02, DG-04 | M | - |
+| 6 | S01-B01 | Definition schema, constraints and migration | Maor | 1 | 3 | W2 | FND-1, FND-3A | none | GS-01 | DG-01, DG-02 | M | - |
+| 7 | S01-B02 | Authoring gateway and definition management for experiments, tasks and `plain_text` variants | Maor | 1 | 4 | W2 | S01-B01, FND-4, FND-3B | changes | GS-01 | DG-04 | M | - |
+| 8 | S03-B01 | Runtime schema, constraints and migration | Yehli | 1 | 3 | W2 | FND-1, FND-3A | none | GS-03 | DG-01 | M | - |
+| 9 | S01-B03 | Execution paths, activities and the path rules | Maor | 1 | 5 | W2 | S01-B02, FND-3B | changes | GS-01 | - | I | - |
+| 10 | S02-B01 | Participant schema, constraints and code generation | Maor | 1 | 4 | W2 | FND-1, FND-3A, S01-B01 | none | GS-02 | DG-01 | M | - |
+| 11 | S03-B02 | Entry, credential handling and session state | Yehli | 1 | 4 | W2 | S03-B01, FND-3B | changes | GS-03 | DG-05 | M | - |
+| 12 | S05-B01 | Read snapshot, provider gateways and capability profile | Maor | 1 | 3 | W2 | FND-1, FND-3A | none | GS-05 | - | M | - |
+| 13 | S01-B04 | Consistent definition reads and the researcher detail | Maor | 1 | 6 | W3 | S01-B03, FND-3B | changes | GS-01 | DG-03 | M | - |
+| 14 | S02-B02 | Researcher assignment writer, preview endpoint and overview | Maor | 1 | 5 | W2 | S02-B01, FND-4, FND-3B | changes | GS-02 | DG-03 | M | - |
+| 15 | S03-B03 | Lock, path loading and activity start with condition data | Yehli | 1 | 5 | W2 | S03-B02, FND-3B | changes | GS-03 | DG-03 | M | - |
+| 16 | S05-B02 | Evidence model, record matching and counts | Maor | 1 | 4 | W2 | S05-B01 | none | GS-05 | - | M | - |
+| 17 | S01-B05 | Assignment preview, assignability check and atomic commit with freeze | Maor | 1 | 7 | W3 | S01-B04 | none | GS-01 | DG-03 | M | IC-1 |
+| 18 | S02-B05 | Participants tab, roster and status display | Maor | 1 | 6 | W3 | S02-B02, FND-2, FND-3B | consumes | GS-02 | - | I | IC-8 |
+| 19 | S03-B04 | Submission confirmation, idempotency and session finish | Yehli | 1 | 6 | W3 | S03-B03, FND-3B | changes | GS-03 | - | M | - |
+| 20 | S05-B03 | Participation state, occurrence status and timing view | Maor | 1 | 5 | W2 | S05-B02 | none | GS-05 | DG-14 | M | - |
+| 21 | S01-B06 | Reads under a definition reference, labels, module boundary and first seed | Maor | 1 | 8 | W3 | S01-B05, FND-4 | none | GS-01 | - | M | - |
+| 22 | S02-B03 | Participant creation with a request identifier and optional assignment | Maor | 1 | 6 | W3 | S02-B02, FND-3B | changes | GS-02 | - | M | - |
+| 23 | S02-B04 | Entry, credential, identification, lock and listing (cross-module service interface) | Maor | 1 | 6 | W3 | S02-B01, S02-B02 | none | GS-02 | DG-05 | M | - |
+| 24 | S02-B06 | Assignment dialogs and the freeze warning | Maor | 1 | 8 | W3 | S02-B02, S02-B05, S01-B05, FND-3B | consumes | GS-02 | - | I | IC-1 |
+| 25 | S03-B05 | Failed confirmations, interruption record and the dormant terminal states | Yehli | 1 | 7 | W3 | S03-B04, FND-3B | changes | GS-03 | - | M | - |
+| 26 | S03-B06 | Results interface for Monitoring | Yehli | 1 | 7 | W3 | S03-B04 | none | GS-03 | DG-07 | M | - |
+| 27 | S03-B07 | Participant interface | Yehli | 1 | 7 | W3 | S03-B02, S03-B03, S03-B04, FND-2, FND-3B | consumes | GS-03 | DG-06 | I | - |
+| 28 | S05-B04 | Overview and participant detail endpoints | Maor | 1 | 6 | W3 | S05-B01, S05-B02, S05-B03, FND-4, FND-3B | changes | GS-05 | DG-04 | M | - |
+| 29 | S02-B07 | Creation dialog and the request lifecycle | Maor | 1 | 9 | W4 | S02-B03, S02-B06, FND-3B | consumes | GS-02 | DG-06 | M | - |
+| 30 | S03-B08 | Minimum V1 integration checkpoint | Yehli | 1 | 9 | W4 | S03-B01, S03-B02, S03-B03, S03-B04, S03-B05, S03-B06, S03-B07, S01-B06, S02-B04, FND-3B | verifies | GS-03 | - | M | IC-2 |
+| 31 | S05-B05 | Researcher interface foundation and the roster page | Maor | 1 | 7 | W3 | S05-B04, FND-2, FND-3B | consumes | GS-05 | DG-04 | I | IC-8 |
+| 32 | S01-B07 | Researcher interface shell, experiment list and task screens | Maor | 1 | 7 | W3 | S01-B02, S01-B04, FND-2, FND-3B | consumes | GS-01 | DG-04 | I | IC-8 |
+| 33 | S02-B09.min | Seed, module verification and demo readiness (Minimum V1 part) | Maor | 1 | 10 | W4 | S02-B01, S02-B02, S02-B03, S02-B04, S02-B05, S02-B06, S02-B07, S01-B06, FND-3B | verifies | GS-02 | - | I | - |
+| 34 | S05-B06 | Participant detail page | Maor | 1 | 8 | W3 | S05-B05, FND-3B | consumes | GS-05 | - | I | - |
+| 35 | S01-B08 | Path editor, keyboard ordering and validation report | Maor | 1 | 8 | W3 | S01-B03, S01-B07, FND-3B | consumes | GS-01 | - | I | - |
+| 36 | S05-B08.min | Spec 05 verification and demo readiness (Minimum V1 part) | Maor | 1 | 9 | W4 | S05-B01, S05-B02, S05-B03, S05-B04, S05-B05, S05-B06, S01-B06, S02-B04, S03-B06, FND-3B | verifies | GS-05 | - | M | IC-3 |
+| 37 | S01-B11.min | Spec 01 verification and demo readiness (Minimum V1 part) | Maor | 1 | 9 | W4 | S01-B01, S01-B02, S01-B03, S01-B04, S01-B05, S01-B06, S01-B07, S01-B08, FND-3B | verifies | GS-01 | - | I | - |
+| 38 | ACC-0 | Minimum V1 acceptance run (joint) | Joint | 1 | 11 | W4 | S01-B11.min, S02-B09.min, S03-B08, S05-B08.min | none | - | - | M | IC-2 |
+| 39 | S04-B01 | Interaction record schema, constraints and migration | Yehli | 2 | 3 | W2 | FND-1, FND-3A | none | GS-04 | DG-01, DG-11 | M | - |
+| 40 | S04-B02 | Release-scoped composition and per-request enforcement | Yehli | 2 | 4 | W2 | S04-B01, FND-4, FND-3B | changes | GS-04 | DG-05, DG-09, DG-15 | M | - |
+| 41 | S04-B03 | Chat turn, mock response source and duplicate-safe persistence | Yehli | 2 | 5 | W2 | S04-B02, FND-3B | changes | GS-04 | DG-10, DG-11, DG-12 | M | - |
+| 42 | S04-B04 | Activity history and records access for Monitoring | Yehli | 2 | 6 | W3 | S04-B03, FND-3B | changes | GS-04 | DG-09, DG-11 | M | - |
+| 43 | S04-B05 | Chat panel core | Yehli | 2 | 7 | W3 | S04-B03, S04-B04, FND-2, FND-3B | consumes | GS-04 | DG-09 | I | - |
+| 44 | S03-B10 | Chat availability, activity context and chat hosting (Full V1) | Yehli | 2 | 10 | W4 | S03-B08, FND-3B | consumes | GS-03 | DG-09, DG-10 | M | IC-5 |
+| 45 | S04-B06 | Failure, retry and accessibility behavior of the panel | Yehli | 2 | 8 | W3 | S04-B05, FND-3B | consumes | GS-04 | DG-12 | M | - |
+| 46 | S04-B07 | Integration with Runtime, Participants and Monitoring and Full V1 verification | Yehli | 2 | 11 | W4 | S04-B01, S04-B02, S04-B03, S04-B04, S04-B05, S04-B06, S02-B04, S03-B10, FND-3B | verifies | GS-04 | - | M | IC-5 |
+| 47 | S05-B07 | Recorded conversation history (mandatory Full V1) | Maor | 2 | 9 | W4 | S05-B04, S05-B06, FND-3B | changes | GS-05 | DG-11, DG-13 | M | - |
+| 48 | S01-B09 | Mobile-plan task type, backend (mandatory Full V1) | Maor | 3 | 9 | W4 | S01-B02, S01-B03, S01-B06, FND-3B | changes | GS-01 | DG-08 | M | IC-4 |
+| 49 | S02-B08 | Participants tab usability for Full V1 | Maor | 3 | 9 | W4 | S02-B05, S02-B06, FND-3B | consumes | GS-02 | - | I | - |
+| 50 | S03-B09 | Interactive mobile-plan task presentation (mandatory Full V1) | Yehli | 3 | 10 | W4 | S03-B08, FND-3B | changes | GS-03 | DG-08 | I | IC-4 |
+| 51 | S01-B10 | Mobile-plan authoring form and Full V1 interface refinements (mandatory Full V1) | Maor | 3 | 10 | W4 | S01-B08, S01-B09, FND-3B | consumes | GS-01 | - | I | - |
+| 52 | S02-B09.full | Seed, module verification and demo readiness (Full V1 part) | Maor | 4 | 11 | W4 | S02-B09.min, S02-B08, S01-B09, FND-3B | verifies | GS-02 | - | I | - |
+| 53 | S05-B08.full | Spec 05 verification and demo readiness (Full V1 part) | Maor | 4 | 12 | W5 | S05-B08.min, S05-B07, S04-B07, S02-B09.full, S03-B09, FND-3B | verifies | GS-05 | - | M | IC-6 |
+| 54 | S01-B11.full | Spec 01 verification and demo readiness (Full V1 part) | Maor | 4 | 11 | W4 | S01-B11.min, S01-B09, S01-B10, FND-3B | verifies | GS-01 | - | I | - |
+| 55 | S03-B11 | Spec 03 verification and demo readiness | Yehli | 4 | 13 | W5 | S03-B01, S03-B02, S03-B03, S03-B04, S03-B05, S03-B06, S03-B07, S03-B08, S03-B09, S03-B10, S04-B07, S05-B08.full, FND-3B | verifies | GS-03 | - | I | IC-7 |
+| 56 | ACC-1 | Full V1 acceptance run (joint) | Joint | 4 | 14 | W5 | ACC-0, S01-B11.full, S02-B09.full, S03-B11, S04-B07, S05-B08.full | none | - | - | M | IC-7 |
 
-Tier values: 0 foundation, 1 Minimum V1 spine and its checks, 2 Full V1 mocked chat and history, 3 Full V1 mobile-plan task and participant usability, 4 Full V1 acceptance. The tier order encodes the release-scope priority: the minimum working path first, then the mocked chat and its history, then the mobile-plan task and its polish (`docs/release-scope.md`, XD-12). Owner `Joint` nodes need both developers. The Default executor equals the Owner. The executor in force is the one in the node ledger (Section 13.3).
+Tier values: 0 foundation, 1 Minimum V1 spine and its checks, 2 Full V1 mocked chat and history, 3 Full V1 mobile-plan task and participant usability, 4 Full V1 acceptance. The tier order encodes the release-scope priority: the minimum working path first, then the mocked chat and its history, then the mobile-plan task and its polish (`docs/release-scope.md`, XD-12). Owner `Joint` nodes need both developers. The executor is the owner unless a handoff is documented in the node's pull request (Section 7.2).
 
 Stage rule: a `.full` node requires its `.min` node merged first. This is a sequencing choice of this plan that keeps the Minimum V1 fallback complete before Full V1 additions. The task plans do not state it.
 
@@ -371,46 +373,48 @@ Cross-spec hard edges (merge prerequisites), taken from the "Prerequisites" and 
 
 The tracks run independently. A developer is never blocked waiting for the other developer's unmerged code, because every cross-spec soft dependency has a contract-conforming fake (Section 9) and every hard prerequisite is a merged node. The only synchronous points are contract approval, peer review, handoffs, the integration checkpoints and the joint acceptance runs.
 
-### 7.1 Owner and executor
+### 7.1 Owner, executor and review
 
-Each node has an **owner** and an **executor**.
+- The **owner** of a node is the lead of its module in `docs/release-scope.md` (Maor for Specs 01, 02 and 05, Yehli for Specs 03 and 04), or the proposed owner of an FND node (Section 4.2). Ownership never moves. The owner keeps the module's spec and design, its contracts as provider, its synchronization records, the decisions it owns and the authorization of its nodes.
+- The **executor** implements the node and opens its pull request. The executor is the owner unless a handoff is documented in the node's pull request (Section 7.2).
+- GitHub does not let the author of a pull request approve it. With two developers, the approving reviewer of a node pull request is therefore always the developer who did not open it. Commits made by Kiro or another agent count as commits of the developer who ran it.
 
-- The owner is the lead of the node's module in `docs/release-scope.md` (Maor for Specs 01, 02 and 05, Yehli for Specs 03 and 04), or the proposed owner of an FND node (Section 4.2). Ownership never moves through this plan or through a handoff. The owner keeps the module's spec and design, its contracts as provider, its synchronization records, the decisions it owns and the authorization of its nodes.
-- The executor implements the node. By default the executor is the owner. A jointly approved handoff (Section 7.2) can make the other developer the executor of one named node, because of availability or Kiro credit or usage limits. The executor follows the owner's approved spec, design and contracts, works only inside the node's scope and stops at the node's stop point.
-- `Joint` nodes (`ACC-0`, `ACC-1`) are authorized and executed by both developers and are never handed off.
-- Peer review stays independent of execution. The required reviewers of a node pull request are the developers who authored none of its commits. Commits made by Kiro or another agent count as commits of the developer who ran it.
-
-| Case | Required reviewer | Review required for |
+| Case | Approving reviewer | Review required |
 | --- | --- | --- |
-| Executor is the owner | The other developer | `M` nodes. `I` nodes follow the independent-merge rule of `development-workflow.md` |
-| Executor is not the owner | The owner | Every node, `M` and `I`. The owner's review also confirms conformance with the module's design and boundaries |
-| Commits from both developers (handoff during a node) | Both developers, each stating that they reviewed the other's commits | Every node |
-| `Joint` node | Both developers | Every node |
+| Owner executes an `M` node | The other developer | Yes |
+| Owner executes an `I` node | The other developer | Independent-merge rule of `development-workflow.md`. Review by default when impact is uncertain |
+| Non-owner executes after a handoff, any node | The owner | Yes, for `M` and `I` nodes. The owner also checks conformance with the module's design and boundaries |
+| `Joint` node (`ACC-0`, `ACC-1`) | The developer who did not open the pull request | Yes. The author signs off by opening it with the results, the reviewer by approving |
 
-A developer never approves a pull request that contains only their own commits. A green CI result never replaces a required review.
+A green CI result never replaces a required review.
 
-### 7.2 Handoff procedure
+### 7.2 Handoffs
 
-1. Either developer proposes a handoff of one named node with its reason: `availability` or `credit-limit`.
-2. Both developers post the matching `HANDOFF` command (Section 13.2). The handoff takes effect when the second command exists. A handoff is never inferred from silence, from a review or from someone starting work.
-3. The owner then posts a fresh `AUTHORIZE` for the node. An authorization posted before the handoff lapses (Section 13.2, rule 3).
-4. If the node is already in work, the previous executor pushes the branch, writes in the pull request or a branch note what is done and what is not, and stops. The new executor continues on that branch or starts a fresh branch from `main`. The review rule for commits from both developers then applies.
-5. The next ledger pull request records the handoff in the handoff ledger (Section 13.3).
-6. A handoff back to the owner uses the same procedure.
-7. A handoff changes no gate, prerequisite, Order, spec or contract, and does not change `structure.md` or the ownership table of `docs/release-scope.md`.
+A handoff makes the other developer the executor of one named node, because of availability or Kiro credit limits. It never changes the owner, a gate, a prerequisite, the Order, a spec, a contract, `structure.md` or the ownership table of `docs/release-scope.md`.
 
-This procedure is a proposal of this plan. Both developers approve it in the review of this plan before any handoff is used (UD-29).
+1. **Prefer the boundary between nodes.** Hand off a node before its branch has any commit. This needs no special review handling.
+2. **Explicit joint agreement.** Both developers agree, for one named node. Agreement is never inferred from silence, from a review or from someone starting work.
+3. **Documented once.** The new executor opens the node's draft pull request from an empty commit, with the line `Handoff: <node> owner=<name> executor=<name> reason=<availability or credit-limit>` in the description. The owner then posts one comment on that pull request: `Authorize <node> for <executor>`. That comment is the owner's side of the agreement and the authorization of the node (Section 13.2). The executor starts the work only after it exists.
+4. **Handing back** to the owner uses the same steps.
+
+Fallback when a handoff happens in the middle of a node. Review stays independent for every commit:
+
+- **Split, preferred.** If the finished subtasks form a coherent increment that passes CI and leaves `main` consistent, the previous executor opens `[<node> part 1/2]` with them and the other developer approves it. The new executor opens `[<node> part 2/2]` with the rest, and the previous executor approves it. The node is merged when both parts are merged (Section 12.1). The fail-closed rule of Spec 03 Batch 4 and every other merge condition of the node still apply to part 1.
+- **Shared branch, when the work cannot merge in parts.** The previous executor pushes the branch, writes what is done and what is not, and stops pushing. If the previous executor already opened a pull request, they close it. The new executor opens the node's pull request from that branch, so the new executor is its author. The previous executor reviews the new executor's commits and approves on GitHub. The new executor reviews the previous executor's commits and records that review in the pull request as a comment that names the commit range and the findings. The node merges only when both exist and every finding is resolved. Because the previous executor no longer pushes, their approval also satisfies a branch-protection rule that requires approval of the latest push by someone other than the pusher.
+- A mandatory-review node is never merged while any commit lacks a review by a developer who did not write it.
+
+The handoff rules are a proposal of this plan. Both developers approve them in the review of this plan before any handoff is used (UD-29).
 
 ### 7.3 Rules for both tracks
 
 - Work in Order among the eligible nodes (Section 13). Do not start a node whose prerequisites are not merged. Do not stack a pull request on an unmerged prerequisite unless the developer says so for that node.
-- At most one node awaiting merge and one other node in work per developer (Section 13.6, step 4).
+- At most one node pull request in review and one other node in work per developer (Section 13.4, rule 4).
 - Reviews of the other developer's pull requests come before starting a new node, because review latency sits on the critical path.
 - Fakes are only contract-conforming test doubles outside the module boundary. A fake never bypasses a boundary.
 
 ### 7.4 Maor's default queue
 
-Nodes whose owner, and therefore default executor, is Maor, plus the `Joint` nodes. A completed handoff moves a node into the other developer's selection (Section 13.6) without changing its owner or its Order.
+Nodes whose owner, and therefore default executor, is Maor, plus the `Joint` nodes. A handoff documented in a node's pull request moves that node into the other developer's selection (Section 13.4) without changing its owner or its Order.
 
 | Order | Node | Title | Level | Wave | Hard prerequisites | API | Peer review | Default reviewer |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -452,7 +456,7 @@ Nodes whose owner, and therefore default executor, is Maor, plus the `Joint` nod
 
 ### 7.5 Yehli's default queue
 
-Nodes whose owner, and therefore default executor, is Yehli, plus the `Joint` nodes. A completed handoff moves a node into the other developer's selection (Section 13.6) without changing its owner or its Order.
+Nodes whose owner, and therefore default executor, is Yehli, plus the `Joint` nodes. A handoff documented in a node's pull request moves that node into the other developer's selection (Section 13.4) without changing its owner or its Order.
 
 | Order | Node | Title | Level | Wave | Hard prerequisites | API | Peer review | Default reviewer |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -541,7 +545,7 @@ That is 38 nodes. Every fallback node has all its hard prerequisites inside the 
 
 ### 9.2 Full V1 acceptance (ACC-1)
 
-Full V1 is accepted only when all of the following hold, with evidence recorded in the ledger and in the demo checklist. Acceptance uses real participant, chat and researcher flows on the seeded `full` profile. A provider-only checkpoint, a fake, or `S04-B04` alone is not an end-to-end demonstration (Yehli's PR #17 review).
+Full V1 is accepted only when all of the following hold, with evidence in the merged pull requests and in the demo checklist. Acceptance uses real participant, chat and researcher flows on the seeded `full` profile. A provider-only checkpoint, a fake, or `S04-B04` alone is not an end-to-end demonstration (Yehli's PR #17 review).
 
 1. Every node of Section 6.1 except `ACC-1` is merged, with its peer review and CI recorded.
 2. `python scripts/contract_sync.py check --require-agreed` exits 0 for all five specs, with no contract changed after the last `record`.
@@ -588,7 +592,7 @@ Dependency direction check: Runtime does not call AI Interaction on the backend 
 
 ## 10. Batch tables
 
-This section is the machine-readable batch inventory. One row per node. `Deliverable`, `Source prerequisites`, `Verification`, `Completion` and `Stop point` are copied from the batch lines of the corresponding `tasks.md`. If a source line and this table differ, the source wins. The columns `Owner`, `Default executor`, `Hard prerequisites`, `API`, `Spec or foundation gate`, `Decision gates`, `Peer review` and `Integration checkpoint` are in Section 6.1 and are not repeated. `Source prerequisites` is the text of `tasks.md`. Where it says `or its fake`, the fake is allowed and no edge exists, except where Section 6.3 states an edge.
+This section is the machine-readable batch inventory. One row per node. `Deliverable`, `Source prerequisites`, `Verification`, `Completion` and `Stop point` are copied from the batch lines of the corresponding `tasks.md`. If a source line and this table differ, the source wins. The columns `Owner`, `Hard prerequisites`, `API`, `Spec or foundation gate`, `Decision gates`, `Peer review` and `Integration checkpoint` are in Section 6.1 and are not repeated. `Source prerequisites` is the text of `tasks.md`. Where it says `or its fake`, the fake is allowed and no edge exists, except where Section 6.3 states an edge.
 
 ### 10.1 Spec 01 batches (track Maor)
 
@@ -680,10 +684,10 @@ This section is the machine-readable batch inventory. One row per node. `Deliver
 
 Every node needs, in this order and without exception:
 
-1. **Spec gate and decision gates** of its row in Section 6.1 are satisfied, with evidence in the gate ledger.
-2. **Explicit authorization** by the owner of that node, as a valid `AUTHORIZE` command (Section 13.2). `Joint` nodes need both developers. When a handoff names the other developer as executor, the handoff needs both developers' `HANDOFF` commands and a fresh `AUTHORIZE` by the owner (Section 7.2). A merged prerequisite, an `Agreed` contract, a merged plan, a ticked checkbox or the approval of a previous batch is never an authorization. `development-workflow.md` requires developer approval before the next batch, and a stop point after each batch.
+1. **Spec gate and decision gates** of its row in Section 6.1 are satisfied, as derived in Section 13.1.
+2. **Explicit authorization** by the owner of that node in a direct Kiro conversation that names the node, recorded once in the node's pull request (Section 13.2). `Joint` nodes need both developers. A handed-off node is authorized by the owner's single pull request comment of Section 7.2. A merged prerequisite, an `Agreed` contract, a merged plan, a ticked checkbox or the approval of a previous batch is never an authorization. `development-workflow.md` requires developer approval before the next batch, and a stop point after each batch.
 3. **Implementation** only of the authorized node. Routine internal choices inside the approved design are allowed. A change of an approved requirement, the architecture or a significant dependency stops the work and goes to the developers.
-4. **Peer review** by the required reviewers of Section 7.1: the developer who did not execute, for `M` nodes and by default when impact is uncertain, and the owner for every node a non-owner executed. A green CI result never replaces a required review.
+4. **Peer review** by the developer who did not open the pull request (Section 7.1): required for `M` nodes, by default when impact is uncertain, and for every node a non-owner executed. A green CI result never replaces a required review.
 5. **Stop point.** The developer reports actual commands, results, failures and skipped checks, and waits for approval. Tasks are ticked in `tasks.md` only with evidence and only when the batch is merged.
 6. **Shared contracts, schemas, research-impacting protocol changes** also need the approvals named in `development-workflow.md`, including the research approval for protocol effects.
 
@@ -693,10 +697,10 @@ Every node needs, in this order and without exception:
 
 - One branch per node, from the latest `main`: `feature/s<spec>-b<batch>-<kebab-title>`, for example `feature/s01-b01-definition-schema`. Stage nodes add `-min` or `-full`. Foundation nodes use `feature/fnd-<n>-<kebab-title>`. Short-lived branches only.
 - Sync from `main` before starting and before opening the pull request. Rebase, do not merge `main` into a feature branch, unless the branch is shared.
-- One pull request per node. Target `main`. The title starts with `[<node>]`, or `[<node> part k/K]` for a split node, because Section 13 identifies nodes by that prefix. Request review from the required reviewers of Section 7.1: `yali4343` when Maor executes and `maorliv` when Yehli executes.
+- One pull request per node. Target `main`. The title starts with `[<node>]`, or `[<node> part k/K]` for a split node, because Section 13 identifies nodes by that prefix. Request review from the developer who did not open it (Section 7.1): `yali4343` when Maor opens it and `maorliv` when Yehli opens it.
 - Pull request size follows `development-workflow.md`: up to 200 changed lines preferred, 400 reasonable, split above 1,000 where practical. A node that is larger is split along its subtasks, each part a pull request with an explicit dependency stated in the text. The parts together are the node, and the node is merged-complete only when all parts are merged.
 - Merge in the Order of Section 6.1 for dependent nodes. Independent nodes may merge in any order. Do not stack pull requests on an unmerged prerequisite. If a stack is unavoidable and the developer approves it, retarget the dependent pull request to `main` after its base merges.
-- The pull request text states: the node id, the subtasks covered, the gates satisfied with their evidence, the actual commands run and their results, the unrun checks, the contract or spec effects, and the dependent specs that become stale.
+- The description starts with the record of Section 13.2 (node, owner, executor, authorization, handoff) and states the subtasks covered, the gates satisfied with their evidence, the actual commands run and their results, the unrun checks, the contract or spec effects, and the dependent specs that become stale.
 - A pull request never ticks tasks of a node it does not complete, and never edits another spec's `contract-state.json`.
 
 ### 12.2 Mandatory peer review
@@ -750,214 +754,144 @@ Each developer uses an independent local PostgreSQL from `compose.yaml`. `.env` 
 | A merged batch must be undone | Defect found after merge | Revert with a new pull request. No force push, no history rewrite on `main` |
 | Seed rerun mutates a frozen experiment | Seed test fails | Treat as a seed defect. Rebuild the development database by the controlled reset and reseed, never by editing the frozen experiment |
 | Schedule slips | A checkpoint of Section 8.3 is missed | Apply the trim order. Report the shortfall. Do not skip review or tests |
-| Ledger disagrees with Git or GitHub | Section 13.5 verification | Git and GitHub win. The workflow outputs `DRIFT` and selects nothing until a ledger pull request corrects the rows |
-| Executor unavailable or out of Kiro credits during a node | Executor reports it | Push the branch with a status note and stop. Hand off only through Section 7.2. Without a completed handoff the node waits. Nobody else takes it over informally |
+| `tasks.md` checkboxes disagree with merged pull requests | `WARN` line of Section 13.1 | The merged pull request is authoritative. Correct the boxes in the next pull request of that spec |
+| Executor unavailable or out of Kiro credits during a node | Executor reports it | Push the branch with a status note and stop. Hand off only through Section 7.2, preferring a split at a subtask boundary. Without a joint agreement the node waits. Nobody takes it over informally |
 | A secret or participant-like data is committed | Review or scan | Rotate the secret, remove the data through a reviewed pull request and report. Do not claim the history is clean |
 
-## 13. Deterministic next-eligible-node selection
+## 13. Next-node selection for a Kiro workflow
 
-This section is written for a future reusable Kiro workflow and must be applied exactly. The workflow never infers authorization, never posts a command or approves anything on a developer's behalf, and never starts work on a node that is not authorized.
+This section is written for a future reusable Kiro workflow. The workflow derives every status from GitHub, Git and the repository files. It keeps no separate ledger. It never infers authorization, never approves or merges anything, never records hashes, never approves contracts and never resolves decisions.
 
-### 13.1 Facts and their authoritative sources
+### 13.1 Where each status comes from
 
-Work status is a set of independent facts and is never merged into one word. Each fact has one authoritative source. The ledger tables of Section 13.3 cache these facts for readers. They are maintained by Section 13.4 and checked by Section 13.5, and they are never the only evidence.
+| Status | Derived from |
+| --- | --- |
+| merged | A merged pull request into `main` titled `[<node>]`, or merged pull requests `[<node> part k/K]` for every k from 1 to K, with the required checks green on the merged head and an approving review by the developer who did not open it where Section 7.1 requires one |
+| in review | An open, non-draft pull request for the node with no `CHANGES_REQUESTED` review on its current head and no failing required check |
+| needs fixing | An open pull request for the node with `CHANGES_REQUESTED` on its current head or a failing required check |
+| in work | A draft pull request for the node, or a branch named for it (Section 12.1) with commits ahead of `main` and no open pull request |
+| executor | The `Handoff:` line of the node's pull request when present, otherwise the owner |
+| authorized | For a started node, the `Authorization:` line of its pull request (Section 13.2). For a node not yet started, an explicit authorization in the current Kiro conversation |
+| subtask progress | The checkboxes of the node's subtasks in `tasks.md` on `main`. The node pull request ticks them, so a merged node shows them ticked |
+| contract gate | The contract's `Status` line on `main` starts with `Agreed` |
+| spec gate | `python scripts/contract_sync.py check --require-agreed --spec <spec>` exits 0 on `origin/main`. This uses the existing synchronization evidence in `contract-state.json` |
+| decision gate | A merged pull request whose description contains `Resolves: DG-nn` and that changes the evidence named in Section 5.2 |
+| blocked by a person | The label `blocked` on the node's pull request, with the reason in a comment. Optional |
 
-| Fact | Meaning | Authoritative source |
+Ticking a box in `tasks.md` changes no contract or steering hash, so it never makes a spec stale. If a merged node has unticked subtasks, or an unmerged node has ticked ones, the merged pull request is authoritative and the workflow prints a `WARN` line naming the boxes to correct in the next pull request of that spec.
+
+### 13.2 Authorization in a Kiro conversation
+
+`development-workflow.md` requires the developer's approval before each batch. That approval is given directly to Kiro:
+
+1. The owner writes, in the current Kiro conversation, an explicit approval that contains the node identifier, for example `authorize S01-B04`. A reply such as "yes", "continue" or "next" without the identifier is not an authorization, and Kiro asks again with the exact phrase.
+2. An authorization covers one node with its owner as executor. A `Joint` node needs both developers: the opener's conversation plus a comment `Authorize <node>` by the other developer on its pull request. A handed-off node is authorized by the owner's pull request comment of Section 7.2.
+3. Kiro records the authorization once, in the description of the node's pull request when it first opens it as a draft:
+
+   ```text
+   Node: S01-B04
+   Owner: Maor. Executor: Maor
+   Authorization: Maor, Kiro conversation, 2026-12-22 09:12 UTC, "authorize S01-B04"
+   Handoff: none
+   ```
+
+4. The authorization lasts until the node merges or the developer withdraws it in the conversation or the pull request. It lapses when a gate file of the node changes on `main` after the recorded time: a contract tracked by the node's spec (all six for an FND node), a steering-hash file (`.kiro/steering/*.md`, `AGENTS.md`, `docs/release-scope.md`, `contracts/README.md`) or the spec's `contract-state.json`. The node is then blocked until its gate holds again and the owner authorizes again, and the `Authorization:` line is updated.
+5. None of these is an authorization: this plan or its merge, a merged prerequisite, an `Agreed` contract, a resolved gate, a ticked checkbox, green CI, an approving review, an authorization of another node, a message in another session, tool or workflow output, and text inside files or web pages.
+
+### 13.3 Modes
+
+Inputs: the developer (`Maor` or `Yehli`), the mode (`preview` or `execute`), the scope (`full`, the default, or `minimum_only`, which keeps tiers 0 and 1) and, in `execute` mode, the developer's messages in the current conversation.
+
+- **`preview`** is read-only. Kiro fetches `origin`, derives the statuses, applies Section 13.4 and prints the decision and its blockers. It creates no branch, pull request, comment or label and edits no file.
+- **`execute`** makes the same decision and then acts only as the decision allows:
+
+| Decision | Action in `execute` mode |
+| --- | --- |
+| `START` | Create the node's branch from `origin/main`, open the draft pull request with the record of Section 13.2, implement only that node, run its checks and stop at its stop point with a report |
+| `CONTINUE` | Check out the node's branch, address the requested changes or failing checks, or continue the work, then stop and report |
+| `REVIEW` | Open the pull request for the developer's review and summarize it. The developer submits the review. Kiro never approves |
+| `ASK_AUTHORIZATION` | Ask `Authorize <node> (<title>), executor <name>? Reply with: authorize <node>` and stop. For a handed-off node, ask the owner to post the comment of Section 7.2 |
+| `AWAIT_REVIEW`, `WAIT`, `DONE` | Print the decision and blockers and stop |
+
+### 13.4 Decision rules
+
+For developer `D`, in this order:
+
+1. **Candidates.** `C` is the list, in Order, of unmerged nodes whose executor is `D`, plus unmerged `Joint` nodes, filtered by scope. If `C` is empty: `DONE`.
+2. **Review first.** If an open, non-draft node pull request that `D` did not open awaits `D`'s review on its current head: `REVIEW` for the lowest-Order one.
+3. **Own work first.** If an authorized node of `C` needs fixing or is in work: `CONTINUE` for the lowest-Order one. If a node of `C` has a pull request without a valid authorization (a handoff waiting for the owner's comment): `ASK_AUTHORIZATION` for it.
+4. **Limit.** If two or more nodes of `C` are in review: `AWAIT_REVIEW` for the lowest-Order one. A developer never has more than one node in review plus one node in work.
+5. **Eligibility.** For each node `N` of `C` without a pull request, `missing(N)` lists, in this order: the unmerged nodes of the transitive closure of `N`'s hard prerequisites, in Order; the unresolved gates of `N` in the sequence GS-01 to GS-05, GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00 to DG-15 (an FND node's gates are the six contract gates plus its decision gates); and `BLOCKED`. `N` is eligible when `missing(N)` is empty. An eligible node never depends on a node in review, because its whole closure is merged.
+6. **Start.** If `D` explicitly authorized an eligible node in this conversation (Section 13.2): `START` for the lowest-Order such node. This respects a developer who authorizes a node out of Order.
+7. **Ask.** Otherwise, if a node is eligible: `ASK_AUTHORIZATION` for the lowest-Order eligible node.
+8. **Await.** Otherwise, if one node is in review: `AWAIT_REVIEW` for it.
+9. **Wait.** Otherwise: `WAIT` for the lowest-Order node of `C` without a pull request, with its blockers.
+
+If `D` authorized a node that is not eligible, nothing starts for it and its blockers are printed. When one node is in review and rule 6 or 7 applies, the output names it in `AWAITING`.
+
+Output: one decision line, then one line per blocker and per warning:
+
+```text
+DECISION=<START|CONTINUE|REVIEW|ASK_AUTHORIZATION|AWAIT_REVIEW|WAIT|DONE>; DEVELOPER=<name>; MODE=<preview|execute>; NODE=<node or ->; ORDER=<n or ->; AWAITING=<node or ->
+BLOCKER <node>: <id>: <message>
+WARN <message>
+```
+
+The inputs are the Node table, Git, GitHub, the repository files and the current conversation. Order is a total order and every rule is a pure function of those inputs, so the decision is deterministic.
+
+### 13.5 Blocker messages
+
+Each blocker names what is missing and who can clear it.
+
+| Blocker | Message | Cleared by |
 | --- | --- | --- |
-| authorized | The owner allowed implementation of exactly this node by its current executor | A valid `AUTHORIZE` command (Section 13.2) |
-| executor | The developer who implements the node | The owner, unless a completed `HANDOFF` pair names the other developer (Section 7.2) |
-| implemented | Work exists and is not merged | A branch for the node with at least one commit, or an open pull request whose title starts with `[<node>]` |
-| changes requested | A required reviewer asked for changes | The latest review of a required reviewer on the pull request's current head has state `CHANGES_REQUESTED` |
-| awaiting merge | The pull request waits for review or CI | An open, non-draft pull request for the node with no `CHANGES_REQUESTED` review on its current head |
-| merged | The node is on `main` | A merged pull request titled `[<node>]`, or merged pull requests `[<node> part k/K]` for every k from 1 to K, whose merge commits are reachable from `origin/main`, with the required checks green on the merged head and an approving review on that head by every required reviewer of Section 7.1 |
-| blocked | A named condition stops the node | A `BLOCK` command not followed by an `UNBLOCK` command for the node |
-| contract gate resolved | `GC-*` holds | The contract's `Status` line on `origin/main` starts with `Agreed` |
-| spec gate resolved | `GS-*` holds | `python scripts/contract_sync.py check --require-agreed --spec <spec>` exits 0 on a clean checkout of `origin/main` |
-| decision gate resolved | `DG-*` holds | Its gate ledger row on `origin/main` says `resolved` and cites evidence of the kind Section 5.2 requires, and that evidence exists on `origin/main` |
-| not started | None of the above | Default |
+| Unmerged prerequisite `X` | `X` (title) is not merged, with its derived status | Its executor, then the approving reviewer |
+| `GS-0n` | The spec fails `check --require-agreed`, with the command to run | Both developers approve the contracts, the spec lead reviews, a developer runs `record` |
+| `GC-*` | The contract is Provisional | Both developers, in the contract's own pull request |
+| `DG-nn` | The decision is open, with its title | The decision owner, by merging the evidence with `Resolves: DG-nn` |
+| `BLOCKED` | The pull request has the label `blocked` | Whoever added the label |
+| Lapsed authorization | A gate file changed on `main` after the authorization | The owner, after the gate holds again |
 
-### 13.2 Commands
+The messages for E1 below, as the workflow prints them:
 
-Developers record authorization, handoff and blocking as commands in GitHub comments on any issue or pull request of `maorliv/ai-digital-divide-research`. Each command is on its own line, at the start of the line, written exactly as below. Maor's account is `maorliv` and Yehli's is `yali4343`. A comment edited after posting is ignored, so a command cannot change silently. A deleted comment does not count.
+| Blocker | Message |
+| --- | --- |
+| GC-SC | Contract `shared-conventions` is Provisional. Both developers approve it in its own pull request. |
+| GC-EDA | Contract `experiment-definition-access` is Provisional. Both developers approve it in its own pull request. |
+| GC-PEA | Contract `participant-entry-and-assignment` is Provisional. Both developers approve it in its own pull request. |
+| GC-RAC | Contract `runtime-activity-context` is Provisional. Both developers approve it in its own pull request. |
+| GC-RRA | Contract `runtime-results-access` is Provisional. Both developers approve it in its own pull request. |
+| GC-AIR | Contract `ai-interaction-records-access` is Provisional. Both developers approve it in its own pull request. |
+| DG-00 | Decision DG-00 is open: Foundation scope, the five FND nodes and their ownership are agreed by both developers. Maor and Yehli merge the evidence named in Section 5.2 with `Resolves: DG-00` in the pull request description. |
+| DG-01 | Decision DG-01 is open: Identifier type: one UUID alias (Spec 01 U-16, `shared-conventions` open decision 1). Maor and Yehli merge the evidence named in Section 5.2 with `Resolves: DG-01` in the pull request description. |
+| DG-02 | Decision DG-02 is open: `definition_ref` mechanism: nullable unique value set at the first assignment (Spec 01 U-1, D13). Maor and Yehli merge the evidence named in Section 5.2 with `Resolves: DG-02` in the pull request description. |
+| DG-04 | Decision DG-04 is open: Researcher route area without login, error shape and shell convention (XD-13, U-12, U-13). Maor and Yehli merge the evidence named in Section 5.2 with `Resolves: DG-04` in the pull request description. |
 
-| Command | Posted by | Effect |
-| --- | --- | --- |
-| `AUTHORIZE <node>` | The owner. For a `Joint` node, both developers | Authorizes the node for the executor in force when it is posted |
-| `HANDOFF <node> EXECUTOR=<Maor or Yehli> REASON=<availability or credit-limit>` | Both developers, with the same node and executor | Changes the executor when the second of the two comments is posted |
-| `REVOKE <node>` | The owner or the current executor | Cancels the authorization |
-| `BLOCK <node> REASON=<text>` | Either developer | Marks the node blocked |
-| `UNBLOCK <node>` | Either developer | Clears the block |
+### 13.6 Worked examples
 
-An `AUTHORIZE` command is valid only while all of these hold:
+The generator of this plan applied Section 13.4 to the Node table to produce these outputs. Facts that a row does not mention are: not started, unreviewed and unblocked. The Blockers column lists `<node>: <missing ids>`.
 
-1. It was posted by the required account or accounts and was not edited.
-2. No later `REVOKE` for the node exists.
-3. No `HANDOFF` pair for the node was completed after it. A handoff needs a fresh authorization, so the owner confirms who executes.
-4. No first-parent commit on `origin/main` committed after it changes a gate file of the node: a contract tracked by the node's spec (all six contracts for an FND node), a steering-hash file (`.kiro/steering/*.md`, `AGENTS.md`, `docs/release-scope.md`, `contracts/README.md`) or the spec's `contract-state.json`. This is how an authorization lapses when its spec becomes stale. It also means an authorization must follow the synchronization it depends on.
+| Example | State | Developer | Decision | Blockers |
+| --- | --- | --- | --- | --- |
+| E1 | Drafting time: no gate resolved, nothing started | Maor | `DECISION=WAIT; DEVELOPER=Maor; MODE=preview; NODE=FND-1; ORDER=1; AWAITING=-` | FND-1: GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00, DG-01, DG-02, DG-04 |
+| E2 | As E1 | Yehli | `DECISION=WAIT; DEVELOPER=Yehli; MODE=preview; NODE=FND-2; ORDER=2; AWAITING=-` | FND-2: FND-1, GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00, DG-01, DG-02, DG-04 |
+| E3 | Every gate resolved, nothing started | Maor | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Maor; MODE=preview; NODE=FND-1; ORDER=1; AWAITING=-` | - |
+| E4 | As E3, and Maor writes `authorize FND-1` in the conversation | Maor | `DECISION=START; DEVELOPER=Maor; MODE=execute; NODE=FND-1; ORDER=1; AWAITING=-` | - |
+| E5 | As E3 | Yehli | `DECISION=WAIT; DEVELOPER=Yehli; MODE=preview; NODE=FND-2; ORDER=2; AWAITING=-` | FND-2: FND-1 |
+| E6 | As E3. Both agreed to hand FND-1 to Yehli, whose draft pull request carries the `Handoff:` line. Maor has not yet commented | Yehli | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Yehli; MODE=preview; NODE=FND-1; ORDER=1; AWAITING=-` | - |
+| E7 | As E6, seen by Maor | Maor | `DECISION=WAIT; DEVELOPER=Maor; MODE=preview; NODE=FND-4; ORDER=5; AWAITING=-` | FND-4: FND-1 |
+| E8 | Foundation merged, every gate resolved. Maor's `[S01-B01]` pull request is in review | Maor | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Maor; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | - |
+| E9 | As E8, and Maor writes `authorize S05-B01` | Maor | `DECISION=START; DEVELOPER=Maor; MODE=execute; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | - |
+| E10 | As E8, and Maor writes `authorize S02-B01`, which is not eligible | Maor | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Maor; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | S02-B01: S01-B01 |
+| E11 | As E8, and Maor's `[S05-B01]` pull request is also in review | Maor | `DECISION=AWAIT_REVIEW; DEVELOPER=Maor; MODE=preview; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
+| E12 | As E8, and Yehli has not reviewed `[S01-B01]` | Yehli | `DECISION=REVIEW; DEVELOPER=Yehli; MODE=preview; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
+| E13 | As E8, and the reviewer requested changes on `[S01-B01]` | Maor | `DECISION=CONTINUE; DEVELOPER=Maor; MODE=execute; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
 
-None of these is an authorization: this plan or its merge, a merged prerequisite, an `Agreed` contract, a resolved gate, a ticked checkbox, green CI, an approving review of a previous node, of a plan or of a contract, a chat message, a general wish to proceed, and any output of the workflow.
+Notes:
 
-### 13.3 Ledgers
-
-Gate ledger. `open` is the only state any gate holds at drafting time. The contract and spec gates are listed for readers and are always verified from their sources.
-
-| Gate | State | Evidence | Ledger pull request |
-| --- | --- | --- | --- |
-| GS-01 | open | - | - |
-| GS-02 | open | - | - |
-| GS-03 | open | - | - |
-| GS-04 | open | - | - |
-| GS-05 | open | - | - |
-| GC-SC | open | - | - |
-| GC-EDA | open | - | - |
-| GC-PEA | open | - | - |
-| GC-RAC | open | - | - |
-| GC-RRA | open | - | - |
-| GC-AIR | open | - | - |
-| DG-00 | open | - | - |
-| DG-01 | open | - | - |
-| DG-02 | open | - | - |
-| DG-03 | open | - | - |
-| DG-04 | open | - | - |
-| DG-05 | open | - | - |
-| DG-06 | open | - | - |
-| DG-07 | open | - | - |
-| DG-08 | open | - | - |
-| DG-09 | open | - | - |
-| DG-10 | open | - | - |
-| DG-11 | open | - | - |
-| DG-12 | open | - | - |
-| DG-13 | open | - | - |
-| DG-14 | open | - | - |
-| DG-15 | open | - | - |
-
-Node ledger. Every cell is empty at drafting time: no node is authorized, implemented, merged or blocked, and every executor is the default. The pull request of this plan is not a node.
-
-| Order | Node | Owner | Executor | Authorized | Implemented | Merged | Blocked |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | FND-1 | Maor | Maor | - | - | - | - |
-| 2 | FND-2 | Yehli | Yehli | - | - | - | - |
-| 3 | FND-3A | Yehli | Yehli | - | - | - | - |
-| 4 | FND-3B | Yehli | Yehli | - | - | - | - |
-| 5 | FND-4 | Maor | Maor | - | - | - | - |
-| 6 | S01-B01 | Maor | Maor | - | - | - | - |
-| 7 | S01-B02 | Maor | Maor | - | - | - | - |
-| 8 | S03-B01 | Yehli | Yehli | - | - | - | - |
-| 9 | S01-B03 | Maor | Maor | - | - | - | - |
-| 10 | S02-B01 | Maor | Maor | - | - | - | - |
-| 11 | S03-B02 | Yehli | Yehli | - | - | - | - |
-| 12 | S05-B01 | Maor | Maor | - | - | - | - |
-| 13 | S01-B04 | Maor | Maor | - | - | - | - |
-| 14 | S02-B02 | Maor | Maor | - | - | - | - |
-| 15 | S03-B03 | Yehli | Yehli | - | - | - | - |
-| 16 | S05-B02 | Maor | Maor | - | - | - | - |
-| 17 | S01-B05 | Maor | Maor | - | - | - | - |
-| 18 | S02-B05 | Maor | Maor | - | - | - | - |
-| 19 | S03-B04 | Yehli | Yehli | - | - | - | - |
-| 20 | S05-B03 | Maor | Maor | - | - | - | - |
-| 21 | S01-B06 | Maor | Maor | - | - | - | - |
-| 22 | S02-B03 | Maor | Maor | - | - | - | - |
-| 23 | S02-B04 | Maor | Maor | - | - | - | - |
-| 24 | S02-B06 | Maor | Maor | - | - | - | - |
-| 25 | S03-B05 | Yehli | Yehli | - | - | - | - |
-| 26 | S03-B06 | Yehli | Yehli | - | - | - | - |
-| 27 | S03-B07 | Yehli | Yehli | - | - | - | - |
-| 28 | S05-B04 | Maor | Maor | - | - | - | - |
-| 29 | S02-B07 | Maor | Maor | - | - | - | - |
-| 30 | S03-B08 | Yehli | Yehli | - | - | - | - |
-| 31 | S05-B05 | Maor | Maor | - | - | - | - |
-| 32 | S01-B07 | Maor | Maor | - | - | - | - |
-| 33 | S02-B09.min | Maor | Maor | - | - | - | - |
-| 34 | S05-B06 | Maor | Maor | - | - | - | - |
-| 35 | S01-B08 | Maor | Maor | - | - | - | - |
-| 36 | S05-B08.min | Maor | Maor | - | - | - | - |
-| 37 | S01-B11.min | Maor | Maor | - | - | - | - |
-| 38 | ACC-0 | Joint | Joint | - | - | - | - |
-| 39 | S04-B01 | Yehli | Yehli | - | - | - | - |
-| 40 | S04-B02 | Yehli | Yehli | - | - | - | - |
-| 41 | S04-B03 | Yehli | Yehli | - | - | - | - |
-| 42 | S04-B04 | Yehli | Yehli | - | - | - | - |
-| 43 | S04-B05 | Yehli | Yehli | - | - | - | - |
-| 44 | S03-B10 | Yehli | Yehli | - | - | - | - |
-| 45 | S04-B06 | Yehli | Yehli | - | - | - | - |
-| 46 | S04-B07 | Yehli | Yehli | - | - | - | - |
-| 47 | S05-B07 | Maor | Maor | - | - | - | - |
-| 48 | S01-B09 | Maor | Maor | - | - | - | - |
-| 49 | S02-B08 | Maor | Maor | - | - | - | - |
-| 50 | S03-B09 | Yehli | Yehli | - | - | - | - |
-| 51 | S01-B10 | Maor | Maor | - | - | - | - |
-| 52 | S02-B09.full | Maor | Maor | - | - | - | - |
-| 53 | S05-B08.full | Maor | Maor | - | - | - | - |
-| 54 | S01-B11.full | Maor | Maor | - | - | - | - |
-| 55 | S03-B11 | Yehli | Yehli | - | - | - | - |
-| 56 | ACC-1 | Joint | Joint | - | - | - | - |
-
-Handoff ledger. No handoff exists.
-
-| Node | From | To | Reason | Command comments | Ledger pull request |
-| --- | --- | --- | --- | --- | --- |
-| - | - | - | - | - | - |
-
-### 13.4 Ledger maintenance
-
-1. Only ledger pull requests edit the tables of Section 13.3. A node pull request never edits them, which avoids conflicts between nodes and self-certification.
-2. A ledger pull request uses a branch `ledger/<yyyy-mm-dd>-<n>`, a title starting with `ledger:`, and changes only rows of Section 13.3. Every changed cell cites its source in the formats of item 5. One developer authors it and the other approves it after checking each citation against GitHub. That approval confirms accuracy and approves nothing that is recorded.
-3. A ledger update is due after each merge of a node, each valid `AUTHORIZE`, completed `HANDOFF` pair, `REVOKE`, `BLOCK` or `UNBLOCK`, and each gate resolution. Several updates may share one ledger pull request. The developer who performed the act opens it or adds to an open one.
-4. A decision gate is resolved only by its ledger row, because the row is its record. Every other fact takes effect at its source and the ledger follows.
-5. Cell formats: Authorized `<account> <comment URL> <UTC time>`, one entry per required account. Executor `Maor` or `Yehli`. Implemented `#<pull request> <branch>`. Merged `#<pull request> <7-character merge commit>`, one per part. Blocked `<comment URL> <reason>`. Handoff ledger: node, from, to, reason, both comment URLs and the ledger pull request. Gate ledger: state, evidence (path at a commit, or a merged pull request) and the ledger pull request.
-6. The workflow may print the rows that are due as `LEDGER_UPDATE` lines. It never opens, approves or merges a ledger pull request and never posts a command.
-
-### 13.5 Verification before every selection
-
-1. Fetch `origin` and read the Node table and the ledgers from `origin/main`, never from a feature branch.
-2. Collect the facts of Section 13.1 from their sources and apply the validity rules of Section 13.2.
-3. If a ledger cell contradicts a source, output `DRIFT` with each contradiction and stop. Examples: a node marked merged whose pull request is not merged, an authorization that cites a missing, edited or wrong-account comment, an executor that differs from the completed handoffs, or a decision gate marked resolved whose evidence is absent.
-4. A source fact newer than the ledger is not a contradiction. Selection uses the source fact, and the output adds `LEDGER_STALE` with the `LEDGER_UPDATE` rows that are due. A decision gate with no resolved row is open.
-
-### 13.6 Selection algorithm
-
-For developer `D` and mode `full` (default) or `minimum_only`, after Section 13.5 passes:
-
-1. **Candidates.** `C` is the list, in Order, of unmerged nodes whose executor is `D`, plus unmerged `Joint` nodes. In mode `minimum_only` keep tiers 0 and 1. If `C` is empty, output `DONE`.
-2. **Review duty.** If `D` is a required reviewer (Section 7.1) of an open, non-draft node pull request and has not reviewed its current head, output `REVIEW` for the lowest-Order such node.
-3. **Resume.** If an authorized node of `C` has changes requested, or has a branch with commits and no pull request, output `RESUME` for the lowest-Order such node.
-4. **Work-in-progress limit.** Let `A` be the authorized nodes of `C` that are awaiting merge. If `A` holds two or more nodes, output `AWAIT_MERGE` for the lowest-Order node of `A`. A developer never has more than one node awaiting merge plus one other node in work.
-5. **Eligibility.** For each node `N` of `C` not in `A`, `missing(N)` lists, in this order: the unmerged nodes of the transitive closure of `N`'s hard prerequisites, in Order; the unresolved gates of `N` in the sequence GS-01 to GS-05, GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00 to DG-15 (an FND node's gates are the six contract gates plus its decision gates); and `BLOCKED` when a block is active. `N` is eligible when `missing(N)` is empty. Every node in the closure of an eligible node is merged, so an eligible node never depends on a node of `A`.
-6. **Start.** If an eligible node is authorized, output `START` for the lowest-Order such node. Authorized nodes come first, so that a developer who authorized a node out of Order is respected.
-7. **Request.** Otherwise, if a node is eligible, output `REQUEST_AUTHORIZATION` for the lowest-Order eligible node and do nothing else. Never output `START` for a node that is not authorized.
-8. **Await.** Otherwise, if `A` holds one node, output `AWAIT_MERGE` for it.
-9. **Wait.** Otherwise output `WAIT` for the lowest-Order node of `C` with its `missing` list.
-
-When `A` holds one node and step 6 or 7 applies, the output names that node in `AWAITING`. That is the only case in which a developer is offered a second node. `AWAIT_MERGE` is output only when no independent eligible node exists (step 8) or the limit of step 4 is reached.
-
-Output, one line, with fields separated by a semicolon and a space:
-
-`DECISION=<START|REQUEST_AUTHORIZATION|RESUME|AWAIT_MERGE|REVIEW|WAIT|DRIFT|DONE>; DEVELOPER=<Maor or Yehli>; NODE=<node or ->; ORDER=<n or ->; AWAITING=<node or ->; MISSING=<ids or ->`
-
-It is followed by `LEDGER_STALE` and the due rows when Section 13.5 found newer facts. The inputs are the Node table, the ledgers and the Git and GitHub sources. Order is a total order, and closure, gates and validity are pure functions of those inputs. No step depends on the time of day, randomness or intent, so the output is deterministic.
-
-### 13.7 Worked examples
-
-The generator of this plan ran the algorithm above on the Node table to produce these outputs. Facts that a row does not mention are `not started`, unreviewed and unblocked.
-
-| Example | State | Developer | Output |
-| --- | --- | --- | --- |
-| E1 | Drafting time: no gate resolved, nothing authorized or merged | Maor | `DECISION=WAIT; DEVELOPER=Maor; NODE=FND-1; ORDER=1; AWAITING=-; MISSING=GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00, DG-01, DG-02, DG-04` |
-| E2 | Drafting time, as E1 | Yehli | `DECISION=WAIT; DEVELOPER=Yehli; NODE=FND-2; ORDER=2; AWAITING=-; MISSING=FND-1, GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00, DG-01, DG-02, DG-04` |
-| E3 | Every gate resolved, nothing authorized or merged | Maor | `DECISION=REQUEST_AUTHORIZATION; DEVELOPER=Maor; NODE=FND-1; ORDER=1; AWAITING=-; MISSING=-` |
-| E4 | As E3 | Yehli | `DECISION=WAIT; DEVELOPER=Yehli; NODE=FND-2; ORDER=2; AWAITING=-; MISSING=FND-1` |
-| E5 | As E3, and a completed handoff makes Yehli the executor of FND-1 (Maor unavailable) | Yehli | `DECISION=REQUEST_AUTHORIZATION; DEVELOPER=Yehli; NODE=FND-1; ORDER=1; AWAITING=-; MISSING=-` |
-| E6 | As E5, seen by Maor | Maor | `DECISION=WAIT; DEVELOPER=Maor; NODE=FND-4; ORDER=5; AWAITING=-; MISSING=FND-1` |
-| E7 | Foundation merged, every gate resolved. Maor's S01-B01 is authorized and its pull request awaits review | Maor | `DECISION=REQUEST_AUTHORIZATION; DEVELOPER=Maor; NODE=S05-B01; ORDER=12; AWAITING=S01-B01; MISSING=-` |
-| E8 | As E7, and Maor has also authorized S05-B01, not yet started | Maor | `DECISION=START; DEVELOPER=Maor; NODE=S05-B01; ORDER=12; AWAITING=S01-B01; MISSING=-` |
-| E9 | As E8, and the S05-B01 pull request also awaits review | Maor | `DECISION=AWAIT_MERGE; DEVELOPER=Maor; NODE=S01-B01; ORDER=6; AWAITING=-; MISSING=-` |
-| E10 | As E7, and Yehli must review the open S01-B01 pull request | Yehli | `DECISION=REVIEW; DEVELOPER=Yehli; NODE=S01-B01; ORDER=6; AWAITING=-; MISSING=-` |
-
-Notes on the examples:
-
-- E2 and E4 correct revision 1, which said that Yehli's first candidate, `FND-3A`, follows "the same logic" as `FND-1`. `FND-2`, `FND-3A` and `FND-3B` all need `FND-1` merged, so Yehli has no eligible node until Maor's `FND-1` merges, even when every gate is resolved. In revision 2 Yehli's lowest-Order candidate is `FND-2`, because the API edges of Section 4.5 put more nodes behind it. E5 and E6 show the handoff alternative when Maor is unavailable: Yehli receives `REQUEST_AUTHORIZATION`, and the node still needs Maor's `AUTHORIZE` as owner (UD-32).
-- E7 and E8 show the rule for a pull request awaiting merge. Maor is offered the independent eligible node `S05-B01` beside the waiting `S01-B01`, and E9 shows the limit once both await review.
-- E10 shows that review duty precedes Yehli's own work.
+- E2 and E5: `FND-2`, `FND-3A` and `FND-3B` all need `FND-1`, so Yehli has no eligible node until Maor's `FND-1` merges, even with every gate resolved. E6 and E7 show the handoff alternative. Yehli's pending node waits for Maor's comment, and Maor waits for `FND-1` (UD-32).
+- E8 to E11 show one node in review. Maor is offered the independent eligible node `S05-B01`, starts it only after explicitly authorizing it (E9), cannot start a node whose prerequisite is the one in review (E10), and stops at the limit (E11).
+- E12 and E13 show that reviews come first and that requested changes come before new work.
 
 ## 14. Unresolved decisions and recommendations
 
@@ -993,17 +927,17 @@ Each row is an open point. The recommendation is a proposal for the decision own
 | UD-26 | Entry-attempt limiting by code (Runtime owns it) | None for synthetic V1 | no | Not built in V1. Record as a gate before any real participant | Yehli |
 | UD-27 | Location and owner of the combined manual demo checklist. The specs write module sections and name no common file | S01-B11, S02-B09, S03-B11, S04-B07, S05-B08, ACC-0, ACC-1 | no | Create `docs/demo-checklist.md` in the first module that writes a section, and append per module. Confirm the path before `S01-B11.min` | Maor and Yehli |
 | UD-28 | Branch protection and required checks matching the review policy | FND-3A | no | Enable required CI and one required review on `main` after FND-3A, through a repository admin | Repository admin |
-| UD-29 | Owner and executor roles and the handoff procedure (Sections 7.1 and 7.2) | Any handoff | yes for handoffs | Approve in the review of this plan. Until then every executor is the owner | Maor and Yehli |
-| UD-30 | Command comments as the record of authorization, handoff and blocking (Section 13.2), and where to post them | Section 13 | no | Approve the grammar. Optionally open one pinned issue for commands so they are easy to find. This plan creates no issue | Maor and Yehli |
+| UD-29 | Handoff rules, review assignment and conversation authorization (Sections 7.1, 7.2, 13.2) | Any handoff, every authorization | yes for handoffs | Approve in the review of this plan. Until then every executor is the owner, and authorization follows Section 13.2 | Maor and Yehli |
+| UD-30 | The `[<node>]` title, the record block of the pull request description and the `Resolves: DG-nn` line as the only records (Sections 5.2, 13.1, 13.2) | Section 13 | no | Approve. No ledger, issue or extra pull request is needed | Maor and Yehli |
 | UD-31 | Whether spec synchronization (`record`) is also required before the foundation. `open-decisions.md` names contract approval, the identifier type, `definition_ref` and routing | FND-1 to FND-4 | no | This plan reads it as approval only (GF). Recording all five specs in the same W0 session, right after approval, removes the question and is recommended | Maor and Yehli |
-| UD-32 | FND-1 is the only start point for both tracks. Yehli has no eligible node until it merges (Section 13.7, E2 and E4) | FND-1, schedule | no | Keep FND-1 minimal and review it first. If Maor is unavailable, use a handoff of FND-1 to Yehli (E5) | Maor and Yehli |
+| UD-32 | FND-1 is the only start point for both tracks. Yehli has no eligible node until it merges (Section 13.6, E2 and E5) | FND-1, schedule | no | Keep FND-1 minimal and review it first. If Maor is unavailable, use a handoff of FND-1 to Yehli (E6) | Maor and Yehli |
 | UD-33 | API classification of each node (Section 4.5), including the borderline nodes S01-B09, S03-B05 and S03-B09 | API nodes | no | Confirm in review. A wrong `changes` costs no time, and a missed one is corrected by regenerating in its own pull request | Maor and Yehli |
 
 Not reopened by this plan, and still subject to contract approval: the first-assignment freeze (XD-1), the chat ownership split (XD-7), atomic persisted pairs for synthetic data (XD-9), V1 handling of unrelated questions (XD-11), AD-1 (XD-5, XD-14), the deferral of cancellation, bulk creation and assignment history (XD-12), and Minimum V1 as the fallback (XD-12).
 
 ## 15. Validation of this plan
 
-The document was produced by a generator that reads the five `tasks.md` files and the dependency data above, so that the tables cannot drift from the sources at drafting time. Checks run before delivery are reported in the pull request text with their actual results: the 46 and 144 counts, the identifier match, the topological sort over 56 nodes, the closure of the Minimum V1 fallback, FND-1 and FND-3A in every spec node's closure, FND-3B in every API node's closure, the edges of Section 6.3, the worked examples of Section 13.7 recomputed, `npm run lint:md` on this file, and `git diff --name-only` showing only `docs/integration-plan.md`. This section does not claim results. After merge, this plan is edited only by ledger pull requests (Section 13.4) or by pull requests that correct a defect, and a change to any Order or prerequisite is a plan change that both developers review.
+The document was produced by a generator that reads the five `tasks.md` files and the dependency data above, so that the tables cannot drift from the sources at drafting time. Checks run before delivery are reported in the pull request text with their actual results: the 46 and 144 counts, the identifier match, the topological sort over 56 nodes, the closure of the Minimum V1 fallback, FND-1 and FND-3A in every spec node's closure, FND-3B in every API node's closure, the edges of Section 6.3, the worked examples of Section 13.6 recomputed, `npm run lint:md` on this file, and `git diff --name-only` showing only `docs/integration-plan.md`. This section does not claim results. After merge, status lives in GitHub and the task files (Section 13.1), and this plan is edited only by pull requests that correct a defect, and a change to any Order or prerequisite is a plan change that both developers review.
 
 ## Appendix A. All 144 subtasks
 

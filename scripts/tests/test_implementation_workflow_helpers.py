@@ -6,6 +6,7 @@ Run: python -m unittest discover -s scripts/tests
 """
 import contextlib
 import io
+import json
 import re
 import subprocess
 import sys
@@ -147,6 +148,47 @@ class VerdictValidation(unittest.TestCase):
         ok = {"verdict": "APPROVED", "head": "abc123", "findings": []}
         self.assertFalse(self.v("S04-B03", ok)[0])
         self.assertTrue(self.v("S04-B03", dict(ok, completion_gates_passed=True))[0])
+
+
+class JsonReadBom(unittest.TestCase):
+    GOOD = {"verdict": "APPROVED", "head": "abc123", "findings": []}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.path = Path(self._tmp.name) / "review-verdict.json"
+        self._head = actions.head
+        actions.head = lambda root: "abc123"
+        self.addCleanup(setattr, actions, "head", self._head)
+
+    def write(self, data):
+        self.path.write_bytes(data)
+
+    def test_bom_and_non_bom_read_the_same(self):
+        raw = json.dumps(self.GOOD).encode("utf-8")
+        self.write(raw)
+        self.assertEqual(actions.jread(self.path), self.GOOD)
+        self.write(b"\xef\xbb\xbf" + raw)
+        self.assertEqual(actions.jread(self.path), self.GOOD)
+
+    def test_bom_verdict_passes_validation(self):
+        self.write(b"\xef\xbb\xbf" + json.dumps(self.GOOD).encode("utf-8"))
+        ok, why = actions.verdict_valid(None, "Maor", PLAN, "S01-B01", actions.jread(self.path, {}))
+        self.assertTrue(ok, why)
+
+    def test_malformed_json_is_fail_closed_with_diagnostic(self):
+        for raw in (b"{not json", b"\xef\xbb\xbf{not json", b"", b"\xff\xfe\x00"):
+            self.write(raw)
+            data, err = actions.jread_checked(self.path, {})
+            self.assertEqual(data, {})
+            self.assertIn("not valid JSON", err)
+            self.assertIsNone(actions.jread(self.path))
+            self.assertFalse(actions.verdict_valid(None, "Maor", PLAN, "S01-B01", data)[0])
+
+    def test_missing_file_is_fail_closed_with_diagnostic(self):
+        data, err = actions.jread_checked(self.path, {})
+        self.assertEqual(data, {})
+        self.assertIn("not found", err)
 
 
 class TaskTicking(unittest.TestCase):

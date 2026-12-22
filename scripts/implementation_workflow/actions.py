@@ -35,11 +35,25 @@ def sdir(root, dev):
     return d
 
 
-def jread(path, default=None):
+def jread_checked(path, default=None):
+    """Read JSON and say why it failed. Returns (data, error); error is "" on success.
+
+    utf-8-sig accepts files with or without a UTF-8 BOM (Windows tools often add one).
+    Missing or malformed files still yield `default`, so callers stay fail-closed.
+    """
+    p = Path(path)
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+        return json.loads(p.read_text(encoding="utf-8-sig")), ""
+    except FileNotFoundError:
+        return default, "%s not found" % p.name
+    except OSError as e:
+        return default, "%s unreadable: %s" % (p.name, e)
+    except ValueError as e:  # includes JSONDecodeError and UnicodeDecodeError
+        return default, "%s is not valid JSON: %s" % (p.name, e)
+
+
+def jread(path, default=None):
+    return jread_checked(path, default)[0]
 
 
 def jwrite(path, data):
@@ -597,8 +611,10 @@ def gate_decision(root, dev, stage):
         return "RUN", "verification passed; independent review needed"
 
     if stage == "fix":
-        cur = jread(vpath, {})
+        cur, read_err = jread_checked(vpath, {})
         ok, why = verdict_valid(root, dev, plan, dec["node"], cur)
+        if read_err and not ok:
+            why = "%s (%s)" % (why, read_err)
         if cur.get("verdict") == "ERROR":
             return "SKIP", "halted"
         snap = jread(sdir(root, dev) / "snapshot.json")

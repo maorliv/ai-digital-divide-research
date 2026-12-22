@@ -24,11 +24,19 @@ uv run uvicorn app.main:app --reload
 ## Seed and reset
 
 Seeding runs the registered module seeders in a fixed order. `reset` deletes all
-application rows and fails closed. It runs only when `APP_ENV` is explicitly set to
-`development` or `test` (there is no default) and the actual database target agrees:
-the host is local, the session database matches `DATABASE_URL`, and the database name
-ends with `_test` for `test` and does not for `development`. Anything else is refused
-before any row is deleted. Normal application startup does not need `APP_ENV`.
+application rows and fails closed. Before any row is deleted it requires all of the
+following and refuses otherwise:
+
+- `APP_ENV` is explicitly `development` or `test`. There is no default.
+- `DATABASE_URL` names an allowlisted target: host `localhost`, `127.0.0.1` or `::1`,
+  port `5432`, and database `ai_divide` for `development` or `ai_divide_test` for `test`
+  (the `compose.yaml` and CI databases). Any other database, local or not, is refused.
+- `DATABASE_URL` has no query parameters, and none of `PGHOST`, `PGHOSTADDR`, `PGPORT`,
+  `PGDATABASE`, `PGSERVICE`, `PGSERVICEFILE` or `PGOPTIONS` is set, because they can
+  redirect the connection.
+- The session connects to that same URL, and the server reports the expected database.
+
+Normal application startup does not need `APP_ENV`.
 
 ```powershell
 cd backend

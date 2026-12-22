@@ -4,11 +4,12 @@ Usage: python -m app.core.seeding {seed|reset} [--profile minimum|full]
 """
 
 import argparse
+import os
 from collections.abc import Callable
 from typing import Literal
 
-from sqlalchemy import delete
-from sqlalchemy.engine import make_url
+from sqlalchemy import delete, text
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -25,8 +26,22 @@ MODULE_ORDER: tuple[str, ...] = (
     "monitoring",
 )
 RESET_ALLOWED_ENVS = ("development", "test")
-LOCAL_DB_HOSTS = ("localhost", "127.0.0.1", "::1")
-TEST_DB_SUFFIX = "_test"
+# Explicit allowlist of the only databases reset may delete from: the compose.yaml and
+# CI development and test databases. Anything else, including any other local database,
+# is refused.
+RESET_ALLOWED_HOSTS = ("localhost", "127.0.0.1", "::1")
+RESET_ALLOWED_PORT = 5432
+RESET_ALLOWED_DATABASES = {"development": "ai_divide", "test": "ai_divide_test"}
+# libpq environment variables that can redirect a connection away from the URL target.
+LIBPQ_TARGET_ENV_VARS = (
+    "PGHOST",
+    "PGHOSTADDR",
+    "PGPORT",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+    "PGOPTIONS",
+)
 
 Seeder = Callable[[Session, Profile], None]
 _registry: dict[str, Seeder] = {}
@@ -53,33 +68,43 @@ def run_seed(session: Session, profile: Profile) -> list[str]:
     return ran
 
 
+def _target(url: URL) -> tuple:
+    return (url.drivername, url.username, url.host, url.port, url.database, dict(url.query))
+
+
 def _check_reset_target(session: Session, settings: Settings) -> None:
-    """Fail closed unless APP_ENV and the actual database target agree and are local."""
+    """Fail closed unless the configured and actual target is an allowlisted dev/test database."""
     env = settings.app_env
     if env not in RESET_ALLOWED_ENVS:
         raise ResetRefusedError(
             f"Reset requires APP_ENV to be explicitly set to one of "
             f"{', '.join(RESET_ALLOWED_ENVS)} (APP_ENV={env})"
         )
-    bound = session.get_bind().url
+    expected_db = RESET_ALLOWED_DATABASES[env]
     configured = make_url(settings.database_url)
-    if (bound.host, bound.port, bound.database) != (
-        configured.host,
-        configured.port,
-        configured.database,
-    ):
-        raise ResetRefusedError("Reset refused: session database differs from DATABASE_URL")
-    if bound.host not in LOCAL_DB_HOSTS:
-        raise ResetRefusedError(f"Reset refused: database host {bound.host!r} is not local")
-    name = bound.database or ""
-    if not name:
-        raise ResetRefusedError("Reset refused: database name is missing")
-    is_test_db = name.endswith(TEST_DB_SUFFIX)
-    if (env == "test") != is_test_db:
+    if configured.query:
+        # Query parameters such as host, hostaddr, port, dbname, service or options
+        # can override the connection target that the URL appears to name.
+        raise ResetRefusedError("Reset refused: DATABASE_URL must not contain query parameters")
+    if not configured.drivername.startswith("postgresql"):
+        raise ResetRefusedError("Reset refused: DATABASE_URL is not a PostgreSQL URL")
+    if configured.host not in RESET_ALLOWED_HOSTS or configured.port != RESET_ALLOWED_PORT:
+        raise ResetRefusedError("Reset refused: database host and port are not the local default")
+    if configured.database != expected_db:
         raise ResetRefusedError(
-            f"Reset refused: database {name!r} is inconsistent with APP_ENV={env} "
-            f"(test databases must end with {TEST_DB_SUFFIX!r}, development ones must not)"
+            f"Reset refused: APP_ENV={env} only allows the database {expected_db!r}"
         )
+    overrides = [name for name in LIBPQ_TARGET_ENV_VARS if os.environ.get(name)]
+    if overrides:
+        raise ResetRefusedError(
+            f"Reset refused: connection target overrides are set ({', '.join(overrides)})"
+        )
+    if _target(session.get_bind().engine.url) != _target(configured):
+        raise ResetRefusedError("Reset refused: session database differs from DATABASE_URL")
+    # Confirm on the live connection which database the server actually serves.
+    actual_db = session.execute(text("SELECT current_database()")).scalar_one()
+    if actual_db != expected_db:
+        raise ResetRefusedError(f"Reset refused: connected database is not {expected_db!r}")
 
 
 def run_reset(session: Session, settings: Settings | None = None) -> None:

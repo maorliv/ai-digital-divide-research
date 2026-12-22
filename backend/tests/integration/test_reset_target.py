@@ -1,4 +1,6 @@
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy.engine import make_url
 
 from app.core import seeding
@@ -18,8 +20,13 @@ def _require_allowlisted_test_url(url: str) -> None:
         pytest.skip("TEST_DATABASE_URL is not the allowlisted test database")
 
 
-def test_reset_accepts_the_real_test_database(db_session, test_database_url):
+def test_reset_accepts_the_real_test_database(db_connection, db_session, test_database_url):
     _require_allowlisted_test_url(test_database_url)
+    # Reset deletes from every registered table, so the schema must exist; the
+    # migration is rolled back with the test transaction.
+    cfg = Config("alembic.ini")
+    cfg.attributes["connection"] = db_connection
+    command.upgrade(cfg, "head")
     run_reset(db_session, Settings(_env_file=None, app_env="test", database_url=test_database_url))
 
 

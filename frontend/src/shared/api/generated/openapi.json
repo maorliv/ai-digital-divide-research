@@ -4,5 +4,28 @@
     "title": "AI Divide Research Platform",
     "version": "0.1.0"
   },
-  "paths": {}
+  "paths": {
+    "/api/v1/throwaway-drift-check": {
+      "get": {
+        "summary": "Throwaway Drift Check",
+        "operationId": "throwaway_drift_check_api_v1_throwaway_drift_check_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Throwaway Drift Check Api V1 Throwaway Drift Check Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

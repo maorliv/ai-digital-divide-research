@@ -983,7 +983,7 @@ Maor leads Specs 01, 02 and 05. Yehli leads Specs 03 and 04. "Joint approval" me
 ### OD-14. Researcher access control in V1
 
 - **Type:** Cross-module contract (shared infrastructure and routing).
-- **Status:** Approved locally by Maor for restricted synthetic demonstrations only (13.7, 13.8). Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect when that pull request merges with Yehli's approving review.
+- **Status:** Approved locally by Maor for restricted synthetic demonstrations only (13.7, 13.8). Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect on merge under the verbal approval exception documented in PR #20.
 - **Recommendation (adopted):** No login in V1, a distinct researcher route area, and an entry in the known-gaps list (`docs/open-decisions.md`, XD-13). Add server-side authorization before any real participant.
 - **Rationale:** `tech.md` requires server-side authorization appropriate to the release, and `release-scope.md` defers production authentication.
 - **Approvers:** Maor and Yehli.

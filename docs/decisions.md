@@ -5,7 +5,7 @@ A short log of significant decisions and their rationale, with date and status (
 ## DEC-001. Researcher access, routing, error shape and shell for synthetic V1
 
 - **Date:** 2026-12-22
-- **Status:** Proposed by Maor. Approved jointly when the pull request that adds this entry merges with Yehli's approving review. Resolves DG-04 of `docs/integration-plan.md` and the routing part of XD-13 in `docs/open-decisions.md`.
+- **Status:** Proposed by Maor. Effective on merge of PR #20. Maor reports that Yehli approved verbally and authorized him to merge. This is a one-time exception to GitHub review for PRs #19–21. Resolves DG-04 of `docs/integration-plan.md` and the routing part of XD-13 in `docs/open-decisions.md`.
 - **Sources:** Spec 01 D6, U-12 and U-13. Spec 02 OD-15 and AS-5. Spec 05 OD-14 and criteria 13.7 and 13.8. `docs/release-scope.md` (production authentication deferred). `tech.md` (server-side authorization at the appropriate release stage, never only frontend route guards).
 
 ### Decision

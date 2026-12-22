@@ -153,7 +153,7 @@ Deadline vocabulary: **provisional Design** (a first design with stated assumpti
 
 ### XD-13. Researcher access in V1
 
-- **Status after DG-04:** `docs/decisions.md`, DEC-001 proposes the routing convention, the shared error shape and the researcher shell for synthetic V1 without login, and `docs/known-gaps.md`, KG-01 records the missing researcher authorization. Both take effect when that pull request merges with Yehli's approving review. Server-side authorization and the ethics procedure remain required before any real participant.
+- **Status after DG-04:** `docs/decisions.md`, DEC-001 proposes the routing convention, the shared error shape and the researcher shell for synthetic V1 without login, and `docs/known-gaps.md`, KG-01 records the missing researcher authorization. Both take effect on merge under the verbal approval exception documented in PR #20. Server-side authorization and the ethics procedure remain required before any real participant.
 
 - **Evidence:** Spec 01 D6. Spec 02 OD-15. Spec 05 OD-14, criteria 13.7 and 13.8.
 - **Established developer agreement:** `docs/release-scope.md` defers production authentication. Maor approved no login and a distinct researcher route area locally for restricted synthetic demonstrations (Spec 05). Entry codes are demonstration labels, and missing researcher authorization blocks any real use.

@@ -1,0 +1,2 @@
+# Prettier enforces LF; keep LF in the working tree on Windows too
+* text=auto eol=lf

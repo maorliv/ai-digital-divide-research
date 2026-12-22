@@ -1,6 +1,6 @@
 # Requirements Document
 
-**Status:** Provisional planning baseline. Not approved for final design or implementation. Revised for the cross-spec alignment PR. [Maor's PR 4 comment](https://github.com/maorliv/ai-digital-divide-research/pull/4#issuecomment-7865005872) supports this baseline and the exploratory B5 under explicit assumptions, and commit `18eed86` addressed atomic behavior, testability and confirmation wording. No formal approving review of PR 4 was found. Edits marked as alignment edits are provisional drafts made under a one-time joint exception for that PR and are not approvals. The open decisions listed under "Open Decisions" remain unresolved, the tracked contracts are provisional, and the research decisions referenced here have not received final approval.
+**Status:** Provisional planning baseline. Not approved for final design or implementation. Revised for the cross-spec alignment PR. [Maor's PR 4 comment](https://github.com/maorliv/ai-digital-divide-research/pull/4#issuecomment-7865005872) supports this baseline and the exploratory B5 under explicit assumptions, and commit `18eed86` addressed atomic behavior, testability and confirmation wording. No formal approving review of PR 4 was found. Edits marked as alignment edits are provisional drafts made under a one-time joint exception for that PR and are not approvals. The open decisions listed under "Open Decisions" remain unresolved, the tracked contracts are `Agreed` (2026-12-22) but their hashes are not yet recorded in `contract-state.json`, and the research decisions referenced here have not received final approval. Where a criterion below still reads "provisional" or "pending joint approval" for a point that an Agreed contract states, the Agreed contract text prevails.
 
 ## Introduction
 
@@ -95,7 +95,7 @@ All interfaces and behaviors described here must remain consistent with those co
 
 2.1 WHEN the Runtime Module determines which activity a participant should perform next, THE Runtime Module SHALL derive that determination from the persisted activity states stored server-side, using the `position` order from the locked execution path, and SHALL NOT rely on client-supplied position or progression signals as authoritative.
 
-2.2 WHILE a participant has an activity in state `in_progress`, THE Runtime Module SHALL prevent the participant from navigating to a different activity.
+2.2 WHILE a participant has an activity in state `in_progress`, THE Runtime Module SHALL prevent the participant from navigating to a different activity. THE Runtime Module SHALL keep at most one activity of a participant in `in_progress` state at any time (`runtime-activity-context.md`, Behavior and invariants). It SHALL start only the current activity determined under Requirement 2.1, and SHALL NOT start an activity while another activity of the same participant is `in_progress`, including under concurrent start requests.
 
 2.3 THE Runtime Module SHALL NOT permit a participant to skip an activity or access a future activity before the preceding activity has reached a terminal state (`completed`, `timed_out`, `incomplete`, or `failed`).
 
@@ -215,7 +215,7 @@ Requirements 3.18 to 3.25 record developer-approved proposals for the activity s
 
 5.3 THE Runtime Module SHALL NOT substitute a different task variant or a later definition version for a participant whose assignment is locked.
 
-5.4 IF `get_task_variant_content` returns `DefinitionRefNotFound` or `TaskVariantNotFound`, THEN THE Runtime Module SHALL display a Hebrew error message to the participant stating that the task content could not be displayed, SHALL NOT expose internal identifiers or raw research content in that message, and SHALL NOT start or advance the activity.
+5.4 IF `get_task_variant_content` returns `DefinitionRefNotFound` or `TaskVariantNotFound`, THEN THE Runtime Module SHALL display a Hebrew error message to the participant stating that the task content could not be displayed, SHALL NOT expose internal identifiers or raw research content in that message, and SHALL NOT start or advance the activity. THE Runtime Module SHALL treat any other technical failure of the content read, and any `task_type` or `schema_version` that it has no presentation for, in the same way, and SHALL fail closed without depending on an error name that `experiment-definition-access.md` does not list.
 
 5.5 IF `get_task_variant_content` returns an error, THEN THE Runtime Module SHALL log the failure for operator investigation without including raw research content or internal identifiers in the operational log entry.
 
@@ -343,15 +343,15 @@ Requirements 7.14 to 7.19 record developer-approved proposals for the activity s
 
 9.2 WHEN `get_activity_context` is called, THE Runtime Module SHALL derive `ai_access_allowed` from the `ai_access_allowed` field of the locked execution path entry for the given `activity_id`, and SHALL NOT derive it from client input or the latest experiment definition.
 
-9.3 WHEN `get_activity_context` is called, THE Runtime Module SHALL derive `activity_active` from the server-side activity state: `activity_active` is `true` if and only if the participant's activity identified by `activity_id` is currently in `in_progress` state; it is `false` for all other states including `not_started`, `completed`, `timed_out`, `incomplete`, and `failed`.
+9.3 WHEN `get_activity_context` is called, THE Runtime Module SHALL derive `activity_active` from the server-side activity state: `activity_active` is `true` if and only if the participant's activity identified by `activity_id` is currently in `in_progress` state; it is `false` for all other states including `not_started`, `completed`, `timed_out`, `incomplete`, and `failed`. Because a participant has at most one `in_progress` activity (Requirement 2.2), `activity_active` is true for at most one activity of a participant at any time.
 
 9.4 THE Runtime Module SHALL return all four combinations of `ai_access_allowed` and `activity_active` as independent values. Neither value is derived from the other.
 
 9.5 `get_activity_context` is a read-only operation. THE Runtime Module SHALL NOT modify participant progress, activity state, or any other persisted data when this operation is called.
 
-9.6 IF `get_activity_context` is called for a `participant_id` with no locked assignment, THEN THE Runtime Module SHALL raise `NotAssigned` in accordance with `runtime-activity-context.md`.
+9.6 IF `get_activity_context` is called for a `participant_id` with no locked assignment, THEN THE Runtime Module SHALL raise `NotAssigned` in accordance with `runtime-activity-context.md`. The participation row of Runtime exists only after the first-start sequence has locked the assignment and loaded the path, so a missing participation row is not by itself a missing locked assignment. WHEN no participation row exists, THE Runtime Module SHALL establish through `get_assignment` whether the assignment is locked, and SHALL raise `NotAssigned` when the participant has no locked assignment (unassigned, not locked, or not known to `participants`).
 
-9.7 IF `get_activity_context` is called for an `activity_id` that is not on the participant's locked execution path, THEN THE Runtime Module SHALL raise `ActivityNotFound` in accordance with `runtime-activity-context.md`.
+9.7 IF `get_activity_context` is called for an `activity_id` that is not on the participant's locked execution path, THEN THE Runtime Module SHALL raise `ActivityNotFound` in accordance with `runtime-activity-context.md`. WHEN the assignment is locked but Runtime holds no participation row (the lock was acknowledged and the path load has not completed), THE Runtime Module SHALL read the locked execution path with `get_execution_path`, passing the caller's `Session` and the `assigned_path_id` and `definition_ref` returned by `get_assignment`, and SHALL NOT raise `NotAssigned`. IF the requested `activity_id` is not on that path, THEN THE Runtime Module SHALL raise `ActivityNotFound`. IF it is on that path, THEN THE Runtime Module SHALL return the `ai_access_allowed` value of that path entry and `activity_active` false, because the activity has not started. This read SHALL NOT create a participation or activity record. Any failure of `get_assignment` other than the outcomes of Requirement 9.6, and any failure of `get_execution_path` (including `PathNotFound` and `DefinitionRefNotFound`), SHALL propagate as a technical failure and SHALL NOT be reported as `NotAssigned` or `ActivityNotFound`.
 
 9.8 THE Runtime Module provides authoritative activity context through `get_activity_context`; the `ai_interaction` module is responsible for calling this operation on every chat request and for refusing requests when `ai_access_allowed` is false or `activity_active` is false, as defined in Requirement 4.4.
 
@@ -693,7 +693,7 @@ PD-2 to PD-11 support the proposed Requirements 12 to 15. Every recommendation b
 
 ## Cross-Module Impact of Proposed Additions
 
-This section lists gaps in the existing provisional contracts. This spec modifies no contract. The alignment PR drafts provisional contract text only for entry (Requirements 1.3, 1.6 and 1.10), the results interface (Requirements 2.12 and 8) and the chat ownership split (Requirements 4.4 and 10). Every other operation named below as a recommendation does not exist yet, and any extension needs the approvals stated in the proposed decisions. Dependency directions in `shared-conventions.md` already allow `runtime` to `experiments`, `runtime` to `participants`, `ai_interaction` to `runtime` and `monitoring` to `runtime`, so no new direction is proposed.
+This section lists gaps in the existing contracts (`Agreed` 2026-12-22). This spec modifies no contract. The alignment PR drafted contract text, now part of the Agreed contracts, only for entry (Requirements 1.3, 1.6 and 1.10), the results interface (Requirements 2.12 and 8) and the chat ownership split (Requirements 4.4 and 10). Every other operation named below as a recommendation does not exist yet, and any extension needs the approvals stated in the proposed decisions. Dependency directions in `shared-conventions.md` already allow `runtime` to `experiments`, `runtime` to `participants`, `ai_interaction` to `runtime` and `monitoring` to `runtime`, so no new direction is proposed.
 
 | Contract | What it defines today | Gap for the proposed additions | Recommended extension | Required approver | Approval status |
 | --- | --- | --- | --- | --- | --- |

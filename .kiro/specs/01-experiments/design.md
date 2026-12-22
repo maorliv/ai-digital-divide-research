@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Status:** Provisional. First design of Spec 01, written against the repository at commit `b0f1fc0` (the cross-spec alignment of PR #10). Nothing here is approved. All contracts are Provisional, no `contract-state.json` has been recorded, and the items in "Open decisions" need the approvals listed there. This document changes no requirements, contract, steering file, synchronization metadata or other spec.
+**Status:** Provisional. First design of Spec 01, written against the repository at commit `b0f1fc0` (the cross-spec alignment of PR #10). Nothing here is approved. All contracts were Provisional when this was written and are now `Agreed` (2026-12-22). `contract-state.json` holds only `null` hashes until a developer records the reviewed hashes. The items in "Open decisions" need the approvals listed there. This document changes no requirements, contract, steering file, synchronization metadata or other spec.
 
 This document designs the `experiments` module and its researcher-facing frontend feature for the Full V1 target of `docs/release-scope.md`. The contract `experiment-definition-access` states that no operation differs between Minimum V1 and Full V1, and the mock chat belongs to AI Interaction (criterion 7.3). The Full V1 effect on this spec is therefore limited to the `ai_access_allowed` fact that Runtime and AI Interaction already consume.
 
@@ -20,10 +20,10 @@ The module owns the experiment definition: experiment, condition, task, task var
 
 | # | Assumption | Source and status |
 | --- | --- | --- |
-| AS-1 | Mobile-plan task content as described in "Provisional assumption: mobile-plan task content" | Verbal agreement with Yehli. Not formal approval. Conflicts with existing text |
-| AS-2 | Transaction boundaries are fixed per operation (U-2). The assignment write is a short `participants` transaction that calls `experiments.commit_assignment` with its own SQLAlchemy `Session`, so the freeze and the assignment share one transaction. `lock_assignment` is a separate short `participants` transaction that commits before it returns, and Runtime holds no local row lock when it calls it | `shared-conventions` open decision 2. Recommendation (U-2), revised after the PR #11 review. Maor's review of the revision and joint approval are pending. Spec 02 DD-1 and Spec 03 criterion 1.7 are consistent with it |
-| AS-3 | `get_assignment_preview`, `commit_assignment`, the whole-definition confirmation and the dropped reference from the check are assumed as proposed in the alignment PR. Separately, `path_name` for each path of the preview is Maor's recommendation (U-4) | XD-1. The alignment items are proposals that no developer has approved. `path_name` is pending Yehli's approval and is not an existing joint agreement |
-| AS-4 | `monitoring` may call `get_execution_path` | XD-3. No agreement on record. Spec 05 has a fallback |
+| AS-1 | Mobile-plan task content as described in "Provisional assumption: mobile-plan task content" | Verbal agreement with Yehli. The Agreed contract carries the typed content interface (2026-12-22), and the field-level schema is a decision of this spec. Conflicts with existing text |
+| AS-2 | Transaction boundaries are fixed per operation (U-2). The assignment write is a short `participants` transaction that calls `experiments.commit_assignment` with its own SQLAlchemy `Session`, so the freeze and the assignment share one transaction. `lock_assignment` is a separate short `participants` transaction that commits before it returns, and Runtime holds no local row lock when it calls it | `shared-conventions` decision 9 (Agreed 2026-12-22) states the boundary per operation, as U-2 does. Spec 02 DD-1 and Spec 03 criterion 1.7 are consistent with it |
+| AS-3 | `get_assignment_preview`, `commit_assignment`, the whole-definition confirmation and the dropped reference from the check are part of the Agreed `experiment-definition-access.md`, with `path_name` for each path of the preview (U-4) | XD-1. The Agreed contract (2026-12-22) carries all of them |
+| AS-4 | `monitoring` may call `get_execution_path` | XD-3. Agreed: `experiment-definition-access.md` lists `monitoring` as an allowed caller (2026-12-22) |
 | AS-5 | Identifiers are UUIDs behind one type alias | `shared-conventions` open decision 1 |
 | AS-6 | No researcher login in V1. Researcher endpoints sit under a distinct route area | XD-13, D6. Routing approval proposed in `docs/decisions.md`, DEC-001 |
 
@@ -44,7 +44,7 @@ The six planning decisions are proposals. This table states the verdict after ch
 
 ### Statement of the assumption
 
-This design assumes that task-specific content was agreed verbally with Yehli as follows. It is designed against this assumption and is not formally approved.
+This design assumes that task-specific content was agreed verbally with Yehli as follows. It is designed against this assumption. The Agreed contract carries the typed content interface, and the field-level schema is a decision of this spec, reviewed in Batch 9.
 
 - A `Task` has a `task_type`. V1 supports `plain_text` (the baseline of the current requirements) and `mobile_plan`.
 - A `TaskVariant` stores its content as structured JSONB validated through Pydantic.
@@ -68,7 +68,7 @@ The conflict is mainly about the shape of content. The text itself stays plain t
 | Spec 01 criteria 16.2, 16.7 | Generic screens. Content rendered as plain text with line breaks | Adds a dedicated authoring form. Plain-text rendering stays |
 | Spec 01 D4 | Recommended a flat content shape with an extensible DTO | Superseded by the assumption. D4 already asked for extensibility without breaking consumers |
 | Spec 01 Deferred Scope | Rich text or media in variant content deferred | Still deferred. Structured text fields are not rich text |
-| Contract `experiment-definition-access`, `get_task_variant_content` | Output is `instructions`, optional `scenario`, optional `source_materials` | Output shape changes. Contract open decision 3 already leaves the final shape open |
+| Contract `experiment-definition-access`, `get_task_variant_content` | Output is `instructions`, optional `scenario`, optional `source_materials` | Output shape changes. The Agreed contract (open decision 3) carries the typed union and assigns the field-level schema to this spec |
 | Contract `experiment-definition-access`, behavior | Task content never includes a description, answer type, time limit or model setting | Unchanged and still holds |
 | Spec 03 criteria 5.1, 5.2 | Runtime retrieves content and delivers it without semantic modification | Runtime must choose a presentation by task type. Rendering by type is not a modification |
 | Spec 03 D2 | Shape of variant content is an open decision for `experiments` | Answered provisionally by this design |
@@ -147,7 +147,7 @@ flowchart LR
     Models --> DB
     Part -->|preview, check, commit, labels| Service
     Run -->|execution path, variant content| Service
-    Mon -->|labels, execution path proposed| Service
+    Mon -->|labels, execution path| Service
 ```
 
 ### Backend layout
@@ -399,7 +399,7 @@ Verification, from a new session each time:
 - A frozen experiment is immutable, so every read under its reference returns identical content (criteria 4.8, 11.5).
 - Consumers see only an opaque UUID. If V2 allows new definition versions, a version table can be added behind the same field.
 
-This resolves Spec 01 D13 provisionally. Contract open decision 1 and D13 need peer review before the shared foundation.
+This resolves Spec 01 D13. Contract open decision 1 is resolved in the Agreed contract with this mechanism, and the schema that implements it needs peer review in Batch 1.
 
 ### Path rules
 
@@ -490,7 +490,7 @@ Signatures are logical. Code and OpenAPI become authoritative once they exist. E
 | `get_task_variant_content(db, task_variant_id, definition_ref)` | read | `TaskVariantContent`, see below. `TaskVariantNotFound`, `DefinitionRefNotFound` |
 | `get_definition_labels(db, request, definition_ref=None)` | read | Display names keyed by id. Unknown ids omitted. `request` holds one optional id list per entity kind |
 
-`get_assignment_preview` is a separate function built with the same read algorithm, snapshot and rules as the researcher detail. This resolves contract open decision 5 provisionally. It is not an HTTP endpoint. `participants` exposes the data to its own UI. It carries `path_name` for each path (U-4), so the assignment dialog can list the paths from one read taken with the confirmation. A separate labels call would read names at a different moment than the confirmation, and a rename between the two would show a name the researcher did not confirm.
+`get_assignment_preview` is a separate function built with the same read algorithm, snapshot and rules as the researcher detail. This is the form that contract open decision 5 resolves. It is not an HTTP endpoint. `participants` exposes the data to its own UI. It carries `path_name` for each path (U-4), so the assignment dialog can list the paths from one read taken with the confirmation. A separate labels call would read names at a different moment than the confirmation, and a rename between the two would show a name the researcher did not confirm.
 
 The guarantee of the preview is: `frozen`, `confirmation`, the path names, the issues, `assignable` and the path order all come from one accepted snapshot of the experiment, covering the definition content and the frozen state (Spec 02 DD-2, Codex and Yehli on PR #11, Yehli on PR #10 XD-1). The freeze warning of Spec 02 must use this response and no other read, such as the researcher detail. The guarantee holds within one call only. `participants` passes the `confirmation` back unchanged, and the commit verifies it again under the row lock.
 
@@ -582,7 +582,7 @@ TASK_TYPES = {"plain_text": ..., "mobile_plan": ...}
 - `plain_text` requires non-blank instructions (existing criteria 9.9, 6.8).
 - `mobile_plan` requires non-blank instructions, a non-blank scenario, exactly two offers, and in each offer a non-blank company, plan name, advertised price, data allowance and plan details (U-6). Marketing text, domestic browsing, clarifications and countries are optional. An incomplete variant is still saved as a draft.
 - Missing fields are reported as stable keys such as `instructions`, `scenario`, `offers.0.company` and `offers.1.tabs.plan_details`.
-- A write whose `content.task_type` differs from the task's type is a Validation Error. On read, content that no longer validates raises `StoredContentInvalid`, which is logged without content and is never rendered as partial data.
+- A write whose `content.task_type` differs from the task's type is a Validation Error. On read, content that no longer validates raises `StoredContentInvalid`, which is logged without content and is never rendered as partial data. The Agreed contract lists no such error for `get_task_variant_content`, so across the module boundary the failure is an unlisted technical failure of the read, on which consumers do not branch (`shared-conventions.md`, decision 3). Listing the name would be a contract change.
 
 ### Researcher HTTP resources
 
@@ -804,7 +804,7 @@ Domain exceptions are defined in `errors.py` and mapped by the router. Cross-mod
 | `StoredDefinitionInvalid` | A loaded experiment lacks one of its two conditions | 500, generic | Logged with ids only. Indicates a bug or manual SQL |
 | `DefinitionRefNotFound` | Reference does not match the entity | Not exposed over HTTP | Cross-module only |
 | `PathNotInExperiment`, `PathNotAssignable(reason)`, `ConfirmationRequired`, `ConfirmationStale` | Commit failures | Not exposed over HTTP | `participants` maps them for its UI. Nothing is frozen |
-| `StoredContentInvalid` | Stored content fails its model on read | 500, generic | Logged with ids only |
+| `StoredContentInvalid` | Stored content fails its model on read | 500, generic | Logged with ids only. Not a contract error name (`experiment-definition-access.md`, failure cases) |
 
 Other rules:
 
@@ -990,7 +990,7 @@ The prototype date is 24 December 2026 and the demonstration is 7 January 2027 (
 
 ## Shared decisions
 
-Each decision below is a Maor-approved recommendation, pending joint approval with Yehli unless stated otherwise. U-2 was revised and U-21 was added after the PR #11 review, and their status lines say that Maor has not yet reviewed them. None is a formal contract approval. Owners follow the spec table of `docs/release-scope.md`. "Peer review" is the mandatory review of `development-workflow.md`.
+Each decision below is a Maor-approved recommendation. Its status line says whether the Agreed contracts of 2026-12-22 carry it. A decision that no contract carries stays pending joint approval with Yehli. U-2 was revised and U-21 was added after the PR #11 review. Owners follow the spec table of `docs/release-scope.md`. "Peer review" is the mandatory review of `development-workflow.md`.
 
 ### U-1. Definition reference mechanism
 
@@ -1000,7 +1000,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** Freeze is whole-experiment and never reversed, so one reference per experiment identifies exactly the definition participants experienced. Option (b) gives a reference that resolves before the definition is final. Option (c) adds a history no V1 requirement needs. Option (d) changes with any edit, which the freeze makes unnecessary, and ties the reference to a serialization format. A V2 version table can sit behind the same opaque field.
 - **Affects:** Contract `experiment-definition-access` (open decision 1, `definition_ref` invariants). Specs 02, 03 and 05 only store and pass the value.
 - **Owners:** Maor (Spec 01). Yehli reviews as consumer.
-- **Approval status:** Maor-approved recommendation. Needs peer review (shared models and migrations) and joint approval before the shared foundation.
+- **Approval status:** Carried by the Agreed `experiment-definition-access.md` (open decision 1, resolved 2026-12-22). The schema that implements it needs peer review in Spec 01, Batch 1.
 
 ### U-2. Explicit transaction boundary for each cross-module operation
 
@@ -1011,7 +1011,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Affects:** `shared-conventions` (open decision 2, decision 4), `participant-entry-and-assignment`, `experiment-definition-access`. Spec 02 (assignment write, and the lock that takes no caller session, DD-1) and Spec 03 (the call site of `lock_assignment`, criterion 1.7). Spec 01.
 - **Constraints to record:** For the assignment write: `participants` locks the participant row, then calls `commit_assignment` with its `Session`. `experiments` never commits, rolls back or closes that `Session`. `participants` never swallows a rejection, acknowledges only after its commit returned, reports "not saved" only after a confirmed rollback, reports an unknown `COMMIT` outcome (lost connection, no answer) as `ASSIGNMENT_NOT_CONFIRMED` without assuming rollback, and keeps any separately committed participant creation. For the lock: `participants` uses a separate short `Session` and commits before it returns. Runtime holds no local row lock when it calls it, uses only the returned locked assignment to fetch the path, and then starts its own local write transaction. A path retrieval failure starts nothing, leaves the assignment locked and permits an idempotent retry with the same values. The lock is not evidence that an activity started.
 - **Owners:** Maor and Yehli.
-- **Approval status:** Revised recommendation in response to the PR #11 and PR #13 review comments of Yehli. Maor's review of this revision is pending. The mechanism stays subject to joint approval before the shared foundation. Mandatory peer review.
+- **Approval status:** Carried by the Agreed `shared-conventions.md`, decision 9 (2026-12-22). The implementation needs mandatory peer review.
 
 ### U-21. Consistent read of a mutable definition and its exhaustion error
 
@@ -1019,19 +1019,19 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Alternatives:** (a) verify the pair (`revision`, `frozen_at`) before and after the loads, discard the attempt on a mismatch and retry up to three times; (b) read the experiment row with a shared lock first, so that edits and commits wait for every preview; (c) a separate snapshot counter that edits and the freeze both increase; (d) run reads under REPEATABLE READ.
 - **Recommendation:** (a), and on exhaustion the retryable `ExperimentBusy`.
 - **Rationale:** (a) needs no lock, no new column and no change of isolation, and it is sound because content only moves forward with `revision` and the freeze is one-way. (b) makes every read block researcher saves and the commit. (c) adds a column that must be bumped by two writers. (d) cannot be set inside the caller's started transaction. Reusing `ExperimentBusy` keeps the closed set of error codes (U-12) and the "try again" behavior of the lock timeout, at the cost that a read operation now raises it.
-- **Affects:** Contract `experiment-definition-access` (failure cases of the preview and the check gain `ExperimentBusy`). Spec 02 (maps it to a retryable message, and takes the warning from the preview only). Researcher detail route (409 `EXPERIMENT_BUSY`). Whether a read that cannot complete should instead be a distinct code or a different HTTP status is open.
+- **Affects:** Contract `experiment-definition-access` (failure cases of the preview and the check gain `ExperimentBusy`). Spec 02 (maps it to a retryable message, and takes the warning from the preview only). Researcher detail route (409 `EXPERIMENT_BUSY`). The exception name is settled by the Agreed contract. The HTTP status of the researcher detail route is a local choice.
 - **Owners:** Maor (Specs 01 and 02), Yehli reviews.
-- **Approval status:** New recommendation, pending Maor's review. Spec 02 prefers (a). The new public error semantics need joint approval and peer review.
+- **Approval status:** The Agreed `experiment-definition-access.md` carries `ExperimentBusy` for the preview and the check (2026-12-22). The retry algorithm (a) is an implementation decision of this spec (`shared-conventions.md`, decision 11) and needs mandatory peer review in Batch 4.
 
 ### U-4. Path name in the assignment preview
 
 - **Problem:** Spec 02's assignment dialog needs path names next to the issues and the confirmation. Names that come from a separate labels call are read at a different moment than the confirmation.
 - **Alternatives:** (a) include `path_name` for each path in `get_assignment_preview`; (b) keep the preview to ids and call `get_definition_labels`; (c) return the full researcher detail.
 - **Recommendation:** (a).
-- **Rationale:** One read gives names, issues and confirmation from one snapshot. A rename between two calls would show a name the researcher did not confirm, and a rename changes `revision` anyway. (c) exposes more than the consumer needs. The cost is one added field on a proposed operation.
+- **Rationale:** One read gives names, issues and confirmation from one snapshot. A rename between two calls would show a name the researcher did not confirm, and a rename changes `revision` anyway. (c) exposes more than the consumer needs. The cost is one added field on the preview operation.
 - **Affects:** Contract `experiment-definition-access` (preview output). Requirement 18.1 (RC-12). Spec 02 criteria that call labels for the dialog.
 - **Owners:** Maor (Specs 01 and 02).
-- **Approval status:** Maor-approved recommendation. Joint approval with XD-1.
+- **Approval status:** Carried by the Agreed `experiment-definition-access.md` (preview output, 2026-12-22).
 
 ### U-5. Typed JSONB content and `task_type`
 
@@ -1041,7 +1041,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** Nothing queries inside the content, so JSONB avoids a migration for each new type. A type on the task keeps variants of one task structurally comparable. (c) cannot validate or present a structured task. (b) multiplies tables and snapshot logic.
 - **Affects:** Requirements glossary, 5.x, 6.x, 9.9, 13.x, 16.x, D4 (RC-1 to RC-6). Contract `get_task_variant_content`. Spec 03 criteria 5.1, 5.2, 10.3, D2.
 - **Owners:** Maor, with Yehli.
-- **Approval status:** Maor-approved recommendation. Yehli agreed verbally in principle. This is not formal approval. Formal joint approval of the contract and requirement edits is required.
+- **Approval status:** The Agreed `experiment-definition-access.md` carries typed content keyed by `task_type` with a `schema_version` (2026-12-22). The field-level schema is an implementation decision of this spec, reviewed in Batch 9. The requirement edits follow the normal review.
 
 ### U-6. Completeness of a `mobile_plan` variant
 
@@ -1051,7 +1051,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** The required set is what a participant needs to compare two plans. Optional fields (marketing text, domestic browsing, clarifications, countries) can legitimately be empty. (b) allows a broken stimulus. (c) blocks legitimate designs. (d) changes the code set that Participants consumes. The cost is a wider meaning of `VARIANT_CONTENT_INCOMPLETE` and a required scenario, which conflicts with the optional scenario of the current text.
 - **Affects:** Glossary "Draft", criteria 6.8, 6.11, 9.9, 13.5, E3, E22 (RC-3). Contract reason code semantics. Spec 02 eligibility, which sees more paths as not assignable.
 - **Owners:** Maor and Yehli.
-- **Approval status:** Maor-approved recommendation. Joint approval needed.
+- **Approval status:** Carried at the interface level by the Agreed contract, which keeps `VARIANT_CONTENT_INCOMPLETE` and assigns the completeness rule of a `mobile_plan` variant to this spec, reviewed in Batch 9 (contract open decision 3). Adding a reason code would be a contract change.
 
 ### U-7. Retain `plain_text`
 
@@ -1061,7 +1061,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** `plain_text` is the baseline of the current requirements and of Minimum V1, so it is the fallback if P1 slips. It keeps criterion 5.6 and the configurable principle meaningful and costs one small model.
 - **Affects:** Same documents as U-5. Spec 03 must render both types.
 - **Owners:** Maor.
-- **Approval status:** Maor-approved recommendation. Joint approval together with U-5.
+- **Approval status:** Carried by the Agreed contract, which lists `plain_text` and `mobile_plan` (open decision 3).
 
 ### U-8. Runtime owns the presentation
 
@@ -1101,7 +1101,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** UUIDs avoid enumerable ids and let the experiments module create ids before insert. The alias is the single place to change if the decision reverses. The location of the alias (a small module near `core`) is for the shared foundation to place.
 - **Affects:** All specs and contracts that store or pass ids. The generated TypeScript types.
 - **Owners:** Maor and Yehli.
-- **Approval status:** Maor-approved recommendation. Joint approval before the shared foundation.
+- **Approval status:** Carried by the Agreed `shared-conventions.md`, open decision 1 (resolved 2026-12-22). The alias is built in the shared foundation (FND-1).
 
 ### U-20. Coordinated idempotent seed with a separate reset
 
@@ -1135,14 +1135,14 @@ These stay unresolved until the owners approve the changes. Work that depends on
 
 | # | Conflict | Documents involved | Needed to resolve |
 | --- | --- | --- | --- |
-| C-1 | Structured, type-dependent content versus the plain-text Variant Content definition | Spec 01 glossary, 6.1, 6.6, 13.1, 13.5, 16.2, D4. Contract `get_task_variant_content`. Spec 03 D2 | Joint approval of U-5 and the contract change |
-| C-2 | Scenario and plan details required for `mobile_plan` assignability versus "optional scenario never an issue" | Spec 01 6.8, 6.11, 9.9, E22, glossary "Draft". Contract reason code | Joint approval of U-6 |
+| C-1 | Structured, type-dependent content versus the plain-text Variant Content definition | Spec 01 glossary, 6.1, 6.6, 13.1, 13.5, 16.2, D4. Contract `get_task_variant_content`. Spec 03 D2 | Carried by the Agreed contract (2026-12-22) |
+| C-2 | Scenario and plan details required for `mobile_plan` assignability versus "optional scenario never an issue" | Spec 01 6.8, 6.11, 9.9, E22, glossary "Draft". Contract reason code | Interface carried by the Agreed contract. The completeness rule is reviewed in Batch 9 (contract open decision 3) |
 | C-3 | A scenario-shaped task type versus criterion 5.6 and the configurable principle | Spec 01 5.6. `product.md` | Wording that allows a type fixing structure only (RC-6). PR disclosure |
-| C-4 | Preview carries `path_name` in a deterministic order, and its content, issues, names, confirmation and frozen flag are one snapshot. Requirement 18.1 now says so (final alignment), and the preview and check gain `ExperimentBusy` in the Provisional contract text | Requirement 18.1. Contract preview output and failure cases. Spec 02 criteria that use labels and DD-2 | Joint approval of U-4, U-21 and XD-1 |
-| C-5 | The transaction boundary differs by operation: the assignment write is a short `participants` transaction joined by `commit_assignment` and holding the experiment lock until its commit, and `lock_assignment` commits its own transaction before it returns. `shared-conventions` open decision 2 still asks for one answer, and Spec 03 still leaves open which module commits the unit of work of the lock | `shared-conventions` open decision 2. `participant-entry-and-assignment` open decision 2. Spec 02 criteria 6.1, 11.9, 11.11 and DD-1. Spec 03 criterion 1.7 | Joint approval of U-2, then matching wording in the three documents before the shared foundation |
+| C-4 | Preview carries `path_name` in a deterministic order, and its content, issues, names, confirmation and frozen flag are one snapshot. Requirement 18.1 now says so (final alignment), and the preview and check raise `ExperimentBusy` in the Agreed contract | Requirement 18.1. Contract preview output and failure cases. Spec 02 criteria that use labels and DD-2 | Carried by the Agreed contract (2026-12-22) |
+| C-5 | The transaction boundary differs by operation: the assignment write is a short `participants` transaction joined by `commit_assignment` and holding the experiment lock until its commit, and `lock_assignment` commits its own transaction before it returns. `shared-conventions.md` decision 9 (Agreed 2026-12-22) now states the boundary per operation, and `participant-entry-and-assignment.md` states that the lock commits its own transaction | `shared-conventions` open decision 2. `participant-entry-and-assignment` open decision 2. Spec 02 criteria 6.1, 11.9, 11.11 and DD-1. Spec 03 criterion 1.7 | Carried by the Agreed contracts. Matching wording in Specs 02 and 03 follows their own synchronization |
 | C-6 | Spec 02 must revalidate the shell after assignment. Existing criterion 16.8 covers only the read-only display of a Frozen Experiment, so the refresh is a proposed additional requirement | Spec 02 UI requirements. Spec 01 Requirement 16 (new criterion proposed in RC-13) | Add the criterion to Spec 01 and the matching requirement to Spec 02 |
 | C-7 | Spec 03 has no presentation requirements for task types, no tab-navigation tracking rule and no empty-tab rule | Spec 03 Requirement 5 and 10 | New criteria in Spec 03 (U-8, U-9) |
-| C-8 | `monitoring` use of `get_execution_path` has no agreement | Contract header. Spec 05 CG-1. XD-3 | Joint approval. Spec 05 fallback applies meanwhile |
+| C-8 | `monitoring` use of `get_execution_path` is agreed in the contract (2026-12-22) | Contract header and interface table. Spec 05 CG-1. XD-3 | Resolved by the Agreed contract |
 | C-9 | Tab URLs and the researcher route area for `participants` and `monitoring` | Specs 02 and 05, XD-13 | Joint approval of U-13 |
 | C-10 | Error code style for researcher routes | Specs 02 and 05 routes. Shared API layer | Joint approval of U-12 |
 | C-11 | The shared seed command does not exist | `tech.md`. Requirement 17.6 | Coordinated shared foundation (U-20) |
@@ -1150,14 +1150,14 @@ These stay unresolved until the owners approve the changes. Work that depends on
 ## Items for pull request disclosure
 
 - The design is provisional and implements none of its content. No contract, steering file, requirements file, `contract-state.json` or other spec was changed, and no `record` command was run.
-- The mobile-plan content, `task_type` and the typed JSONB shape rest on a verbal agreement in principle with Yehli (U-5). They conflict with the plain-text glossary, criteria 5.6, 6.1, 6.6, 6.8, 6.11, 9.9, 13.1, 13.5, 16.2 and 16.7, E22, D4 and the `get_task_variant_content` row of the contract.
+- The mobile-plan content, `task_type` and the typed JSONB shape rest on a verbal agreement in principle with Yehli (U-5), and the Agreed contract now carries the typed content interface. They conflict with the plain-text glossary, criteria 5.6, 6.1, 6.6, 6.8, 6.11, 9.9, 13.1, 13.5, 16.2 and 16.7, E22, D4 and the earlier `get_task_variant_content` row of the contract, which the Agreed contract replaces.
 - U-6 makes the scenario and plan details required for assignability of a mobile-plan variant. This widens an existing reason code and changes which paths Participants may assign.
 - A scenario-shaped task type touches the "configurable, not hardcoded" principle. The type fixes structure only.
 - Spec 03 criteria 5.1, 5.2, 10.3 and D2 are affected, and Spec 03 needs new presentation requirements, including a countries list without search and no tab tracking.
 - Spec 02 is affected by the `Session` it passes to the assignment commit, the `path_name` and order of the preview, the consistent snapshot of the preview, the new retryable `ExperimentBusy` of the preview and the check (U-21), and the shell revalidation after assignment.
-- Transaction boundaries are stated per operation (U-2). The assignment write joins one short `participants` transaction. The lock requested by Runtime commits its own short transaction before it returns, and Runtime holds no local row lock when it calls it. This is a proposal. Specs 02 and 03, `shared-conventions` and `participant-entry-and-assignment` are not edited by this design.
+- Transaction boundaries are stated per operation (U-2). The assignment write joins one short `participants` transaction. The lock requested by Runtime commits its own short transaction before it returns, and Runtime holds no local row lock when it calls it. It is stated in the Agreed `shared-conventions.md`, decision 9. Specs 02 and 03 are not edited by this design.
 - Multi-query reads of a mutable definition verify (`revision`, `frozen_at`) before and after their loads and retry up to three times (U-21). This design proposes tests for it but runs none.
-- The transaction boundary, the consistent read, the preview, the `definition_ref` mechanism, the UUID alias and the initial schema need peer review and joint approval before the shared foundation.
+- The transaction boundary, the consistent read, the preview, the `definition_ref` mechanism, the UUID alias and the initial schema need peer review before the shared foundation. The contracts that carry their interface guarantees are `Agreed` (2026-12-22).
 - Copying and pasting are not recorded as AI use. Recorded use is defined by Specs 04 and 05 as persisted chat messages.
 - Path duplication, the comparison matrix and edit-conflict handling are proposed additions without requirement text and are the last items in the delivery order.
 - Task content must come from approved research documents before any real use. The seed is fictional.

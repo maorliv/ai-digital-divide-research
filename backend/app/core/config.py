@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,6 +9,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://ai_divide:change-me@localhost:5432/ai_divide"
     participant_credential_secret: str = ""
+    # Release profile chosen at composition time; "minimum" is the safe default.
+    release_scope: Literal["minimum", "full"] = "minimum"
 
 
 @lru_cache

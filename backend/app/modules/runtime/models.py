@@ -11,9 +11,11 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -66,6 +68,15 @@ class ActivityProgress(Base):
         ),
         CheckConstraint("duration_ms >= 0", name="duration_not_negative"),
         CheckConstraint("ended_at >= started_at", name="ended_not_before_started"),
+        # Database backstop for the at-most-one in_progress invariant that ai_interaction
+        # enforcement and the timing analysis rely on (design, Activity lifecycle). The start
+        # sequence still upholds the invariant itself; this index only rejects a violation.
+        Index(
+            "uq_activity_progress_single_in_progress",
+            "participation_id",
+            unique=True,
+            postgresql_where=text("state = 'in_progress'"),
+        ),
     )
 
     id: Mapped[EntityId] = mapped_column(primary_key=True, default=new_id)

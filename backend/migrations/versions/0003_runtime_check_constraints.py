@@ -1,9 +1,10 @@
-"""Runtime state and timing check constraints.
+"""Runtime state and timing constraints: check constraints and the single in-progress index.
 
 Revision ID: 0003
 Revises: 0002
 """
 
+import sqlalchemy as sa
 from alembic import op
 
 revision = "0003"
@@ -39,12 +40,23 @@ _CHECKS = (
     ),
 )
 
+# At most one in_progress activity per participation (Spec 03 design, Activity lifecycle).
+_SINGLE_IN_PROGRESS_INDEX = "uq_activity_progress_single_in_progress"
+
 
 def upgrade() -> None:
     for table, name, condition in _CHECKS:
         op.create_check_constraint(op.f(name), table, condition)
+    op.create_index(
+        op.f(_SINGLE_IN_PROGRESS_INDEX),
+        "activity_progress",
+        ["participation_id"],
+        unique=True,
+        postgresql_where=sa.text("state = 'in_progress'"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index(op.f(_SINGLE_IN_PROGRESS_INDEX), table_name="activity_progress")
     for table, name, _ in reversed(_CHECKS):
         op.drop_constraint(op.f(name), table, type_="check")

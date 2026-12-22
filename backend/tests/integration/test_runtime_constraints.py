@@ -1,4 +1,8 @@
-"""Raw-SQL checks that the database itself rejects invalid runtime rows (Spec 03, task 1.2)."""
+"""Raw-SQL checks that the database itself rejects invalid runtime rows (Spec 03, task 1.2).
+
+These tests cover the database backstops only. The service-level at-most-one in_progress
+test under concurrent starts stays a Batch 3 requirement (task 3.2).
+"""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -11,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 LATER_STATES = ("in_progress", "completed", "timed_out", "incomplete", "failed")
+SINGLE_IN_PROGRESS_INDEX = "uq_activity_progress_single_in_progress"
 
 
 @pytest.fixture
@@ -309,3 +314,87 @@ def test_second_submission_for_the_same_activity_row_is_rejected(conn):
         "uq_submission_activity_progress_id",
         lambda: _insert_submission(conn, row, uuid.uuid4(), uuid.uuid4()),
     )
+
+
+# Single in-progress activity per participation
+
+
+def _in_progress(**overrides) -> dict:
+    return {"state": "in_progress", "started_at": T0} | overrides
+
+
+def test_second_in_progress_insert_in_one_participation_is_rejected(conn):
+    participation = _insert_participation(conn)
+    _insert_activity(conn, participation, position=1, **_in_progress())
+    _assert_rejected(
+        conn,
+        SINGLE_IN_PROGRESS_INDEX,
+        lambda: _insert_activity(conn, participation, position=2, **_in_progress()),
+    )
+
+
+def test_update_of_second_activity_to_in_progress_is_rejected(conn):
+    participation = _insert_participation(conn)
+    _insert_activity(conn, participation, position=1, **_in_progress())
+    waiting = _insert_activity(conn, participation, position=2)
+    _assert_rejected(
+        conn,
+        SINGLE_IN_PROGRESS_INDEX,
+        lambda: _update_activity(conn, waiting, **_in_progress()),
+    )
+
+
+def test_different_participants_may_each_have_an_in_progress_activity(conn):
+    first = _insert_participation(conn)
+    second = _insert_participation(conn)
+    _insert_activity(conn, first, position=1, **_in_progress())
+    _insert_activity(conn, second, position=1, **_in_progress())
+
+    count = conn.execute(
+        text("SELECT count(*) FROM activity_progress WHERE state = 'in_progress'")
+    ).scalar_one()
+    assert count == 2
+
+
+def test_next_activity_may_start_after_the_previous_one_leaves_in_progress(conn):
+    participation = _insert_participation(conn)
+    first = _insert_activity(conn, participation, position=1, **_in_progress())
+    second = _insert_activity(conn, participation, position=2)
+    _insert_activity(conn, participation, position=3)
+
+    # The index constrains only in_progress rows, so several rows in other states coexist.
+    _update_activity(conn, first, **_completed())
+    _update_activity(conn, second, **_in_progress())
+
+    states = conn.execute(
+        text("SELECT state FROM activity_progress WHERE participation_id = :p ORDER BY position"),
+        {"p": participation},
+    ).scalars()
+    assert list(states) == ["completed", "in_progress", "not_started"]
+
+
+def _index_names(conn) -> set[str]:
+    return set(
+        conn.execute(
+            text("SELECT indexname FROM pg_indexes WHERE tablename = 'activity_progress'")
+        ).scalars()
+    )
+
+
+def test_downgrade_removes_the_single_in_progress_index_and_upgrade_restores_it(conn):
+    cfg = Config("alembic.ini")
+    cfg.attributes["connection"] = conn
+    assert SINGLE_IN_PROGRESS_INDEX in _index_names(conn)
+
+    command.downgrade(cfg, "0002")
+    assert SINGLE_IN_PROGRESS_INDEX not in _index_names(conn)
+    participation = _insert_participation(conn)
+    _insert_activity(conn, participation, position=1, **_in_progress())
+    _insert_activity(conn, participation, position=2, **_in_progress())
+
+    # The rows that violate the index are removed before upgrading again.
+    conn.execute(
+        text("DELETE FROM activity_progress WHERE participation_id = :p"), {"p": participation}
+    )
+    command.upgrade(cfg, "head")
+    assert SINGLE_IN_PROGRESS_INDEX in _index_names(conn)

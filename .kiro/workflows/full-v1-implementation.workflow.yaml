@@ -125,7 +125,8 @@ steps:
 
           If it prints GATE=RUN you are a read-only reviewer. Do not edit, stage, commit, push,
           format or run anything that writes files. The only file you may write is the verdict file
-          below. A changed working tree makes the verdict invalid.
+          below. A changed working tree makes the verdict invalid. Write the verdict file as UTF-8
+          without a byte order mark (BOM).
 
           Read .agents/implementation-workflow/{{developer}}/review-input.md and context.md in the
           same folder. Review `git diff origin/main...HEAD`, opening unchanged callers only when needed,

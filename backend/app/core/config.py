@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     participant_credential_secret: str = ""
     # Release profile chosen at composition time; "minimum" is the safe default.
     release_scope: Literal["minimum", "full"] = "minimum"
+    # The reset command only runs in "development" and "test".
+    app_env: Literal["development", "test", "ci", "demo", "research"] = "development"
 
 
 @lru_cache

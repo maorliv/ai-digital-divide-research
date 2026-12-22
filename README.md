@@ -22,6 +22,17 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
+## Seed and reset
+
+Seeding runs the registered module seeders in a fixed order. `reset` deletes all
+application rows and refuses to run unless `APP_ENV` is `development` or `test`.
+
+```powershell
+cd backend
+uv run python -m app.core.seeding seed --profile minimum
+uv run python -m app.core.seeding reset
+```
+
 ## Test and checks
 
 The tests need the PostgreSQL service from `compose.yaml`. They use the database

@@ -1,11 +1,24 @@
 import { renderToString } from 'react-dom/server';
+import { createMemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+
 import { App } from './App.tsx';
+import { appRoutes } from './routes.tsx';
 
-describe('App', () => {
-  it('renders the Hebrew application heading', () => {
-    const html = renderToString(<App />);
+function renderAt(path: string): string {
+  return renderToString(<App router={createMemoryRouter(appRoutes, { initialEntries: [path] })} />);
+}
 
-    expect(html).toContain('<h1>מחקר פער דיגיטלי ובינה מלאכותית</h1>');
+describe('App role routing', () => {
+  it('renders the participant area', () => {
+    expect(renderAt('/participant')).toContain('אזור המשתתף');
+  });
+
+  it('renders the researcher area', () => {
+    expect(renderAt('/researcher')).toContain('אזור החוקר');
+  });
+
+  it('renders a Hebrew not-found page for an unknown path', () => {
+    expect(renderAt('/unknown')).toContain('הדף לא נמצא');
   });
 });

@@ -1,7 +1,13 @@
-export function App() {
+import { RouterProvider, type createBrowserRouter } from 'react-router';
+
+import { AppThemeProvider } from '../shared/theme/index.ts';
+
+type AppRouter = ReturnType<typeof createBrowserRouter>;
+
+export function App({ router }: { router: AppRouter }) {
   return (
-    <main>
-      <h1>מחקר פער דיגיטלי ובינה מלאכותית</h1>
-    </main>
+    <AppThemeProvider>
+      <RouterProvider router={router} />
+    </AppThemeProvider>
   );
 }

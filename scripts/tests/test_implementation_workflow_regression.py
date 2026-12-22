@@ -511,6 +511,147 @@ class FinalizeRefreshesBeforeRecheck(GhSandbox):
         self.assertNotIn("pr ready", self.gh.verbs())
 
 
+class ApproverMustBeAConfiguredDeveloper(unittest.TestCase):
+    def pr(self, approver, author="maorliv"):
+        return {"author": {"login": author}, "headRefOid": "h2", "number": 60, "state": "MERGED",
+                "reviews": [{"author": {"login": approver}, "state": "APPROVED", "commit": {"oid": "h2"}}]}
+
+    def test_only_the_other_configured_developer_can_approve(self):
+        self.assertTrue(facts.has_peer_approval(self.pr("yali4343")))
+        self.assertFalse(facts.has_peer_approval(self.pr("chatgpt-codex-connector")))
+        self.assertFalse(facts.has_peer_approval(self.pr("some-outsider")))
+        self.assertFalse(facts.has_peer_approval(self.pr("maorliv")))                  # author
+        self.assertFalse(facts.has_peer_approval(self.pr("yali4343", author="yali4343")))
+        self.assertTrue(facts.has_peer_approval(self.pr("maorliv", author="yali4343")))
+        self.assertIn("DG-00", evidence.resolve_decisions(
+            ["DG-00"], [dict(self.pr("some-outsider"), body="Resolves: DG-00",
+                             files=[{"path": "docs/integration-plan.md"}])], ALL_GC)[1])
+
+
+class ContinueChecksOutTheExistingBranch(GhSandbox):
+    def published_branch(self):
+        self.start()
+        self.commit_file("notes2.txt")
+        quiet(actions.cmd_publish, self.root, DEV)
+        branch = actions.current_branch(self.root)
+        dec = actions.jread(actions.sdir(self.root, DEV) / "decision.json")
+        dec.update(decision="CONTINUE", node_pr={"number": 7, "status": "work", "head_ref": branch})
+        actions.jwrite(actions.sdir(self.root, DEV) / "decision.json", dec)
+        return branch
+
+    def test_resume_from_main_checks_out_the_branch_without_new_pr_or_commit(self):
+        branch = self.published_branch()
+        git(self.root, "switch", "-q", "main")
+        count = lambda: git(self.root, "rev-list", "--count", "origin/main.." + branch).strip()  # noqa: E731
+        before = (count(), len(self.remote_branches()), self.gh.verbs().count("pr create"))
+        out = self.gate("implement-first")
+        self.assertIn("GATE=SKIP", out)
+        self.assertEqual(actions.current_branch(self.root), branch)
+        self.assertEqual(before, (count(), len(self.remote_branches()),
+                                  self.gh.verbs().count("pr create")))
+        self.assertIn("GATE=RUN", self.gate("implement-rest"))
+
+    def test_fresh_workspace_without_a_local_branch_gets_a_tracking_branch(self):
+        branch = self.published_branch()
+        git(self.root, "switch", "-q", "main")
+        git(self.root, "branch", "-q", "-D", branch)
+        self.assertIn("GATE=RUN", self.gate("implement-rest"))
+        self.assertEqual(actions.current_branch(self.root), branch)
+        self.assertEqual(len(self.remote_branches()), 1)
+
+    def test_checkout_failure_skips_instead_of_working_on_the_wrong_branch(self):
+        branch = self.published_branch()
+        git(self.root, "switch", "-q", "main")
+        dec = actions.jread(actions.sdir(self.root, DEV) / "decision.json")
+        dec["node_pr"]["head_ref"] = "feature/s01-b01-does-not-exist"
+        actions.jwrite(actions.sdir(self.root, DEV) / "decision.json", dec)
+        out = self.gate("implement-first")
+        self.assertIn("GATE=SKIP", out)
+        self.assertNotEqual(actions.current_branch(self.root), branch)
+
+
+class Reauthorization(GhSandbox):
+    def renewal_comment(self, node="S01-B02", login="maorliv", text=None, at="2026-12-23T12:30:00Z"):
+        body = evidence.format_reauth(node, "Maor", "2026-12-23 12:30", HEAD, "Authorization: old")
+        if text:
+            body = body.replace('"authorize %s"' % node, text)
+        return {"author": {"login": login}, "body": body, "createdAt": at}
+
+    def test_only_a_valid_owner_comment_counts(self):
+        t = lambda c: evidence.reauth_time({"comments": [c]}, "S01-B02", "maorliv")  # noqa: E731
+        self.assertEqual(t(self.renewal_comment()), "2026-12-23 12:30:00")
+        self.assertIsNone(t(self.renewal_comment(login="yali4343")))
+        self.assertIsNone(t(self.renewal_comment(node="S01-B03")))
+        self.assertIsNone(t(self.renewal_comment(text='"yes continue"')))
+        self.assertIsNone(t({"author": {"login": "maorliv"}, "body": "authorize S01-B02",
+                             "createdAt": "2026-12-23T12:30:00Z"}))
+
+    def gather_with(self, comments):
+        F = actions.factslib
+        saved = {n: getattr(F, n) for n in ("contract_agreed", "spec_dir_names", "spec_gates", "fetch_prs",
+                                            "fetch_comments", "repo_slug", "authorization_record",
+                                            "gate_files_changed_since", "branch_has_commits")}
+        pr = {"number": 7, "title": "[S01-B02] x", "state": "OPEN", "isDraft": True, "labels": [],
+              "author": {"login": "maorliv"}, "headRefName": "feature/s01-b02-x", "headRefOid": HEAD,
+              "reviews": [], "statusCheckRollup": [], "body": "", "files": [], "comments": comments}
+        F.contract_agreed = lambda *a: True
+        F.spec_dir_names = lambda *a: {"01": "01-experiments"}
+        F.spec_gates = lambda *a: (set(), [])
+        F.fetch_prs = lambda *a: [pr]
+        F.fetch_comments = lambda *a: []
+        F.repo_slug = lambda *a: "o/r"
+        F.authorization_record = lambda *a: "2026-12-22 09:00"
+        F.branch_has_commits = lambda *a: None
+        F.gate_files_changed_since = lambda root, plan, node, ts: ts < "2026-12-23 00:00:00"  # change at 12-23 00:00
+        try:
+            plan = actions.load_plan(self.root, fetch=False)
+            return self._gather(self.root, plan, "Maor", "authorize S01-B02", fetch_first=False)[0]
+        finally:
+            for n, v in saved.items():
+                setattr(F, n, v)
+
+    def test_lapse_clears_only_after_a_valid_renewal_newer_than_the_gate_change(self):
+        lapsed = self.gather_with([])
+        self.assertTrue(lapsed["prs"][0]["auth_lapsed"])
+        renewed = self.gather_with([self.renewal_comment()])
+        self.assertFalse(renewed["prs"][0]["auth_lapsed"])
+        older = self.gather_with([self.renewal_comment(at="2026-12-22T10:00:00Z")])
+        self.assertTrue(older["prs"][0]["auth_lapsed"])
+        forged = self.gather_with([self.renewal_comment(login="yali4343")])
+        self.assertTrue(forged["prs"][0]["auth_lapsed"])
+
+    def test_renewable_only_for_a_lapse_the_owner_just_reauthorized(self):
+        from implementation_workflow import selector
+        d = selector.Decision("HOLD", "Maor", "execute", "S01-B02", "7", blockers=[
+            ("S01-B02", "AUTH_LAPSED", "m")])
+        f = {"authorized": ["S01-B02"], "prs": [{"node": "S01-B02", "number": 7}]}
+        self.assertEqual(actions._renewable(d, f), 7)
+        self.assertIsNone(actions._renewable(d, dict(f, authorized=[])))
+        d.blockers.append(("S01-B02", "GS-01", "m"))
+        self.assertIsNone(actions._renewable(d, f))            # a gate still fails: no renewal
+        d.blockers, d.decision = [("S01-B02", "BLOCKED", "m")], "HOLD"
+        self.assertIsNone(actions._renewable(d, f))
+
+    def test_renewal_writes_audit_comment_and_updates_the_pr_record(self):
+        self.gh.view = {"body": 'Node: S01-B02\nAuthorization: Maor, Kiro conversation, 2026-12-22 09:00 UTC, '
+                                '"authorize S01-B02"\nHandoff: none', "headRefOid": HEAD, "comments": []}
+        plan = actions.load_plan(self.root, fetch=False)
+        actions.renew_authorization(self.root, DEV, plan, "S01-B02", 7)
+        body = self.gh.view["comments"][0]["body"]
+        for part in ("Node: S01-B02", "Authorized by: Maor", "UTC", "Head: " + HEAD, "Replaces: Authorization: Maor"):
+            self.assertIn(part, body)
+        self.assertEqual(self.gh.verbs(), ["pr view", "pr comment", "pr edit"])
+
+    def test_renewal_is_refused_for_a_non_owner_or_wrong_account(self):
+        plan = actions.load_plan(self.root, fetch=False)
+        with self.assertRaises(SystemExit):
+            actions.renew_authorization(self.root, "Yehli", plan, "S01-B02", 7)
+        self.gh.login = "yali4343"
+        with self.assertRaises(SystemExit):
+            actions.renew_authorization(self.root, DEV, plan, "S01-B02", 7)
+        self.assertNotIn("pr comment", self.gh.verbs())
+
+
 class DirectPreviewCommand(unittest.TestCase):
     def test_preview_subcommand_exists_and_needs_no_mode(self):
         from implementation_workflow import cli

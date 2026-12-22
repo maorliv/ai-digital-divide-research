@@ -142,9 +142,44 @@ def formal_approved_at_head(pr):
         if r.get("state") in ("PENDING", "DISMISSED"):
             continue
         latest[(r.get("author") or {}).get("login", "").lower()] = r
-    return any(r["state"] == "APPROVED" and login != author
+    configured = set(logins().values())     # the approver must be one of the two developers
+    return any(r["state"] == "APPROVED" and login != author and login in configured
                and (r.get("commit") or {}).get("oid") == head
                for login, r in latest.items())
+
+
+REAUTH_MARKER = "<!-- reauthorization -->"
+_REAUTH_FIELDS = ("Node", "Authorized by", "Authorized at", "Authorization", "Head", "Replaces")
+
+
+def format_reauth(node, owner, ts, head, previous):
+    return "\n".join([REAUTH_MARKER, "Authorization renewed by the node owner after a lapse "
+                      "(integration plan Section 13.2, item 4).", "",
+                      "Node: %s" % node, "Authorized by: %s" % owner, "Authorized at: %s UTC" % ts,
+                      'Authorization: "authorize %s"' % node, "Head: %s" % head,
+                      "Replaces: %s" % (previous or "no earlier record")])
+
+
+def reauth_time(pr_raw, node, owner_login):
+    """Server time (UTC, seconds) of the newest valid renewal comment by the node owner."""
+    best = None
+    for c in (pr_raw or {}).get("comments") or []:
+        lines = (c.get("body") or "").strip().splitlines()
+        if not lines or lines[0].strip() != REAUTH_MARKER:
+            continue
+        v = {}
+        for line in lines[1:]:
+            m = re.match(r"^(%s): (.+)$" % "|".join(_REAUTH_FIELDS), line.strip())
+            if m and m.group(1) not in v:
+                v[m.group(1)] = m.group(2).strip()
+        if v.get("Node") != node or v.get("Authorization") != '"authorize %s"' % node:
+            continue
+        if (c.get("author") or {}).get("login", "").lower() != owner_login:
+            continue
+        t = (c.get("createdAt") or "")[:19].replace("T", " ")
+        if t and (best is None or t > best):
+            best = t
+    return best
 
 
 def _touches(paths, globs):

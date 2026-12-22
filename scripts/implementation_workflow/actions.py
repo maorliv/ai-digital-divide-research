@@ -6,8 +6,10 @@ again from Git and GitHub, so a run can be resumed on any machine.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import json
 import re
 import subprocess
@@ -125,6 +127,15 @@ def cmd_select(root, dev, mode, scope, authorization):
         return 0
     plan = load_plan(root, fetch=False)
     d = selector.decide(plan, facts, dev, scope, mode, spec_dirs)
+    renewable = _renewable(d, facts)
+    if renewable and mode == "execute":
+        # Section 13.2, item 4: the owner authorizes again once the gate holds again.
+        renew_authorization(root, dev, plan, d.node, renewable)
+        facts, spec_dirs = factslib.gather(root, plan, dev, authorization, fetch_first=False)
+        d = selector.decide(plan, facts, dev, scope, mode, spec_dirs)
+    elif renewable:
+        d.warnings.append("authorization of %s lapsed; execute mode would renew it from your "
+                          "'authorize %s' and continue" % (d.node, d.node))
     dd = {"decision": d.decision, "developer": dev, "mode": mode, "scope": scope,
           "node": d.node, "order": d.order, "awaiting": d.awaiting,
           "authorization_input": authorization,
@@ -165,6 +176,42 @@ def cmd_select(root, dev, mode, scope, authorization):
     if d.decision == "REVIEW":
         print(_review_summary(root, dd))
     return 0
+
+
+def _renewable(d, facts):
+    """PR number when the only thing holding this node is a lapsed authorization that the
+    owner has just re-issued in this conversation, else None."""
+    if d.decision != "HOLD" or d.node not in facts.get("authorized", []):
+        return None
+    if not d.blockers or any(b[1] != "AUTH_LAPSED" for b in d.blockers):
+        return None
+    pr = next((p for p in facts["prs"] if p["node"] == d.node), None)
+    return pr["number"] if pr and pr.get("number") else None
+
+
+def renew_authorization(root, dev, plan, node_id, pr_number):
+    """Persist a renewed authorization as an audit comment and refresh the PR record line."""
+    node = plan.nodes[node_id]
+    devs = factslib.load_developers()
+    if node.owner != dev or gh_login(root) != devs[dev]["github"].lower():
+        raise SystemExit("refused: only the owner %s, logged in to gh as themselves, can renew" % node.owner)
+    code, out = verifylib.sh(["gh", "pr", "view", str(pr_number), "--json", "body,headRefOid"], root)
+    if code != 0:
+        raise SystemExit("gh pr view failed: " + out[-200:])
+    pr = json.loads(out)
+    old = next((l for l in (pr.get("body") or "").splitlines() if l.startswith("Authorization:")), None)
+    ts = now_utc()
+    f = sdir(root, dev) / "reauthorization.md"
+    f.write_text(evidence.format_reauth(node_id, dev, ts, pr["headRefOid"], old) + "\n", encoding="utf-8")
+    code, out = verifylib.sh(["gh", "pr", "comment", str(pr_number), "--body-file", str(f)], root)
+    if code != 0:
+        raise SystemExit("gh pr comment failed: " + out[-200:])
+    new = 'Authorization: %s, Kiro conversation, %s UTC, "authorize %s" (renewed)' % (dev, ts, node_id)
+    body = pr.get("body") or ""
+    body = body.replace(old, new) if old else new + "\n" + body
+    bf = sdir(root, dev) / "pr-body.md"
+    bf.write_text(body, encoding="utf-8")
+    verifylib.sh(["gh", "pr", "edit", str(pr_number), "--body-file", str(bf)], root)
 
 
 def _save_failed(root, dev, mode, scope, dec):
@@ -497,9 +544,18 @@ def gate_decision(root, dev, stage):
     if st.get("halt"):
         return "SKIP", "halted: " + st["halt"]
 
+    if stage in ("implement-first", "implement-rest") and (pr.get("number") or pr.get("head_ref")) \
+            and not current_branch(root).startswith(node_prefix(dec["node"])):
+        # CONTINUE of an existing branch or PR: check it out deterministically, so the
+        # skipped first step cannot leave the workspace on main or another branch.
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_begin(root, dev)
+        except SystemExit as e:
+            return "SKIP", "could not check out the existing branch: %s" % e
     if stage == "implement-first":
         if pr.get("number"):
-            return "SKIP", "draft pull request already exists"
+            return "SKIP", "draft pull request already exists (branch checked out)"
         return "RUN", "no pull request yet"
     on_branch = current_branch(root).startswith(node_prefix(dec["node"]))
     if stage == "implement-rest":

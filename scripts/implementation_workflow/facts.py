@@ -338,18 +338,6 @@ def gather(root, plan, developer, authorization_text, fetch_first=True):
                         "status": "work", "blocked": False, "reviewed_head_by": [],
                         "auth_lapsed": False, "head_ref": ref})
 
-    # Authorization lapse and record for every started node.
-    for p in prs:
-        ref = p.get("head_ref")
-        ref = ("origin/" + ref) if ref and p["number"] is not None else ref
-        ts = authorization_record(root, ref)
-        p["auth_ts"] = ts
-        if ts in (None, ""):
-            p["auth_lapsed"] = True
-            warnings.append("%s has no valid `Authorization:` record in its commits" % p["node"])
-        elif gate_files_changed_since(root, plan, p["node"], ts):
-            p["auth_lapsed"] = True
-
     # Handoffs and joint approvals come from repository comments, fetched once.
     executors, joint_ok, handoffs = {}, {}, {}
     need_comments = any(n.owner != developer for n in plan.nodes.values())
@@ -376,6 +364,30 @@ def gather(root, plan, developer, authorization_text, fetch_first=True):
                 joint_ok.setdefault(nid, set()).add(who)
     executors = {k: v for k, v in executors.items() if v != plan.nodes[k].owner}
     handoffs = {k: v for k, v in handoffs.items() if k in executors}
+
+    # Authorization lapse for every started node. The newest of the commit record, the
+    # owner's renewal comment and the owner's handoff comment is the current authorization.
+    raw_by_number = {pr["number"]: pr for pr in prs_raw}
+    for p in prs:
+        ref = p.get("head_ref")
+        ref = ("origin/" + ref) if ref and p["number"] is not None else ref
+        ts = authorization_record(root, ref)
+        p["auth_ts"] = ts
+        owner = plan.nodes[p["node"]].owner
+        cands = [ts + ":00"] if ts else []
+        if p["number"] is not None and owner in devs:
+            rt = evidence.reauth_time(raw_by_number.get(p["number"]), p["node"],
+                                      devs[owner]["github"].lower())
+            if rt:
+                cands.append(rt)
+        h = handoffs.get(p["node"])
+        if h and h.get("created_at"):
+            cands.append(h["created_at"][:19].replace("T", " "))
+        if not cands:
+            p["auth_lapsed"] = True
+            warnings.append("%s has no valid `Authorization:` record in its commits" % p["node"])
+        elif gate_files_changed_since(root, plan, p["node"], max(cands)):
+            p["auth_lapsed"] = True
 
     authorized = []
     node, w = parse_authorization_input(authorization_text, plan)

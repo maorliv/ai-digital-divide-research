@@ -8,7 +8,7 @@ inclusion: always
 
 The tree below describes intended locations, not existing files. Do not create empty directories or placeholder files prematurely.
 
-```
+```text
 AGENTS.md
 .kiro/steering/{product,research-guardrails,tech,structure,development-workflow}.md
 .kiro/specs/<feature>/
@@ -16,7 +16,7 @@ docs/release-scope.md
 docs/integration-plan.md        # future
 docs/decisions.md               # future; only when useful
 contracts/                      # future cross-module agreements
-scripts/{contract_sync.py,tests/}  # contract/spec sync check (provisional, pending Yehli's approval)
+scripts/{contract_sync.py,tests/}  # contract/spec sync check (contracts/README.md)
 backend/
   app/
     main.py
@@ -63,7 +63,7 @@ One application; `app/` handles top-level role routing and app composition. Feat
 The table below is the **authoritative working baseline** for specification design and implementation. Developers must not independently reinterpret or deviate from these assignments. Changes require joint approval, cross-spec impact analysis, and an update to this table and all affected documents before dependent implementation begins.
 
 | Entity | Owning Module |
-|---|---|
+| --- | --- |
 | Experiment, Task, Task Variant, Condition, Execution Path | `experiments` |
 | Participant, assignment | `participants` |
 | Submission, execution progress | `runtime` |
@@ -105,7 +105,7 @@ Shared initial models and migrations are developed jointly after cross-spec desi
 ## Naming Conventions
 
 | Artifact | Convention |
-|---|---|
+| --- | --- |
 | Python files and directories | snake_case |
 | React component files | PascalCase |
 | TypeScript utilities | camelCase |

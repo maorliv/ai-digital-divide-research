@@ -450,6 +450,67 @@ class ReportApprovalCommand(GhSandbox):
         self.assertEqual(self.gh.verbs().count("pr comment"), 2)
 
 
+class MergedNodeApprovalAndChecks(unittest.TestCase):
+    def pr(self, review_head, head="h2"):
+        return {"author": {"login": "maorliv"}, "headRefOid": head, "number": 50, "state": "MERGED",
+                "reviews": [{"author": {"login": "yali4343"}, "state": "APPROVED",
+                             "commit": {"oid": review_head}}]}
+
+    def test_node_approval_must_be_on_the_exact_final_head(self):
+        self.assertTrue(facts.has_peer_approval(self.pr("h2")))
+        self.assertFalse(facts.has_peer_approval(self.pr("h1")))
+
+    def test_checks_state_pending_never_counts_as_passed(self):
+        def st(*rollup):
+            return facts.checks_state({"statusCheckRollup": list(rollup)})
+        self.assertEqual(st(), "none")                               # no checks configured
+        self.assertEqual(st({"status": "COMPLETED", "conclusion": "SUCCESS"}), "pass")
+        self.assertEqual(st({"status": "COMPLETED", "conclusion": "SKIPPED"},
+                            {"status": "COMPLETED", "conclusion": "NEUTRAL"}), "pass")
+        for status in ("QUEUED", "IN_PROGRESS", "PENDING", "WAITING"):
+            self.assertEqual(st({"status": status, "conclusion": ""}), "pending", status)
+        self.assertEqual(st({"state": "PENDING"}), "pending")        # commit status context
+        self.assertEqual(st({"state": "EXPECTED"}), "pending")
+        self.assertEqual(st({"status": "COMPLETED", "conclusion": "SUCCESS"},
+                            {"status": "IN_PROGRESS"}), "pending")
+        self.assertEqual(st({"status": "IN_PROGRESS"}, {"status": "COMPLETED", "conclusion": "FAILURE"}),
+                         "fail")
+
+
+class FinalizeRefreshesBeforeRecheck(GhSandbox):
+    def test_origin_is_fetched_and_plan_reloaded_before_the_gate_recheck(self):
+        order = []
+        real_fetch, real_plan, real_gather = actions.factslib.fetch, actions.load_plan, actions.factslib.gather
+        actions.factslib.fetch = lambda root: (order.append("fetch"), real_fetch(root))[1]
+        actions.load_plan = lambda root, fetch=True: (order.append("plan"), real_plan(root, fetch))[1]
+        actions.factslib.gather = lambda *a, **k: (order.append("gather"), self.facts,
+                                                   {"01": "01-experiments"})[1:]
+        try:
+            self.implemented()
+            order.clear()
+            self.finalize()
+        finally:
+            actions.factslib.fetch, actions.load_plan = real_fetch, real_plan
+        i = order.index("gather")
+        self.assertIn("fetch", order[:i])
+        self.assertIn("plan", order[order.index("fetch"):i])
+
+    def test_failed_refresh_keeps_the_pr_draft(self):
+        self.implemented()
+        real = actions.factslib.fetch
+
+        def boom(root):
+            raise actions.factslib.FactsError("network down")
+        actions.factslib.fetch = boom
+        try:
+            out = self.finalize()
+        finally:
+            actions.factslib.fetch = real
+        self.assertIn("stays DRAFT", out)
+        self.assertIn("recheck could not run", out)
+        self.assertNotIn("pr ready", self.gh.verbs())
+
+
 class DirectPreviewCommand(unittest.TestCase):
     def test_preview_subcommand_exists_and_needs_no_mode(self):
         from implementation_workflow import cli

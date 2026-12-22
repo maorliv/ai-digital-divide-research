@@ -73,12 +73,13 @@ class FactDerivation(unittest.TestCase):
             {"conclusion": "SUCCESS"}, {"conclusion": "FAILURE"}]}), "fail")
 
     def test_peer_approval_ignores_the_author(self):
-        pr = {"author": {"login": "maorliv"}, "reviews": [
-            {"author": {"login": "maorliv"}, "state": "APPROVED"}]}
+        c = {"oid": "h2"}
+        pr = {"author": {"login": "maorliv"}, "headRefOid": "h2", "reviews": [
+            {"author": {"login": "maorliv"}, "state": "APPROVED", "commit": c}]}
         self.assertFalse(facts.has_peer_approval(pr))
-        pr["reviews"].append({"author": {"login": "yali4343"}, "state": "APPROVED"})
+        pr["reviews"].append({"author": {"login": "yali4343"}, "state": "APPROVED", "commit": c})
         self.assertTrue(facts.has_peer_approval(pr))
-        pr["reviews"].append({"author": {"login": "yali4343"}, "state": "CHANGES_REQUESTED"})
+        pr["reviews"].append({"author": {"login": "yali4343"}, "state": "CHANGES_REQUESTED", "commit": c})
         self.assertFalse(facts.has_peer_approval(pr))  # latest review wins
 
     def test_developer_logins_are_public_and_credential_free(self):

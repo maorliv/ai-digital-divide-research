@@ -164,16 +164,25 @@ def fetch_comments(root, slug):
 
 
 def checks_state(pr):
-    """pass | fail | none, from the check rollup of the PR head."""
+    """pass | fail | pending | none, from the check rollup of the PR head.
+
+    `none` means no checks are configured. Anything queued, running or otherwise
+    unfinished is `pending` and never counts as passed. A failure wins over pending.
+    """
     rollup = pr.get("statusCheckRollup") or []
     if not rollup:
         return "none"
     bad = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+    good = {"SUCCESS", "NEUTRAL", "SKIPPED"}
+    pending = False
     for c in rollup:
+        run_status = (c.get("status") or "").upper()      # check runs
         v = (c.get("conclusion") or c.get("state") or "").upper()
         if v in bad:
             return "fail"
-    return "pass"
+        if (run_status and run_status != "COMPLETED") or v not in good:
+            pending = True
+    return "pending" if pending else "pass"
 
 
 def latest_reviews(pr):
@@ -186,9 +195,8 @@ def latest_reviews(pr):
 
 
 def has_peer_approval(pr):
-    author = (pr.get("author") or {}).get("login", "").lower()
-    return any(r["state"] == "APPROVED" and login != author
-               for login, r in latest_reviews(pr).items()) or evidence.verbal_approved(pr)
+    """Same rule as the decision gates: approval on the exact final head SHA."""
+    return evidence.approved_at_head(pr)
 
 
 def branch_has_commits(root, node_id):
@@ -278,9 +286,9 @@ def gather(root, plan, developer, authorization_text, fetch_first=True):
                     warnings.append("PR #%d for %s is merged without an approving review by a "
                                     "developer who did not open it; the node is not counted as merged"
                                     % (pr["number"], node_id))
-                if checks_state(pr) == "fail":
+                if checks_state(pr) in ("fail", "pending"):
                     ok = False
-                    warnings.append("PR #%d for %s has failing checks on its merged head; the "
+                    warnings.append("PR #%d for %s has failing or unfinished checks on its merged head; the "
                                     "node is not counted as merged" % (pr["number"], node_id))
             if ok:
                 merged.add(node_id)

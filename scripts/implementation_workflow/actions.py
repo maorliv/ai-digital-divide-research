@@ -643,11 +643,16 @@ def cmd_finalize(root, dev, mode):
         if not ok or verdict.get("verdict") != "APPROVED":
             reasons.append("review: %s" % (why or verdict.get("verdict")))
             reasons += ["finding: %s" % f for f in verdict.get("findings", [])]
-        facts, spec_dirs = factslib.gather(root, plan, dev, dec.get("authorization_input", ""),
-                                           fetch_first=False)
-        prs = {p["node"]: p for p in facts["prs"]}
-        rech = selector.blockers_for(plan, facts, node.id, spec_dirs, prs.get(node.id))
-        reasons += ["recheck %s: %s" % (b[1], b[2]) for b in rech]
+        try:
+            factslib.fetch(root)                      # current origin/main before the last recheck
+            plan = load_plan(root, fetch=False)       # and the current plan
+            facts, spec_dirs = factslib.gather(root, plan, dev, dec.get("authorization_input", ""),
+                                               fetch_first=False)
+            prs = {p["node"]: p for p in facts["prs"]}
+            rech = selector.blockers_for(plan, facts, node.id, spec_dirs, prs.get(node.id))
+            reasons += ["recheck %s: %s" % (b[1], b[2]) for b in rech]
+        except factslib.FactsError as e:
+            reasons.append("recheck could not run: %s" % e)
         if not reasons:
             ready = True
             if node.spec and not node.is_stage:

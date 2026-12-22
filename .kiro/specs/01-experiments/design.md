@@ -25,7 +25,7 @@ The module owns the experiment definition: experiment, condition, task, task var
 | AS-3 | `get_assignment_preview`, `commit_assignment`, the whole-definition confirmation and the dropped reference from the check are assumed as proposed in the alignment PR. Separately, `path_name` for each path of the preview is Maor's recommendation (U-4) | XD-1. The alignment items are proposals that no developer has approved. `path_name` is pending Yehli's approval and is not an existing joint agreement |
 | AS-4 | `monitoring` may call `get_execution_path` | XD-3. No agreement on record. Spec 05 has a fallback |
 | AS-5 | Identifiers are UUIDs behind one type alias | `shared-conventions` open decision 1 |
-| AS-6 | No researcher login in V1. Researcher endpoints sit under a distinct route area | XD-13, D6. Both developers must approve the routing |
+| AS-6 | No researcher login in V1. Researcher endpoints sit under a distinct route area | XD-13, D6. Routing approval proposed in `docs/decisions.md`, DEC-001 |
 
 ## Evaluation of the planning decisions
 
@@ -1081,7 +1081,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** It follows `tech.md`, keeps field locations for forms, and gives the Hebrew message map stable keys. (b) breaks the standard shape. (c) cannot be mapped reliably.
 - **Affects:** The shared API layer. Specs 02 and 05 should use the same codes style for their routes.
 - **Owners:** Maor, with Yehli.
-- **Approval status:** Maor-approved recommendation. Joint approval because the API layer is shared.
+- **Approval status:** Maor-approved recommendation. Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect on merge under the verbal approval exception documented in PR #20.
 
 ### U-13. Shared shell, feature-owned routes and refresh
 
@@ -1091,7 +1091,7 @@ Each decision below is a Maor-approved recommendation, pending joint approval wi
 - **Rationale:** One fetch, no cross-feature imports, no new library, and the refresh after assignment needs one line in Spec 02's UI. (b) shows stale status in the header. (c) adds infrastructure. (d) leaves the editors enabled on a frozen experiment until reload.
 - **Affects:** Spec 02 UI (revalidate after assignment, `participants` route), Spec 05 UI (`monitoring` route), `app/` composition, researcher route area (XD-13).
 - **Owners:** Maor, with Yehli informed.
-- **Approval status:** Maor-approved recommendation. Joint approval for the shared route convention.
+- **Approval status:** Maor-approved recommendation. Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect on merge under the verbal approval exception documented in PR #20.
 
 ### U-16. Shared UUID alias
 

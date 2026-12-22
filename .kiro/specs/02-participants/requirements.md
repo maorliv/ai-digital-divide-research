@@ -720,7 +720,7 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 #### OD-15. Researcher access control in V1
 
-- **Status:** Open. Spec 01, D6 recommends no login in V1 and a distinct researcher route area.
+- **Status:** Follows Spec 01, D6: no login in V1 and a distinct researcher route area. Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect on merge under the verbal approval exception documented in PR #20.
 - **Recommendation:** Follow Spec 01, D6, and list the lack of authorization in the V1 known-gaps list (`docs/open-decisions.md`, XD-13). Add protection against code guessing before any real participant (OD-5).
 - **Rationale:** `tech.md` requires server-side authorization appropriate to the release. `release-scope.md` defers production authentication.
 - **Approvers:** Maor and Yehli (shared infrastructure and routing).

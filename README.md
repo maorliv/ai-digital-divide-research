@@ -1,7 +1,6 @@
 # AI Divide Research Platform
 
 Research experiment platform (FastAPI backend, React frontend). V1 uses synthetic data only.
-The frontend setup is added by its own node.
 
 ## Backend setup
 
@@ -44,3 +43,29 @@ uv run alembic upgrade head
 ```
 
 Keep exactly one head on `main`; `scripts/check_single_head.py` fails otherwise.
+
+## Frontend setup
+
+Requires Node.js 24 (`frontend/.nvmrc`) with npm 11 or later.
+
+```powershell
+cd frontend
+npm ci
+```
+
+## Frontend run
+
+```powershell
+cd frontend
+npm run dev
+```
+
+## Frontend test and checks
+
+```powershell
+cd frontend
+npm test
+npm run lint
+npm run format:check
+npm run typecheck
+```

@@ -1,11 +1,13 @@
 # Contract: Runtime Activity Context
 
-**Status:** Agreed (2026-12-21, Maor and Yehli)
+**Status:** Agreed (2026-12-22, Maor and Yehli)
 **Owner:** `runtime`
 **Consumers:** `ai_interaction`
 **V1 scope:** Full V1 only. Minimum V1 has no chat, so `runtime` exposes no AI functionality in any condition and `ai_interaction` exposes no chat endpoint.
 
 Operation names and shapes are logical, not final code. See `shared-conventions.md` for identifiers, errors and DTOs.
+
+This contract states settled interface guarantees. Items that the cross-spec alignment drafted as proposals are part of the agreed interface with this approval. Implementation decisions are separated as `shared-conventions.md`, decision 11, describes.
 
 ## V1 Contract
 
@@ -39,13 +41,13 @@ The operation is not required. No chat request, history request or interaction r
 - `NotAssigned`: the participant has no locked assignment.
 - `ActivityNotFound`: `activity_id` is not on the participant's path.
 
-## Proposed decisions
+## Decisions
 
 - A refused chat request returns a defined refusal to the client. It is not stored as an AI interaction.
-- Where the proposed Full V1 participation screens exist (Spec 03, PD-6), `activity_active` is false for a participant who withdrew and before consent is recorded.
+- If the participation screens of Spec 03, PD-6 ever enter the release (they are not in V1), `activity_active` is false for a participant who withdrew and before consent is recorded.
 
 ## Open decisions
 
-1. Whether `runtime` or `ai_interaction` records refused attempts for analysis (a research-protocol question).
-2. Start and end semantics of an activity. The provisional proposal is a server start after content retrieval and before return, and an end at the receipt of the valid submission that is finally confirmed (Spec 03, A1 and A2). Supervisors decide before final design of the affected specs.
-3. The analysis treatment of a chat request that overlaps the end of an activity (Spec 04, OD-1 and RD-1). The mechanism above is supported by both developers as a provisional direction (Yehli in PR #10, Maor in the PR #14 review): record an exchange whose authorization read preceded the commit, serve no content after a refusal, and suppress late display in the client once it knows that the activity or access ended (a stale second tab can display an already-authorized response before it knows, Spec 04 R7 and test F-9). A timestamp comparison with the activity end is a hint and not a proof. The research supervisors decide how such records are identified and treated before the real study.
+1. Recording of refused attempts. **Resolved for V1:** no refused attempt is recorded (Decisions above). **Assigned to Spec 04 (OD-6, RD-4), with the supervisors:** whether `runtime` or `ai_interaction` records refused attempts for analysis. This is a research-protocol decision, required before any real participant.
+2. Start and end semantics of an activity. **Assigned to Spec 03 (A1 and A2), with the supervisors.** V1 implements, as an explicit provisional assumption behind single capture points, a server start after content retrieval and before return and an end at the receipt of the valid submission that is finally confirmed. The supervisors approve or change these boundaries before the real study. Changing them changes no operation of this contract.
+3. A chat request that overlaps the end of an activity. **Resolved at the interface level** by the behavior above: an exchange whose committed-state authorization read preceded the commit is recorded, no content is served after a refusal, and the client suppresses late display once it knows that the activity or access ended (a stale second tab can display an already-authorized response before it knows, Spec 04 R7 and test F-9). A timestamp comparison with the activity end is a hint and not a proof. **Assigned to Spec 04 (OD-1 and RD-1), with the supervisors:** how such records are identified and treated in analysis, decided before the real study.

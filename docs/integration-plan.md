@@ -225,7 +225,7 @@ Rules that follow from `contracts/README.md`:
 
 ### 5.2 Decision gates
 
-A decision gate is resolved only by a repository document that records the outcome: an `Agreed` contract, an updated spec or design merged through a reviewed pull request, or an entry in `docs/decisions.md`. So that a resolution can be derived without a separate record, the pull request that merges the evidence carries the line `Resolves: DG-nn` in its description and gets the approvals its content requires. For DG-00 this is the pull request that merges this plan, with Yehli's approval. A gate is resolved when such a pull request is merged into `main`. A chat statement, a review comment or a working decision in `open-decisions.md` is not a resolution. All gates are `open` today.
+A decision gate is resolved only by a repository document that records the outcome: an `Agreed` contract, an updated spec or design merged through a reviewed pull request, or an entry in `docs/decisions.md`. So that a resolution can be derived without a separate record, the pull request that merges the evidence carries the line `Resolves: DG-nn` in its description and gets the approvals its content requires (Section 7.1, either form). For DG-00 this is the pull request that merges this plan, with Yehli's approval. A gate is resolved when such a pull request is merged into `main`. A chat statement, a review comment or a working decision in `open-decisions.md` is not a resolution. All gates are `open` today.
 
 | Gate | Decision | Resolution evidence required | Decision owner | Detail |
 | --- | --- | --- | --- | --- |
@@ -420,6 +420,7 @@ The tracks run independently. A developer is never blocked waiting for the other
 - The **owner** of a node is the lead of its module in `docs/release-scope.md` (Maor for Specs 01, 02 and 05, Yehli for Specs 03 and 04), or the proposed owner of an FND node (Section 4.2). Ownership never moves. The owner keeps the module's spec and design, its contracts as provider, its synchronization records, the decisions it owns and the authorization of its nodes.
 - The **executor** implements the node and opens its pull request. The executor is the owner unless a handoff is documented in the node's pull request (Section 7.2).
 - GitHub does not let the author of a pull request approve it. With two developers, the approving reviewer of a node pull request is therefore always the developer who did not open it. Commits made by Kiro or another agent count as commits of the developer who ran it.
+- **Approval forms (proposed in revision 5, effective only after both developers approve it).** Wherever this plan requires an approving review, either of two forms counts. (a) A GitHub approving review by the developer who did not open the pull request, given on its final head commit. (b) A verbal approval reported by a developer, recorded once as a pull request comment posted by the reporting developer, in the exact form that `python scripts/implementation_workflow/cli.py report-approval --developer <reporter> --pr <n> --head <sha> --statement "<approver> approved PR #<n> verbally"` writes. The comment names the approver, the reporter, a UTC timestamp, the pull request number and the full head SHA. The approver is the other developer and is not the pull request author. The statement must be exactly that sentence. Hedged or indirect wording ("looks fine", "probably ok") is not an approval and the tool refuses it. A change of the head invalidates the comment and a new one is needed. The tool never submits a GitHub review and never merges. Merged PRs #19, #20 and #21 are covered by the one-time exception documented in `contracts/README.md` and `docs/decisions.md` (Maor reported Yehli's verbal approval) and are recognized as verbal approvals by Yehli, reported by Maor.
 
 | Case | Approving reviewer | Review required |
 | --- | --- | --- |
@@ -808,7 +809,7 @@ This section is written for a future reusable Kiro workflow. The workflow derive
 
 | Status | Derived from |
 | --- | --- |
-| merged | A merged pull request into `main` titled `[<node>]`, or merged pull requests `[<node> part k/K]` for every k from 1 to K, with the required checks green on the merged head and an approving review by the developer who did not open it where Section 7.1 requires one |
+| merged | A merged pull request into `main` titled `[<node>]`, or merged pull requests `[<node> part k/K]` for every k from 1 to K, with the required checks green on the merged head and an approving review, or a reported verbal approval on the final head, by the developer who did not open it where Section 7.1 requires one |
 | in review | An open, non-draft pull request for the node with no `CHANGES_REQUESTED` review on its current head and no failing required check |
 | needs fixing | An open pull request for the node with `CHANGES_REQUESTED` on its current head or a failing required check |
 | in work | A draft pull request for the node, or a branch named for it (Section 12.1) with commits ahead of `main` and no open pull request |

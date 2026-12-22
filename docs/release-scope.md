@@ -2,7 +2,7 @@
 
 This document defines the active release target, what is in scope, what is deferred, and the conditions for completion. It is not a task plan, design spec, or research protocol.
 
-**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective when it merges with Yehli's approving GitHub review. This covers the active V1 scope, the mandatory interactive mobile-plan task, the chat-first trade-off, the deferral list including AD-1 and the entry-attempt limit, and the spec ownership. No historical delegation is recorded or relied on: decisions recorded earlier as working decisions by Maor take effect through this joint approval.
+**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective on merge of PR #21. Maor reports that Yehli approved verbally and authorized him to merge. The exception to GitHub review applies only to PRs #19–21. This covers the active V1 scope, the mandatory interactive mobile-plan task, the chat-first trade-off, the deferral list including AD-1 and the entry-attempt limit, and the spec ownership. No historical delegation is recorded or relied on: decisions recorded earlier as working decisions by Maor take effect through this joint approval.
 
 **Planned status and implemented status are distinct.** Do not treat items listed here as implemented until they have been merged, verified, and confirmed.
 

@@ -1,6 +1,6 @@
 # Contracts: Ownership, Approval and Spec Synchronization
 
-**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective when it merges with Yehli's approving GitHub review. Changes follow the same joint approval.
+**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective on merge of PR #21. Maor reports that Yehli approved verbally and authorized him to merge. The exception to GitHub review applies only to PRs #19–21. Changes follow the same joint approval.
 
 Minimum content of a contract is defined in `structure.md`. This file defines who owns and approves contracts, how their state is tracked, and how specs stay synchronized with them. It does not repeat contract content.
 

@@ -2,9 +2,9 @@
 
 ## Introduction
 
-**Status:** Provisional. Revised 2026-12-19 after review decisions and again for the cross-spec alignment PR. [Yehli approved this provisional baseline in the PR 7 review](https://github.com/maorliv/ai-digital-divide-research/pull/7#pullrequestreview-6425622896), and supported the first-assignment freeze and a common free-text answer editor owned by Runtime. That review does not approve the shared-contract items. The matching contract text is drafted as provisional in the alignment PR under a one-time joint exception for that PR, and every contract stays Provisional. Items marked "joint approval" change or depend on shared contracts and are not settled until both developers approve them. Items marked "Maor-approved" are decided for Spec 01 but still go through normal peer review.
+**Status:** Provisional. Revised 2026-12-19 after review decisions and again for the cross-spec alignment PR. [Yehli approved this provisional baseline in the PR 7 review](https://github.com/maorliv/ai-digital-divide-research/pull/7#pullrequestreview-6425622896), and supported the first-assignment freeze and a common free-text answer editor owned by Runtime. That review does not approve the shared-contract items. The matching contract text is drafted as provisional in the alignment PR under a one-time joint exception for that PR, and the contracts were Provisional then. They are now `Agreed` (2026-12-22, Maor and Yehli), and the items below that they carry are settled by them. Other items marked "joint approval" are not settled until both developers approve them. Items marked "Maor-approved" are decided for Spec 01 but still go through normal peer review.
 
-This document specifies Spec 01, Experiments, for release V1 (an initial end-to-end prototype using synthetic data only). The Experiments module owns experiment definitions: experiments, tasks, task variants, conditions, execution paths and their ordered activities. It lets a researcher configure a study without code changes, and it provides read-only definition data to the Participants, Runtime and Monitoring modules through the provisional `experiment-definition-access` contract.
+This document specifies Spec 01, Experiments, for release V1 (an initial end-to-end prototype using synthetic data only). The Experiments module owns experiment definitions: experiments, tasks, task variants, conditions, execution paths and their ordered activities. It lets a researcher configure a study without code changes, and it provides read-only definition data to the Participants, Runtime and Monitoring modules through the `experiment-definition-access` contract.
 
 The study compares how access to an LLM chat affects task performance among young adults in marginalized situations and young adults from the general population. Participants perform comparable versions of everyday tasks under different AI-access conditions. Study-specific scenarios, population sizes and task orders are therefore configuration data and are not hardcoded.
 
@@ -15,8 +15,8 @@ Other modules are only referenced: assignment belongs to Participants, the parti
 How to read this document:
 
 - Acceptance criteria are numbered N.M, where N is the requirement and M the criterion.
-- Open Decisions (D1 to D14) are grouped into research, cross-module contract and design decisions. Potential Contract Gaps (G1 to G8) are listed after them. This spec changes no steering document and no release scope. Provisional contract text for the gaps is drafted in the alignment PR and stays unapproved. Unresolved cross-spec decisions are consolidated in `docs/open-decisions.md`.
-- Mechanisms (storage, versioning, endpoints, DTO field names) belong to design. Names that appear here (error names, reason codes, the assignment commit operation) are provisional.
+- Open Decisions (D1 to D14) are grouped into research, cross-module contract and design decisions. Potential Contract Gaps (G1 to G8) are listed after them. This spec changes no steering document and no release scope. The contract text for the gaps was drafted in the alignment PR and is now part of the Agreed contracts (2026-12-22). Unresolved cross-spec decisions are consolidated in `docs/open-decisions.md`.
+- Mechanisms (storage, versioning, endpoints, DTO field names) belong to design. Names that appear here (error names, reason codes, the assignment commit operation) are logical, as in the contracts, and code and OpenAPI become authoritative once they exist.
 
 ## Glossary
 
@@ -39,10 +39,10 @@ How to read this document:
 | Validation Error | A rejection of a request because its input breaks a field rule (blank name, duplicate name, text over its maximum length, Invalid Reference). It identifies the field and the rule broken, uses the standard FastAPI `detail`/422 shape and changes nothing. |
 | Read-Only Rejection | A rejection of a change request because the target experiment is a Frozen Experiment. It is a different error from a Validation Error and changes nothing. |
 | Assignable | A path state in which the Experiments Module reports that Participants may assign it, as defined in Requirement 9. |
-| Reason Code | A provisional machine-readable code that states why a path is not Assignable. |
+| Reason Code | A machine-readable code that states why a path is not Assignable. |
 | Assignability Result | The result of an assignability check, returned to the Participants Module. It carries the experiment identifier for an Assignable path and one Reason Code otherwise, and never a Definition Reference. It never raises an error for a known path that is not Assignable. |
 | Validation Report | The complete list of issues of one path, each with a Reason Code and, for activity-level issues, the affected Activity. It is shown to the Researcher. |
-| Assignment Commit | A provisional write operation of the Experiments Service Interface that the Participants Module calls in the same unit of work as storing an assignment (recommendation D1). It takes the expected experiment, the path and, while the experiment is not frozen, the Assignment Confirmation. It returns the authoritative Definition Reference that is stored with the assignment. |
+| Assignment Commit | The write operation (`commit_assignment`) of the Experiments Service Interface that the Participants Module calls in the same unit of work as storing an assignment (recommendation D1). It takes the expected experiment, the path and, while the experiment is not frozen, the Assignment Confirmation. It returns the authoritative Definition Reference that is stored with the assignment. |
 | Assignment Confirmation | Opaque evidence of the entire definition state a Researcher was shown before the First Assignment. It covers every path, task, variant and Condition of the experiment. It is not a Definition Reference and is never stored with an assignment. |
 | Assignment Preview | A read-only result for the Participants Module: whether the experiment exists and is a Frozen Experiment, every issue of every path, and the Assignment Confirmation (Requirement 18). |
 | First Assignment | The first assignment of any participant to any path of an Experiment that is successfully persisted. |
@@ -262,6 +262,8 @@ How to read this document:
 
 9.14 THE Experiments Module SHALL evaluate assignability without changing stored definition data.
 
+9.15 IF the Experiments Module cannot establish one consistent state of the experiment for an assignability check, THEN it SHALL raise a retryable busy error, SHALL return no Assignability Result and SHALL NOT report the path as Assignable or as not Assignable (`experiment-definition-access.md`, failure cases, and Spec 01 U-21).
+
 ### Requirement 10: Path validation report for the Researcher
 
 **User Story:** As a Researcher, I want to see every problem of a path and which activities are affected, so that I can fix a path in one pass.
@@ -298,7 +300,7 @@ How to read this document:
 
 #### Acceptance Criteria
 
-12.1 WHEN a consumer module that the contract permits requests the execution path for a path identifier and a Definition Reference, THE Experiments Module SHALL return the experiment identifier and the path's activities. The Monitoring Module is such a consumer only after joint approval of D11.
+12.1 WHEN a consumer module that the contract permits requests the execution path for a path identifier and a Definition Reference, THE Experiments Module SHALL return the experiment identifier and the path's activities. The Monitoring Module is such a consumer (`experiment-definition-access.md`, Agreed 2026-12-22, and D11).
 
 12.2 THE Experiments Module SHALL return, for each activity, its `activity_id`, position, task identifier, task variant identifier, Condition identifier and `ai_access_allowed` value.
 
@@ -414,7 +416,7 @@ How to read this document:
 
 ### Requirement 19: Interactive mobile-plan task type (mandatory Full V1)
 
-**Status:** Mandatory Full V1 deliverable, a working engineering decision by Maor, recorded in `docs/release-scope.md`. The typed-content contract change stays Provisional until both leads approve it. Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
+**Status:** Mandatory Full V1 deliverable, a working engineering decision by Maor, recorded in `docs/release-scope.md`. The typed-content interface is carried by the Agreed contract (2026-12-22). Content limits, the completeness rule and the form design are in the Design (U-5 to U-9, U-15). Concrete stimulus text needs research approval before real use.
 
 **User Story:** As a Researcher, I want to configure a task of two competing mobile-plan offers with their details, so that participants see a realistic comparison task.
 
@@ -495,7 +497,7 @@ These notes record obligations that fall on other specs. This spec does not defi
 
 - **Spec 02 (Participants, pre-assignment freeze warning):** Before the first assignment to an experiment, the researcher-facing assignment flow should warn that assignment freezes the experiment's definition, and should identify the paths of that experiment that are incomplete (not Assignable), because they cannot be completed after the freeze, and should let the researcher cancel or continue. Spec 02 obtains the frozen indication, the issues of every path and the Assignment Confirmation from the Assignment Preview (Requirement 18, D12), and may reuse the data of criteria 2.1, 2.3 and 2.4 for display. Spec 02 must also call the Assignment Commit in the same unit of work as its assignment write, store the requested path with the authoritative Definition Reference the commit returns, and never store a reference from an earlier read (D1).
 - **Spec 03 (Runtime, shared free-text answer editor):** Experiments stores no response type (criterion 6.7). Every V1 activity therefore relies on Runtime providing one common editable free-text answer entry for any task variant. Spec 03 states it as criterion 10.26 (alignment edit, provisional).
-- **Spec 05 (Monitoring):** Original activity order comes from the execution path, not from labels (D11). The alignment PR drafts the provisional contract text that lets `monitoring` call `get_execution_path`, and it stays unapproved.
+- **Spec 05 (Monitoring):** Original activity order comes from the execution path, not from labels (D11). The Agreed contract (2026-12-22) lets `monitoring` call `get_execution_path`.
 
 ## Open Decisions
 
@@ -523,11 +525,11 @@ Approvers: Maor leads Spec 01 and Specs 02 and 05; Yehli leads Specs 03 and 04. 
 
 ### Cross-Module Contract Decisions
 
-All items in this group need joint approval of Maor and Yehli unless stated otherwise.
+All items in this group need joint approval of Maor and Yehli unless stated otherwise. An item that the Agreed contracts of 2026-12-22 carry is settled by them, and its status line says so.
 
 #### D1. Atomic assignment commit and freeze
 
-- **Status:** Recommendation (review decision, replaces the earlier recommendation). Joint approval needed. Must be resolved before the shared foundation batch.
+- **Status:** Carried by the Agreed `experiment-definition-access.md` (commit, 2026-12-22). It replaces the earlier recommendation.
 - **Question:** How does the Experiments Module learn that the First Assignment happened without reading or calling Participants?
 - **Recommendation:** Keep the assignability check read-only. Add one write operation, the Assignment Commit, that Participants calls in the same unit of work in which it stores the assignment (initial assignment and reassignment alike). The operation re-validates assignability, freezes the experiment on success and returns the authoritative Definition Reference, which Participants stores with the assignment. A rejected commit, or an assignment that is not persisted, leaves the experiment in the frozen or editable state it had before (criteria 4.2 to 4.4). The assignability check returns no reference (criterion 9.2). The commit also takes the expected experiment and, while the experiment is not frozen, a confirmation of the whole definition (criteria 4.13 to 4.15). Consolidated in `docs/open-decisions.md`, XD-1.
 - **Rationale:** Freezing on a successful check would let a failed assignment lock the definition. Freezing and assigning together also remove the gap between check and storage that an edit could exploit (G2). Experiments cannot read Participants' data, and the allowed dependency directions forbid Experiments from calling Participants.
@@ -535,15 +537,15 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 #### D2. Adding paths to a Frozen Experiment
 
-- **Status:** Recommendation. Maor approves. Yehli's PR 7 review supported the first-assignment freeze, and the contract text (`experiment-definition-access`, open decision 2) still needs formal joint approval.
+- **Status:** Recommendation. Maor approves. Yehli's PR 7 review supported the first-assignment freeze, and the Agreed contract (`experiment-definition-access`, open decision 2, resolved 2026-12-22) carries it.
 - **Recommendation:** No. The whole definition of a Frozen Experiment is read-only in V1 (criterion 4.6).
 - **Rationale:** Simplest rule to state and test. The consequence is that, with duplication deferred, fixing a mistake after the First Assignment means creating a new experiment by hand. An alternative is allowing new paths only, which adds a rule.
 
 #### D3. Reason Codes and precedence
 
-- **Status:** Review decision for Spec 01 (one code to Participants, all issues to the Researcher). The code set and the Participants-facing shape need joint approval.
+- **Status:** Review decision for Spec 01 (one code to Participants, all issues to the Researcher). The Agreed contract (2026-12-22) carries the code set, its precedence and the Participants-facing shape.
 - **Decision:** The Assignability Result carries exactly one Reason Code. The Validation Report shown to the Researcher lists every issue and the affected activities (Requirement 10).
-- **Provisional code set and precedence (highest first, criterion 9.4):** `PATH_HAS_NO_ACTIVITIES`, `REFERENCE_INVALID`, `ACTIVITY_VARIANT_NOT_SELECTED`, `ACTIVITY_CONDITION_NOT_SELECTED`, `VARIANT_CONTENT_INCOMPLETE`. Each code applies when its condition holds (criteria 9.5 to 9.9) and the highest-ranked applicable code is returned. A non-existent path raises an error and does not return a code.
+- **Code set and precedence (highest first, criterion 9.4):** `PATH_HAS_NO_ACTIVITIES`, `REFERENCE_INVALID`, `ACTIVITY_VARIANT_NOT_SELECTED`, `ACTIVITY_CONDITION_NOT_SELECTED`, `VARIANT_CONTENT_INCOMPLETE`. Each code applies when its condition holds (criteria 9.5 to 9.9) and the highest-ranked applicable code is returned. A non-existent path raises an error and does not return a code.
 - **Rationale:** Participants needs only a deterministic reason to refuse an assignment, and the researcher needs the full picture to fix a path in one pass. The existing contract already says "a reason code" in the singular. `REFERENCE_INVALID` is mainly a safeguard, because criterion 8.8 rejects invalid references on save.
 
 #### D4. Shape of task and variant content
@@ -566,13 +568,13 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 #### D11. Monitoring reads the original activity order
 
-- **Status:** Review decision, subject to joint approval (G6).
+- **Status:** Carried by the Agreed contract (2026-12-22), which lists `monitoring` as a caller of `get_execution_path` (G6).
 - **Decision:** Monitoring obtains the original activity order through `get_execution_path`, using the `definition_ref` stored with each result, and not through labels.
 - **Rationale:** The operation already returns ordered activities for a fixed definition. It avoids a new operation and keeps labels limited to display names. The cost is a contract change that adds Monitoring as a user of this operation.
 
 #### D12. Frozen indication for the pre-assignment warning
 
-- **Status:** Revised in the alignment PR, joint approval needed. It replaces the earlier deferral to Spec 02.
+- **Status:** Revised in the alignment PR and carried by the Agreed contract (preview, 2026-12-22). It replaces the earlier deferral to Spec 02.
 - **Decision:** Keep the Assignability Result unchanged. Add one read-only Assignment Preview (Requirement 18) for the server-side evidence that Spec 02 lacks: existence, frozen state, the issues of every path and the whole-definition confirmation. Display may reuse the data of criteria 2.1, 2.3 and 2.4 where it suffices.
 - **Rationale:** Spec 02 (CG-2, CG-9, CG-10 and OD-10) showed the need. One read avoids several lookups across tables and keeps the warning and the commit on the same stored definition.
 
@@ -595,7 +597,7 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 ## Potential Contract Gaps
 
-These gaps were found against `contracts/experiment-definition-access.md` and the contracts that interact with it, as they were on `main` before the alignment PR. This spec modifies no contract, steering or shared file, and the alignment PR drafts the provisional contract text under a one-time joint exception. Each needs the owner (Maor) to propose a change in a PR and each consumer lead to approve it, following `contracts/README.md`. That PR lists the specs made stale, derived from the tracked contracts: Specs 02, 03 and 05 for `experiment-definition-access`, and Specs 02, 03, 04 and 05 for `participant-entry-and-assignment` and `shared-conventions`.
+These gaps were found against `contracts/experiment-definition-access.md` and the contracts that interact with it, as they were on `main` before the alignment PR. This spec modifies no contract, steering or shared file, and the handling below is now part of the Agreed contracts (2026-12-22). Each gap needed the owner (Maor) to propose a change in a PR and each consumer lead to approve it, following `contracts/README.md`. That PR lists the specs made stale, derived from the tracked contracts: Specs 02, 03 and 05 for `experiment-definition-access`, and Specs 02, 03, 04 and 05 for `participant-entry-and-assignment` and `shared-conventions`.
 
 | # | Gap | Affected consumers | Proposed handling |
 | --- | --- | --- | --- |
@@ -604,11 +606,11 @@ These gaps were found against `contracts/experiment-definition-access.md` and th
 | G3 | No operation lists an experiment's paths with their names and assignability. A researcher assigning a participant needs this choice, and `get_definition_labels` needs ids. | Participants (Spec 02) | Covered by the Assignment Preview (Requirement 18, D12). |
 | G4 | Reason codes and the shape of task content are undefined. The contract's singular "a reason code" matches D3. | Participants, Runtime | See D3 and D4. Record agreed shapes in the contract or reference code and OpenAPI once they exist. |
 | G5 | The contract does not say whether `check_path_assignable` raises `PathNotFound` for an unknown path or returns a non-assignable result. | Participants | Confirm criterion 9.11: an error for unknown paths. |
-| G6 | Monitoring receives `activity_id` in results, but the labels operation takes no activity ids and the contract header names Monitoring only for display labels. | Monitoring (Spec 05) | Decision D11: Monitoring uses `get_execution_path` with the stored `definition_ref`. This changes the header purpose text and the interface use for `monitoring` and needs joint approval. Labels stay unchanged. |
+| G6 | Monitoring receives `activity_id` in results, but the labels operation takes no activity ids and the contract header names Monitoring only for display labels. | Monitoring (Spec 05) | Decision D11: Monitoring uses `get_execution_path` with the stored `definition_ref`. The Agreed contract header and interface table now name `monitoring` for both display labels and the execution path (2026-12-22). Labels stay unchanged. |
 | G7 | Open decisions 1 to 3 of the contract (reference mechanism, edits after First Assignment, reason codes and content shape) remain open, and decision 1 blocks the shared foundation batch. Open decision 4 (mock response source) is answered by criterion 7.3: the source stays in AI Interaction. | Participants, Runtime, Monitoring | Resolve D1 to D4 in cross-spec design review, then close open decision 4 in an approved contract change. |
 | G8 | The Assignability Result does not state whether an experiment is already frozen, which Spec 02 needs for the pre-assignment warning. | Participants (Spec 02) | Covered by the Assignment Preview (D12, Requirement 18). The Assignability Result stays unchanged. |
 
-Implications of D1 (G1 and G2) for the three affected contracts, all subject to joint approval:
+Implications of D1 (G1 and G2) for the three affected contracts, now carried by the Agreed contracts (2026-12-22):
 
 | Contract | Implication |
 | --- | --- |
@@ -616,7 +618,7 @@ Implications of D1 (G1 and G2) for the three affected contracts, all subject to 
 | `participant-entry-and-assignment` | Its rule that Participants creates or changes an assignment "only after `check_path_assignable` succeeds" changes to: calls the Assignment Commit in the same unit of work as the assignment write, for first assignment and reassignment, and stores the `definition_ref` returned by the commit. A failed assignment rolls back the freeze. Its open decision 2 on transaction sharing is affected. |
 | `shared-conventions` | Decision 4 names `lock_assignment` as the only cross-module write, so the Assignment Commit becomes a second one. Open decision 2 (shared or separate transaction) must be resolved in favor of one shared unit of work for this call. The dependency direction `participants` to `experiments` is already allowed. |
 
-Contract synchronization: `contract-state.json` for this spec was created with `init` (`modules`: `experiments`; tracked contracts `experiment-definition-access` and `shared-conventions`; all hashes `null`). Nothing has been recorded, because `record` requires a developer-approved review after the design is approved (`contracts/README.md`, rules 2 and 3). The alignment PR changes contract texts, so this spec becomes stale until its lead reviews it after approved Design, and no state file is edited there (rule 5).
+Contract synchronization: `contract-state.json` for this spec was created with `init` (`modules`: `experiments`; tracked contracts `experiment-definition-access` and `shared-conventions`; all hashes `null`). The initial review is recorded by a developer with `record` after this spec is reviewed against the Agreed contracts (`contracts/README.md`, rules 2 and 3), so `contract-state.json` holds the current values and this paragraph is history. The alignment PR changed contract texts and edited no state file (rule 5).
 
 ## Research and Source Traceability
 
@@ -646,7 +648,7 @@ Source documents:
 - [AI Interaction review, OD-9 (PR 5)](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4987369499) and [OD-11 (PR 5)](https://github.com/maorliv/ai-digital-divide-research/pull/5#discussion_r4987369501)
 - Repository: `AGENTS.md`, `.kiro/steering/`, `docs/release-scope.md`, `contracts/experiment-definition-access.md`, `contracts/participant-entry-and-assignment.md`, `contracts/runtime-activity-context.md`, `contracts/runtime-results-access.md`, `contracts/shared-conventions.md`
 
-Cross-spec coordination assumptions (provisional baselines on `main` and alignment proposals, not joint approvals):
+Cross-spec coordination assumptions (baselines on `main`. Where an Agreed contract covers an item, the contract prevails. Other items are not joint approvals):
 
 - Runtime takes activity order, variant content and assigned AI access from this module, using the assignment's Definition Reference and not the latest configuration. Runtime owns the activity view, answer entry, timing and progression.
 - AI Interaction keeps mock responses and chat behavior. Runtime decides chat availability from the assigned condition, and AI Interaction performs its own server-side authorization. This module supplies the condition through the existing path-definition boundary and has no dependency on AI Interaction.

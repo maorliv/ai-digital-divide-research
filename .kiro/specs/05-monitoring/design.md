@@ -1,6 +1,6 @@
 # Design Document
 
-**Status: Provisional — for peer review.** Spec 05 Monitoring, drafted 2026-12-21 against `main` at `9f0e59e`. Nothing in this document is an approved decision. It changes no requirement, contract, steering file, other spec or configuration, and it does not authorize implementation.
+**Status: Provisional — for peer review.** Spec 05 Monitoring, drafted 2026-12-21 against `main` at `9f0e59e`. Nothing in this document is an approved decision, except where it states what an Agreed contract (2026-12-22) says. It changes no requirement, contract, steering file, other spec or configuration, and it does not authorize implementation.
 
 ## Overview
 
@@ -69,7 +69,7 @@ A different participant, P107, has four confirmed submissions and no `session_fi
 | Review evidence: Yehli's PR #10 review and its XD-4 and XD-10 discussions, the PR #11 review, the PR #13 review | Supplied to this revision by the developer | Not read directly. GitHub MCP is not available and unauthenticated fetch returns 404 | Positions are support in principle. They approve no contract and are not verified against the review text |
 | Research documents | Not consulted | None | No unresolved context required them |
 
-The three older Design branches add only `design.md`, so no contract text changes on them. Spec 05 contract synchronization is unreviewed: every recorded hash is `null`. That state is neither drift nor a tool failure.
+The three older Design branches add only `design.md`, so no contract text changes on them. Spec 05 contract synchronization is unreviewed: every recorded hash was `null` at the time of writing. That state is neither drift nor a tool failure.
 
 ## Approval classes used in this document
 
@@ -77,7 +77,7 @@ Every claim carries one of these classes. Support for a proposal is not contract
 
 | Class | Meaning |
 | --- | --- |
-| **Baseline** | Stated by the current provisional contracts and requirements. Still provisional |
+| **Baseline** | Stated by the Agreed contracts (2026-12-22) and the requirements |
 | **Local** | A choice inside the Monitoring module. It still goes through peer review |
 | **Joint proposal** | Needs a contract or another spec to change. Not settled until Maor and Yehli both approve. A fallback is stated |
 | **Research** | Needs the research supervisors |
@@ -91,11 +91,11 @@ Every claim carries one of these classes. Support for a proposal is not contract
 - **Bind to the request.** Data is attached only to the participant and experiment that were requested.
 - **One owner per fact.** Participants owns the roster, Experiments the plan and labels, Runtime progress and submissions, AI Interaction messages (`structure.md`).
 - **Synthetic only.** V1 shows entry codes without a researcher login, and the view says so (13.8).
-- **Full V1 is the target, Minimum V1 the first checkpoint.** Fully functioning mock history is a Full V1 acceptance gate once its contracts are approved. Withheld history is the honest fallback and is not a successful Full V1 demonstration.
+- **Full V1 is the target, Minimum V1 the first checkpoint.** Fully functioning mock history is a Full V1 acceptance gate, and its contracts are Agreed (2026-12-22). Withheld history is the honest fallback and is not a successful Full V1 demonstration.
 
 ## Contract capabilities and supported profiles
 
-The design depends on contract text that is not agreed. Each dependency is a named **capability** of one frozen `ContractProfile` value in `backend/app/modules/monitoring/assumptions.py` (proposed). A profile is a code constant, not an environment setting. Logic reads capabilities and never contract status, so approving a contract changes the profile definition in the same change as the provider code, and no consumer branch is edited. Tests run against the named profiles below, not against arbitrary combinations. The release scope is a separate shared setting (JD-4, MA-10).
+The design depends on contract text that is now `Agreed` (2026-12-22), except where a row says otherwise. Each dependency is a named **capability** of one frozen `ContractProfile` value in `backend/app/modules/monitoring/assumptions.py` (proposed). A profile is a code constant, not an environment setting. Logic reads capabilities and never contract status, so approving a contract changes the profile definition in the same change as the provider code, and no consumer branch is edited. Tests run against the named profiles below, not against arbitrary combinations. The release scope is a separate shared setting (JD-4, MA-10).
 
 | Capability | Mirrors | When absent | Requires |
 | --- | --- | --- | --- |
@@ -112,9 +112,11 @@ The design depends on contract text that is not agreed. Each dependency is a nam
 
 | Profile | Capabilities | Used for |
 | --- | --- | --- |
-| `current` | none | The merged provisional contracts. Everything falls back |
+| `current` | none | A provider that offers none of the capabilities. Everything falls back |
 | `drafted` | all except `linkage_guarantees`, `pairing_guarantee`, `task_content_access`, `cancellation` | PR #10 contract text and the PR #12 Design. First integration checkpoint |
-| `full_history` | `drafted` plus `linkage_guarantees`, and `pairing_guarantee` if JD-1 is approved | Full V1 with mock history, after XD-10 is approved |
+| `full_history` | `drafted` plus `linkage_guarantees`, and `pairing_guarantee` (JD-1, in the Agreed contract) | Full V1 with mock history. XD-10 is in the Agreed contract |
+
+The Agreed contracts carry every capability except `task_content_access` and `cancellation`. For `task_content_access`, `experiment-definition-access.md` lists only `runtime` as a caller of `get_task_variant_content`. `cancellation` is a seam that V1 does not build. The `full_history` profile therefore describes what the contracts guarantee, and `current` and `drafted` remain test profiles for a provider whose capability is absent or whose read fails. No consumer branch changes (rule above).
 
 ## Evaluation of the brief and material deviations
 
@@ -201,12 +203,12 @@ frontend/src/features/monitoring/   (see "Researcher interface")
 
 | Direction | Operation | Use | Status |
 | --- | --- | --- | --- |
-| `monitoring` to `participants` | `list_participants` | Roster, assigned path, stored `definition_ref` | Baseline operation. Extension is `roster_extension` |
-| `monitoring` to `experiments` | `get_definition_labels` | Display names by identifier | Baseline |
-| `monitoring` to `experiments` | `get_execution_path` | Plan, order, planned count, planned configuration, AI permission | Joint proposal (`plan_access`) |
-| `monitoring` to `experiments` | `get_task_variant_content` | Optional task content section | Joint proposal (`task_content_access`), Full V1 extension |
-| `monitoring` to `runtime` | `list_submissions`, `get_progress` | Confirmed submissions, progress, timing, partial output, and an id-only integrity check in L3 | Baseline operations. Drafted fields are `progress_completeness`, `session_finished`, `measurement_indicator` |
-| `monitoring` to `ai_interaction` | `list_interactions` | Recorded messages | Baseline, Full V1 only |
+| `monitoring` to `participants` | `list_participants` | Roster, assigned path, stored `definition_ref` | Agreed operation. Extension fields are `roster_extension` |
+| `monitoring` to `experiments` | `get_definition_labels` | Display names by identifier | Agreed |
+| `monitoring` to `experiments` | `get_execution_path` | Plan, order, planned count, planned configuration, AI permission | Agreed (`plan_access`) |
+| `monitoring` to `experiments` | `get_task_variant_content` | Optional task content section | Joint proposal (`task_content_access`), Full V1 extension. The Agreed contract lists only `runtime` as a caller of `get_task_variant_content`, so this use would be a contract change |
+| `monitoring` to `runtime` | `list_submissions`, `get_progress` | Confirmed submissions, progress, timing, partial output, and an id-only integrity check in L3 | Agreed operations. Fields: `progress_completeness`, `session_finished`, `measurement_indicator` |
+| `monitoring` to `ai_interaction` | `list_interactions` | Recorded messages | Agreed, Full V1 only |
 
 All four directions are already allowed by `shared-conventions.md`, so no new direction is proposed. Monitoring never calls `resolve_entry`, `identify_participant`, `get_assignment`, `lock_assignment` or `get_activity_context` (14.4). A static test checks the import list of `monitoring` (UT-10).
 
@@ -879,7 +881,7 @@ Each message shows sender ("משתתף" or "עוזר (מדומה)"), sequence, `
 
 ### Pairing and failed attempts (XD-9)
 
-PR #14 (JD-1) proposes one transaction per turn, so a failed turn leaves no record and every committed participant message has its answer directly after it. Both developers support this for synthetic Full V1 (Yehli in PR #10, and Maor, who owns this spec, in his PR #14 review), so it is the working decision, and it is written into the Provisional contract `ai-interaction-records-access`. The earlier Spec 05 OD-9 recommendation of a durable prompt with a pairing link is superseded for synthetic data. Its research consequence, lost failed prompts, is for the supervisors to revisit before any pilot (MA-21). Monitoring still supports both shapes.
+PR #14 (JD-1) proposes one transaction per turn, so a failed turn leaves no record and every committed participant message has its answer directly after it. Both developers support this for synthetic Full V1 (Yehli in PR #10, and Maor, who owns this spec, in his PR #14 review), so it is the working decision, and it is written into the Agreed contract `ai-interaction-records-access` (2026-12-22). The earlier Spec 05 OD-9 recommendation of a durable prompt with a pairing link is superseded for synthetic data. Its research consequence, lost failed prompts, is for the supervisors to revisit before any pilot (MA-21). Monitoring still supports both shapes.
 
 - Under `pairing_guarantee` a participant message with no answer directly after it may be stated as "לא תועדה תשובת מערכת להודעה זו" (MC-1), qualified by the read marker for the last message (16.15). Under atomic pairs this does not occur.
 - Without the guarantee the ordered records are shown with no statement about a missing response (16.11), and a stored unanswered prompt is preserved regardless (16.9).
@@ -916,7 +918,7 @@ When Review Check 5 is built it needs the permission under the experienced condi
 
 ## Cross-spec alignment register
 
-Status words follow `docs/open-decisions.md`. Deadlines use its vocabulary: provisional Design, final Design, shared foundation, dependent implementation, real study. The prototype target is 24 December 2026 and the demonstration is 7 January 2027. Nothing here is approved. Statements of Yehli's positions are review evidence supplied to this revision (see sources) and are support in principle, not contract approval.
+Status words follow `docs/open-decisions.md`. Deadlines use its vocabulary: provisional Design, final Design, shared foundation, dependent implementation, real study. The prototype target is 24 December 2026 and the demonstration is 7 January 2027. Nothing here is approved beyond what an Agreed contract states. Statements of Yehli's positions are review evidence supplied to this revision (see sources) and are support in principle, not contract approval.
 
 ### Maor's choices (Local)
 
@@ -936,14 +938,14 @@ Status words follow `docs/open-decisions.md`. Deadlines use its vocabulary: prov
 
 | ID | Source | Problem and proposal | Rationale | Alternative and downside | Affects | Fallback | Status, approvers, deadline |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| MA-3 | XD-10, 16.8, 16.16, 12.15 | All three guarantees in the contracts, and the reading in "Evidence model". Chat on a verified started occurrence is preserved without a submission, ambiguous joins are withheld | Prevents joining records of the wrong participant | An experiment-scoped record key in `ai_interaction`. A contract change and migration | Specs 02, 03, 04, 05. `ai-interaction-records-access`, `runtime-results-access` | `linkage_guarantees` absent: history withheld. This is a fallback, and Full V1 is not met until the guarantees are approved | Conditional. Yehli supports linking through the pair only if Runtime guarantees an unambiguous association. Not approved. Before shared foundation |
-| MA-4 | `shared-conventions` open decision 2, XD-4, PR #14 | Provider read functions take the caller's `Session` first, never commit and export their error classes. Monitoring owns the read-only `REPEATABLE READ` snapshot. Reads only. The durable assignment lock (PR #13) is untouched | One snapshot per load removes false contradictions | Keep `READ COMMITTED` and re-read (deferred Recheck) | All providers. `shared-conventions` | `per_source` consistency with a visible note | Open. PR #14 already proposes the session parameter and `InteractionStoreError`. Shared foundation |
+| MA-3 | XD-10, 16.8, 16.16, 12.15 | All three guarantees in the contracts, and the reading in "Evidence model". Chat on a verified started occurrence is preserved without a submission, ambiguous joins are withheld | Prevents joining records of the wrong participant | An experiment-scoped record key in `ai_interaction`. A contract change and migration | Specs 02, 03, 04, 05. `ai-interaction-records-access`, `runtime-results-access` | `linkage_guarantees` absent: history withheld. This is a fallback, and Full V1 is met only when the guarantees hold in the real modules | Carried by the Agreed `ai-interaction-records-access.md`, Linkage (2026-12-22), which states the three guarantees and the withholding rule |
+| MA-4 | `shared-conventions` open decision 2, XD-4, PR #14 | Provider read functions take the caller's `Session` first, never commit and export their error classes. Monitoring owns the read-only `REPEATABLE READ` snapshot. Reads only. The durable assignment lock (PR #13) is untouched | One snapshot per load removes false contradictions | Keep `READ COMMITTED` and re-read (deferred Recheck) | All providers. `shared-conventions` | `per_source` consistency with a visible note | Carried by the Agreed `shared-conventions.md`, decision 9, and `ai-interaction-records-access.md` (2026-12-22). The snapshot is a convention of the `monitoring` read endpoints |
 | MA-8 | CG-7 | A submission projection without output, and a bulk progress read | Removes 60 progress calls and raw outputs in L1 | Keep per-participant calls | `runtime-results-access` | Per-participant calls, outputs dropped at the gateway | Optional. After the demo |
 | MA-9 | Maor's request | Allow `monitoring` to call `get_task_variant_content` under a verified binding, aligned with Spec 01 and 03 typed content | Shows the assigned task | Runtime-only access | `experiment-definition-access`, Specs 01, 03 | Section omitted | Open. Dependent implementation of the extension |
 | MA-10 | JD-4, Spec 03 PA-13 | One shared release-scope setting, default `minimum`, history route registered only for `full` | One scope for all modules | A setting per module | `core/config`, Specs 03, 04 | `minimum` | Proposal. Shared foundation |
-| MA-11 | XD-3, CG-1, CG-2, PR #11 review | Read-only `get_execution_path` for `monitoring`. `list_participants` carries `definition_ref`, signals an unknown experiment and has a deterministic order. An explicit `position` per activity, and the labels operation's allowed callers aligned | Plan, denominator, permission and stable order | Labels and Runtime facts only | `experiment-definition-access`, `participant-entry-and-assignment`, Specs 01, 02 | `plan_access`, `roster_extension` absent: sections 3.15 and 6.8 | Yehli supports read-only plan access and the extended roster in principle (supplied review). Not contract approval. Provisional Design |
-| MA-12 | XD-4, CG-3 to CG-6 | Verification establishes membership only. `get_progress` returns existing started rows and the finish time if present. Empty `activities` and no finish apply only when no progress exists. Fix the misleading sentence in `runtime-results-access.md` that ties "known" to empty results. Also `session_finished_at`, the measurement indicator, no `not_started` rows | A safe negative inference and completion | Unknown for all of them | `runtime-results-access`, Spec 03 | Capabilities absent: more unknown | Drafted in PR #10 and PR #12. Yehli supports a completion indication in principle. Joint approval pending. Before final Design |
-| MA-13 | XD-8, XD-9, PR #14 JD-1, JD-2, JD-7 | Atomic mock pairs for the synthetic demo. The pairing guarantee, `created_at` meaning, `InteractionStoreError` and the session parameter in the contract. XD-8 stays conditional | Simplest safe history | Durable prompt with a pairing link (Spec 05 OD-9). More fields | `ai-interaction-records-access`, Spec 04 | Ordered history with no pairing statement | Yehli prefers atomic pairs (supplied review). Open. Before dependent implementation of chat persistence |
+| MA-11 | XD-3, CG-1, CG-2, PR #11 review | Read-only `get_execution_path` for `monitoring`. `list_participants` carries `definition_ref`, signals an unknown experiment and has a deterministic order. An explicit `position` per activity, and the labels operation's allowed callers aligned | Plan, denominator, permission and stable order | Labels and Runtime facts only | `experiment-definition-access`, `participant-entry-and-assignment`, Specs 01, 02 | `plan_access`, `roster_extension` absent: sections 3.15 and 6.8 | Carried by the Agreed `experiment-definition-access.md` and `participant-entry-and-assignment.md` (2026-12-22) |
+| MA-12 | XD-4, CG-3 to CG-6 | Verification establishes membership only. `get_progress` returns existing started rows and the finish time if present. Empty `activities` and no finish apply only when no progress exists. Fix the misleading sentence in `runtime-results-access.md` that ties "known" to empty results. Also `session_finished_at`, the measurement indicator, no `not_started` rows | A safe negative inference and completion | Unknown for all of them | `runtime-results-access`, Spec 03 | Capabilities absent: more unknown | Carried by the Agreed `runtime-results-access.md` (2026-12-22) |
+| MA-13 | XD-8, XD-9, PR #14 JD-1, JD-2, JD-7 | Atomic mock pairs for the synthetic demo. The pairing guarantee, `created_at` meaning, `InteractionStoreError` and the session parameter in the contract. XD-8 stays conditional | Simplest safe history | Durable prompt with a pairing link (Spec 05 OD-9). More fields | `ai-interaction-records-access`, Spec 04 | Ordered history with no pairing statement | Carried by the Agreed `ai-interaction-records-access.md` (2026-12-22). Whether lost failed prompts are acceptable stays a research decision (MA-21) |
 | MA-18 | XD-12, OD-6, DV-8 | Requirements 17 to 19 stay deferred and the release scope is not changed here | Time | Build the checks | `docs/release-scope.md`, Specs 03, 05 | Not built | Partly established. Integration plan |
 
 ### Supervisors and research
@@ -1097,12 +1099,12 @@ After the Minimum V1 checkpoint, no P2 item should start before the P1 history w
 
 ## Remaining conflicts and open items
 
-- All merged contracts are `Provisional`. Under the `current` profile many participants show as unknown. This is honest, and approving MA-11 and MA-12 resolves most of it.
-- The wording of `runtime-results-access.md` that could be read as "known implies empty" was corrected in the final alignment. Verification establishes membership only, and `get_progress` returns existing rows and the recorded finish time (MA-12). The contract is still Provisional.
-- PR #14 proposals (session parameter, `InteractionStoreError`, `created_at` meaning, no pagination, JD-1 pairing) are provisional. Spec 04 CS-6 expects Spec 05 to group by `activity_id`, handle the error and keep its fallback. This design does.
-- Atomic pairs are the working decision for synthetic Full V1 (Spec 04 JD-1, now in the Provisional contract). Whether failed prompts must be retained before real participants is an open research decision (MA-21).
+- The contracts are `Agreed` (2026-12-22), which carries MA-11 and MA-12. Under the `current` profile, used only when a provider capability is absent, many participants show as unknown. This is honest.
+- The wording of `runtime-results-access.md` that could be read as "known implies empty" was corrected in the final alignment. Verification establishes membership only, and `get_progress` returns existing rows and the recorded finish time (MA-12). The contract is now `Agreed` (2026-12-22).
+- The PR #14 items (session parameter, `InteractionStoreError`, `created_at` meaning, no pagination, JD-1 pairing) are carried by the Agreed `ai-interaction-records-access.md` and `shared-conventions.md` (2026-12-22). Spec 04 CS-6 expects Spec 05 to group by `activity_id`, handle the error and keep its fallback. This design does.
+- Atomic pairs are the working decision for synthetic Full V1 (Spec 04 JD-1, now in the Agreed contract). Whether failed prompts must be retained before real participants is an open research decision (MA-21).
 - Review comments of PR #9 to #14 were not read directly (see sources).
-- Spec 05 contract synchronization stays unreviewed. After this Design is approved, a developer reviews and records hashes (`contracts/README.md`, rule 2). When contract PRs change contract text, Spec 05 becomes stale and its lead synchronizes it in a follow-up PR (rule 5, CG-9).
+- Spec 05 contract synchronization was unreviewed when this was written. A developer records the reviewed hashes after this review (`contracts/README.md`, rule 2). When contract PRs change contract text, Spec 05 becomes stale and its lead synchronizes it in a follow-up PR (rule 5, CG-9).
 - Requirements issues for the next revision: 12.7 against 5.3 (MA-1), 10.1 `not_started` (MA-15), the unnamed unresolved-plan inconsistency case of 12.4 (MA-14), the reading of "experiment section" for messages (MA-3), and 8.9 numbered after 8.10.
 
 ## Items for pull request disclosure

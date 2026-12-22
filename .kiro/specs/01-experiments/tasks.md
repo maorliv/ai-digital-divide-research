@@ -12,7 +12,7 @@ Implementation owner: Maor. Source documents: `requirements.md` and `design.md` 
 
 ## Common gates for every batch
 
-- **Authorization.** `python scripts/contract_sync.py check --require-agreed` must report this spec as synchronized with every tracked contract `Agreed` before a batch is authorized for implementation. On the date of this draft all contracts are Provisional and no `contract-state.json` hash is recorded, so no batch is authorized yet. The tracked contracts are `experiment-definition-access` and `shared-conventions`.
+- **Authorization.** `python scripts/contract_sync.py check --require-agreed` must report this spec as synchronized with every tracked contract `Agreed` before a batch is authorized for implementation. When this plan was drafted all contracts were Provisional. They are now `Agreed` (2026-12-22). No batch is authorized until a developer records the reviewed hashes and the check reports this spec as synchronized. The tracked contracts are `experiment-definition-access` and `shared-conventions`.
 - **Checks.** Backend: Ruff, pytest against real PostgreSQL with synthetic fixtures and the injectable clock, no live LLM. Frontend: ESLint, Prettier, the TypeScript compiler, and Vitest and React Testing Library only where the batch lists them. Report actual commands and results, and never report an unrun check as passed.
 - **Schema and API artifacts.** A batch that changes models or migrations proves a clean apply and a single Alembic head. A batch that changes the HTTP API regenerates the TypeScript types with the shared `gen:api` command in the same change and passes the drift check.
 - **Review.** Mandatory peer review applies to Batches 1, 2, 4, 5 and 6 (schema and migrations, the write gateway and persistence, consistent reads, the freeze and the shared service interface). Other batches follow the independent-merge rule only when they stay inside this module and no uncertainty remains.
@@ -49,7 +49,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 | --- | --- | --- | --- |
 | Assignment write that calls `commit_assignment` inside one `participants` transaction, and the freeze warning built from one preview | Spec 02, Batches 2 and 3 for the assignment writer and creation, and Batch 6 for the freeze-warning dialog (`participants`), contract `experiment-definition-access` and `shared-conventions` decision 9 | Real integration at the joint checkpoint after Batch 5 | Batches 1 to 5 use a harness transaction that stands in for `participants` (design P1 and the commit tests). Real integration is not demonstrated until Spec 02 adopts the operations |
 | Runtime reading the path and the variant content under a `definition_ref`, and presenting each task type | Spec 03, Batch 3 for the start sequence and Batch 8 for the integration checkpoint, and Batch 9 for the `mobile_plan` presentation (`runtime`), contract `experiment-definition-access` | Real integration at Spec 03, Batch 8 after Batch 6 and, for `mobile_plan`, at Spec 03, Batch 9 after Batch 9 | Batches 6 and 9 are tested against the contract with DTO-level tests. No Runtime code is needed |
-| Monitoring reading the execution path and labels | Spec 05, Batches 1 and 8 (`monitoring`), contract `experiment-definition-access` (proposed use of `get_execution_path`, XD-3) | Real integration at Spec 05, Batch 8, after Batch 6 | The operation exists and is tested. The permission for `monitoring` is a contract approval, and Spec 05 keeps its fallback until then |
+| Monitoring reading the execution path and labels | Spec 05, Batches 1 and 8 (`monitoring`), contract `experiment-definition-access` (`monitoring` is an allowed caller of `get_execution_path`, XD-3) | Real integration at Spec 05, Batch 8, after Batch 6 | The operation exists and is tested. Spec 05 keeps its fallback for a failed read |
 | Tab routes for Participants and Monitoring inside the experiment shell, and the shell revalidation after an assignment | Spec 02, Batches 5 and 6, and Spec 05, Batch 5 (U-13, RC-13) | After Batch 7 | The shell works with the experiments tabs alone. Spec 02 adds the revalidate call in its own UI batch |
 | Shared seed command, reset command and `gen:api` | Shared foundation | Batch 6 for the seed hook, every API batch for `gen:api` | Local fixtures and the local OpenAPI export stand in until the foundation merges |
 
@@ -57,12 +57,12 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 | ID | Decision | Affected tasks | Needed before | What can proceed meanwhile |
 | --- | --- | --- | --- | --- |
-| U-1 and D13 | `definition_ref` mechanism (nullable unique value set at the freeze) | 1.1, 1.2, 5.2 | Batch 1 merges. Joint approval and peer review | Design and local branch work |
+| U-1 and D13 | `definition_ref` mechanism (nullable unique value set at the freeze) | 1.1, 1.2, 5.2 | Batch 1 merges. Peer review (contract open decision 1 is resolved) | Design and local branch work |
 | U-16 | Identifier type (UUID alias) | 1.1 | Batch 1 merges | Local work against the alias |
-| XD-1, U-2 | Preview, whole-definition confirmation, commit and the per-operation transaction boundary | 5.1 to 5.4 | Contract approval before Batch 5 is authorized | Batches 1 to 4 |
-| U-21 | Retryable `ExperimentBusy` for the preview, the check and the researcher detail | 4.1, 4.2, 5.1 | Contract approval before Batch 4 is authorized | Batches 1 to 3 |
-| XD-3 | `monitoring` may call `get_execution_path` | 6.1 | Contract approval before Spec 05 depends on it | The operation itself |
-| U-5, U-6, C-1, C-2 | Typed content, `mobile_plan` completeness rule and the contract output shape | 9.1 to 9.3, 10.1 | Contract approval before Batch 9 is authorized | Batches 1 to 8 |
+| XD-1, U-2 | Preview, whole-definition confirmation, commit and the per-operation transaction boundary | 5.1 to 5.4 | Carried by the Agreed contracts (2026-12-22) | Batches 1 to 4 |
+| U-21 | Retryable `ExperimentBusy` for the preview, the check and the researcher detail | 4.1, 4.2, 5.1 | Carried by the Agreed contract (2026-12-22) | Batches 1 to 3 |
+| XD-3 | `monitoring` may call `get_execution_path` | 6.1 | Carried by the Agreed contract (2026-12-22) | The operation itself |
+| U-5, U-6, C-1, C-2 | Typed content, `mobile_plan` completeness rule and the contract output shape | 9.1 to 9.3, 10.1 | Interface carried by the Agreed contract. The completeness rule is reviewed in Batch 9 | Batches 1 to 8 |
 | U-12 | Error shape and the closed set of codes | 2.1, 7.1 | Batch 2 is authorized | |
 | U-13, XD-13 | Researcher route area, tab convention and shell refresh | 7.2 | Batch 7 is authorized | |
 | U-14 | Hebrew display names of the two conditions, needing research wording confirmation | 2.3 | Before the demo. Seeded names use the design's proposal until confirmed | Implementation with the proposed names |
@@ -75,7 +75,7 @@ Concrete task content and wording of any real stimulus need research approval be
 
 - [ ] 1. Batch 1: Definition schema, constraints and migration
   - Deliverable: the module's persistent model for experiments, conditions, tasks, task variants, paths and activities, with the database constraints that enforce same-experiment references, name uniqueness, the two-condition rule and the frozen-with-reference rule, plus the Alembic migration. This is the module's part of the coordinated shared-foundation initial-models batch and is merged jointly with it.
-  - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Joint approval of U-1 and U-16.
+  - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. U-1 and U-16 are carried by the Agreed contracts.
   - Verification: migration applies on an empty database with exactly one head. Raw-SQL constraint tests pass on real PostgreSQL.
   - Completion: observable in a new session. Each invalid raw insert is rejected by the database, and each valid insert is accepted.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, `definition_ref`).
@@ -160,7 +160,7 @@ Concrete task content and wording of any real stimulus need research approval be
 
 - [ ] 4. Batch 4: Consistent definition reads and the researcher detail
   - Deliverable: the shared read algorithm that returns one consistent snapshot of a mutable definition, and the researcher experiment detail built from it.
-  - Prerequisites: Batch 3 merged. Contract approval of the retryable `ExperimentBusy` (U-21) before the batch is authorized.
+  - Prerequisites: Batch 3 merged. The retryable `ExperimentBusy` (U-21) is carried by the Agreed contract.
   - Verification: the deterministic concurrency tests on real PostgreSQL with separate sessions and no sleeps.
   - Completion: the detail endpoint returns every part of one state, and a write that lands between its queries never produces a mixed result.
   - Stop point: report and wait for approval. Peer review is mandatory (consistent reads feed freeze and confirmation).
@@ -177,14 +177,14 @@ Concrete task content and wording of any real stimulus need research approval be
 
 - [ ] 5. Batch 5: Assignment preview, assignability check and atomic commit with freeze
   - Deliverable: the three service functions through which Participants previews, checks and commits an assignment, with the freeze applied inside the caller's transaction and never undone by this module.
-  - Prerequisites: Batch 4 merged. Joint approval of the three contracts for XD-1 and U-2 before the batch is authorized. A `participants` stand-in transaction for tests.
+  - Prerequisites: Batch 4 merged. The Agreed contracts carry XD-1 and U-2. A `participants` stand-in transaction for tests.
   - Verification: the transaction-boundary and concurrency suites on real PostgreSQL, including lost-connection cases.
   - Completion: a new session sees the freeze and the stand-in assignment together or neither, repeated commits return one reference, and no edit succeeds after the freeze.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract and the persistence of the freeze). Spec 02 adoption is a joint checkpoint for the integration plan.
   - [ ] 5.1 Implement `check_path_assignable` and `get_assignment_preview`
     - Check: evaluates the current stored path, returns `assignable` with the `experiment_id` or exactly one reason code, issues no reference, changes nothing, still works on a frozen experiment and raises `PathNotFound` for an unknown path. Preview: one snapshot with `experiment_id`, `frozen`, `confirmation`, and per path in `(created_at, id)` order the `path_id`, `path_name`, `assignable` and every issue. The confirmation is `<experiment_id>:<revision>` of the accepted snapshot. Both raise `ExperimentBusy` and `ExperimentNotFound` as the design states. The preview issues the same reasons as the researcher report.
     - Tests: reason code per rule and one code for several issues (E20). Another path stays assignable while one is not. Repeated evaluation returns the same code. Preview and check change no stored data, `revision` or `updated_at` (P9). The preview carries `path_name`, and a rename changes the confirmation. A change in a path other than the selected one changes the confirmation (E23). The preview names every issue and equals the researcher report for the same snapshot (P7). The data suffices for the freeze warning, so Spec 02 needs no other read (see the dependency on Spec 02).
-    - _Requirements: 4.11, 9.1, 9.2, 9.3, 9.11, 9.14, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
+    - _Requirements: 4.11, 9.1, 9.2, 9.3, 9.11, 9.14, 9.15, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
     - _Design: Cross-module service interface, Confirmation, P6, P7, P9_
   - [ ] 5.2 Implement `commit_assignment`
     - Checks in the contract's order: the path exists, belongs to the expected experiment, lock the experiment row and load one snapshot, evaluate the path, then the confirmation rules. Not frozen needs a matching confirmation, then it sets `frozen_at` from the clock and generates `definition_ref`. Frozen accepts a missing or equal confirmation without writing and returns the existing reference, and rejects a different confirmation as stale. A rejected commit writes nothing. The function never calls `commit`, `rollback` or `close` on the received `Session`, never returns a confirmation as a reference or the reverse, and no function unfreezes.
@@ -210,11 +210,11 @@ Concrete task content and wording of any real stimulus need research approval be
   - Stop point: report and wait for approval. Peer review is mandatory (shared service interface).
   - [ ] 6.1 Implement `get_execution_path`
     - Input `path_id` and `definition_ref`. Output `experiment_id` and the activities in ascending position, each with `activity_id`, an explicit `position`, `task_id`, `task_variant_id`, `condition_id` and `ai_access_allowed`, derived only from the activity's condition. Reads take no lock and write nothing. An unknown path raises `PathNotFound`. A reference that does not match the path raises `DefinitionRefNotFound`, and a reference of another experiment never returns an empty success.
-    - Tests: order and fields. The same result before and after later failed edits (P4, P23). The flag follows the condition and nothing else. Unknown, mismatched and cross-experiment references raise the named errors (E12, P18). A confirmation string passed as `definition_ref` is rejected, and no returned reference is accepted as a confirmation. `monitoring` as caller is documented as proposed and the function behaves the same for it.
+    - Tests: order and fields. The same result before and after later failed edits (P4, P23). The flag follows the condition and nothing else. Unknown, mismatched and cross-experiment references raise the named errors (E12, P18). A confirmation string passed as `definition_ref` is rejected, and no returned reference is accepted as a confirmation. `monitoring` is an allowed caller under the Agreed contract and the function behaves the same for it.
     - _Requirements: 4.8, 7.2, 11.2, 11.3, 11.4, 11.5, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
     - _Design: Cross-module service interface, Reading under a reference, P4, P15, P18_
   - [ ] 6.2 Implement `get_task_variant_content`
-    - Output is the typed `TaskVariantContent` (`instructions`, optional `scenario`, and `content` keyed by `task_type` with `schema_version`) as stored under the reference. For `plain_text` it returns `source_materials` when present. It never returns a Task Description, condition information, an answer type, a time limit or a model setting. `TaskVariantNotFound` and `DefinitionRefNotFound` are raised as named. `StoredContentInvalid` is raised, logged by id only and never returned as partial data.
+    - Output is the typed `TaskVariantContent` (`instructions`, optional `scenario`, and `content` keyed by `task_type` with `schema_version`) as stored under the reference. For `plain_text` it returns `source_materials` when present. It never returns a Task Description, condition information, an answer type, a time limit or a model setting. `TaskVariantNotFound` and `DefinitionRefNotFound` are raised as named. `StoredContentInvalid` is raised, logged by id only and never returned as partial data. The Agreed contract does not list it, so it crosses the module boundary as an unlisted technical failure of the read, on which consumers do not branch (`shared-conventions.md`, decision 3).
     - Tests: round trip of text exactly as entered. The DTO has no condition or description key (P15). A variant of another experiment or one outside the referenced definition raises the named error. Content that no longer validates raises `StoredContentInvalid` and logs no content.
     - _Requirements: 5.4, 13.1, 13.2, 13.3, 13.4, 13.5_
     - _Design: Task content DTO, P15_
@@ -282,7 +282,7 @@ Concrete task content and wording of any real stimulus need research approval be
 
 - [ ] 9. Batch 9: Mobile-plan task type, backend (mandatory Full V1)
   - Deliverable: the `mobile_plan` task type in the registry with its content model, completeness rule, typed output and fictional seed content, without changing the `plain_text` path.
-  - Prerequisites: Batches 2, 3 and 6 merged. Contract approval of typed content and of the `mobile_plan` completeness rule (U-5, U-6, C-1, C-2) before the batch is authorized.
+  - Prerequisites: Batches 2, 3 and 6 merged. The Agreed contract carries typed content. The `mobile_plan` completeness rule (U-5, U-6, C-1, C-2) is reviewed in this batch (contract open decision 3).
   - Verification: unit tests per required field and on real PostgreSQL for the end-to-end content and path behavior.
   - Completion: a `mobile_plan` variant saves as a draft, reports exactly what is missing, becomes assignable when complete, and is returned under a reference with both offers in stored order.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract output shape).

@@ -12,7 +12,7 @@ Implementation owner: Maor. Source documents: `requirements.md` and `design.md` 
 
 ## Common gates for every batch
 
-- **Authorization.** `python scripts/contract_sync.py check --require-agreed` must report this spec as synchronized with every tracked contract `Agreed` before a batch is authorized for implementation. On the date of this draft all contracts are Provisional and no `contract-state.json` hash is recorded, so no batch is authorized yet. The tracked contracts are `experiment-definition-access`, `participant-entry-and-assignment` and `shared-conventions`.
+- **Authorization.** `python scripts/contract_sync.py check --require-agreed` must report this spec as synchronized with every tracked contract `Agreed` before a batch is authorized for implementation. When this plan was drafted all contracts were Provisional. They are now `Agreed` (2026-12-22). No batch is authorized until a developer records the reviewed hashes and the check reports this spec as synchronized. The tracked contracts are `experiment-definition-access`, `participant-entry-and-assignment` and `shared-conventions`.
 - **Checks.** Backend: Ruff, pytest against real PostgreSQL with synthetic fixtures and the injectable clock, no live LLM. Frontend: ESLint, Prettier, the TypeScript compiler, and Vitest and React Testing Library only where the batch lists them. Report actual commands and results, and never report an unrun check as passed.
 - **Schema and API artifacts.** A batch that changes models or migrations proves a clean apply and a single Alembic head. A batch that changes the HTTP API regenerates the TypeScript types with the shared `gen:api` command in the same change and passes the drift check.
 - **Review.** Mandatory peer review applies to Batches 1 to 4 (schema and migrations, assignment persistence, the freeze transaction, participant identification, the lock, shared contracts). Batches 5 to 9 follow the independent-merge rule only when they stay inside this module and no uncertainty remains. Batch 7 touches the retry and storage policy and also goes to peer review.
@@ -54,22 +54,22 @@ These are provided once by the coordinated shared-foundation batch that the futu
 | Experiment shell, tab `handle` metadata and the loader to revalidate | Spec 01, Batch 7 | Batch 5 | The tab can be built and tested with a stub router and a stub loader |
 | Entry route that calls `resolve_entry`, `get_assignment` and `lock_assignment`, six-digit validation, credential storage in the participant tab and the bearer header | Spec 03, Batches 2 and 3 (entry, session state, first start with the lock) and Batch 8 for the integration checkpoint (`runtime`), contract `participant-entry-and-assignment` | Real integration at Spec 03, Batch 8, after Batch 4 | Batch 4 is tested against the contract with stub callers. A Runtime stub that holds no local row lock is the test double for the lock |
 | `identify_participant` consumer | Spec 04, Batches 2 and 7 (`ai_interaction`) | Real integration at Spec 04, Batch 7, after Batch 4 | Contract-level tests only |
-| `list_participants` consumer and the fallbacks | Spec 05, Batches 1 and 8 (`monitoring`), contract `participant-entry-and-assignment` (extended listing, XD-3) | Real integration at Spec 05, Batch 8, after Batch 4 | The listing is tested against the contract. Spec 05 keeps its fallbacks until approval |
+| `list_participants` consumer and the fallbacks | Spec 05, Batches 1 and 8 (`monitoring`), contract `participant-entry-and-assignment` (extended listing, XD-3) | Real integration at Spec 05, Batch 8, after Batch 4 | The listing is tested against the contract. Spec 05 keeps its fallbacks for a failed read |
 | Shared seed command, reset command and `gen:api` | Shared foundation | Batch 9 for the seed, every API batch for `gen:api` | Local fixtures and a local OpenAPI export stand in |
 
 ## Decisions and approvals that affect these tasks
 
 | ID | Decision | Affected tasks | Needed before | What can proceed meanwhile |
 | --- | --- | --- | --- | --- |
-| XD-1, DD-1 | Atomic assignment commit, the per-operation transaction boundary, and the lock committing its own transaction | 2.2, 2.3, 4.3 | Contract approval before Batch 2 is authorized | Batch 1, and the fake Experiments service |
-| DD-2, U-21 | Warning and confirmation from one consistent preview, and the retryable `ExperimentBusy` | 2.1, 6.1, 6.2 | Contract approval before Batch 2 is authorized | |
-| DD-3, XD-2 | Signed 24-hour identity-only credential, bearer transport, participant-side `sessionStorage` policy | 4.1, 4.2 | Joint approval before Batch 4 is authorized. A provisional assumption for synthetic V1 only | Everything outside Batch 4 |
+| XD-1, DD-1 | Atomic assignment commit, the per-operation transaction boundary, and the lock committing its own transaction | 2.2, 2.3, 4.3 | Carried by the Agreed contracts (2026-12-22) | Batch 1, and the fake Experiments service |
+| DD-2, U-21 | Warning and confirmation from one consistent preview, and the retryable `ExperimentBusy` | 2.1, 6.1, 6.2 | Carried by the Agreed contracts (2026-12-22) | |
+| DD-3, XD-2 | Signed 24-hour identity-only credential, bearer transport, participant-side `sessionStorage` policy | 4.1, 4.2 | Interface carried by the Agreed contract (open decision 1). The signed credential form is reviewed in Batch 4. Synthetic V1 only | Everything outside Batch 4 |
 | DD-4, XD-12 | Deferral of cancellation, bulk creation and assignment history | Scope section | Already decided for V1. Edits to the requirements text are a separate joint PR | Not applicable |
 | DD-5, C-6 | Six-digit codes and the entry-attempt limit owned by Runtime | 1.2, 4.1 | The limit before any real participant | Synthetic V1 without a limit |
 | DD-11 | Request identifier lifecycle and the three-field `sessionStorage` metadata | 3.1, 7.1, 7.2 | Joint review of the storage proposal before Batch 7 is authorized | The server side (Batch 3) and the page-memory fallback |
 | DD-16 | Expected-path precondition with three states | 2.2, 6.2 | Peer review in Batch 2 | |
-| XD-3, CG-7 | Extended `list_participants` for Monitoring | 4.5 | Contract approval before Spec 05 depends on it | The operation itself |
-| XD-10 | Identifier uniqueness and linkage guarantees | 1.1 | Contract approval | |
+| XD-3, CG-7 | Extended `list_participants` for Monitoring | 4.5 | Carried by the Agreed contract (2026-12-22) | The operation itself |
+| XD-10 | Identifier uniqueness and linkage guarantees | 1.1 | Carried by the Agreed contracts (2026-12-22) | |
 | XD-13, D6 | Researcher route area without login | 2.4 | Batch 2 is authorized | |
 | DD-8, C-9 | Shared location of Hebrew reason messages | 6.1 | Batch 6 is authorized | A local copy until a shared home exists |
 | DD-7, C-8 | Monitoring deep link parameter | None | Not planned | Not applicable |
@@ -79,7 +79,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 - [ ] 1. Batch 1: Participant schema, constraints and code generation
   - Deliverable: the participant table with its constraints and migration, and server-side generation of unique six-digit codes. This is the module's part of the coordinated shared-foundation initial-models batch.
-  - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Spec 01, Batch 1 merged for the foreign-key targets. Joint approval of the identifier type and uniqueness guarantees.
+  - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Spec 01, Batch 1 merged for the foreign-key targets. The identifier type and the uniqueness guarantees are carried by the Agreed contracts.
   - Verification: raw-SQL constraint tests on real PostgreSQL, unit tests for code generation, migration apply with one head.
   - Completion: each invalid raw insert is rejected by the database, and concurrent creations never share a code.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, identifier guarantees).
@@ -97,7 +97,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 - [ ] 2. Batch 2: Researcher assignment writer, preview endpoint and overview
   - Deliverable: the researcher API to assign, reassign and unassign a path before the lock, with the freeze applied inside the same transaction through the Experiments commit, and the endpoints that give the researcher interface its preview and its roster overview.
-  - Prerequisites: Batch 1 merged. Contract approval for XD-1, DD-1, DD-2 and U-21 before the batch is authorized. A fake `experiments.service` that matches the contract until Spec 01, Batch 5 is merged.
+  - Prerequisites: Batch 1 merged. XD-1, DD-1, DD-2 and U-21 are carried by the Agreed contracts. A fake `experiments.service` that matches the contract until Spec 01, Batch 5 is merged.
   - Verification: integration tests on real PostgreSQL for atomicity, the precondition and every outcome class, including lost connections. Concurrency tests with threads and a barrier.
   - Completion: a new session sees the assignment together with its freeze or neither, and no refused or unknown write overwrites another researcher's change.
   - Stop point: report and wait for approval. Peer review is mandatory (assignment persistence, the freeze transaction, execution-path allocation).
@@ -145,7 +145,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 - [ ] 4. Batch 4: Entry, credential, identification, lock and listing (cross-module service interface)
   - Deliverable: the service functions that Runtime, AI Interaction and Monitoring call: entry by code, identification by credential, assignment read, the idempotent lock in its own transaction, and the roster listing.
-  - Prerequisites: Batches 1 and 2 merged. Joint approval of the credential assumption (DD-3, XD-2) and of the three contracts before the batch is authorized. The configured credential secret.
+  - Prerequisites: Batches 1 and 2 merged. The three contracts are Agreed. The signed credential form (DD-3, XD-2) is reviewed in this batch (contract open decision 1). The configured credential secret.
   - Verification: contract-shape tests, credential tampering tests, lock and concurrency tests on real PostgreSQL with a stub Runtime caller.
   - Completion: each entry case is told apart, the lock survives a later caller failure, and nothing here reports a locked participant as started.
   - Stop point: report and wait for approval. Peer review is mandatory (participant identification, shared contracts, the lock).
@@ -171,7 +171,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
   - [ ] 4.5 Implement `list_participants`
     - Returns for each participant the id, code and, only for an assigned participant, the assigned path id together with the stored `definition_ref`, ordered by creation time and then id. It has no lock field, no status field and no cancellation indicator. An experiment with no participants returns an empty list. An unknown experiment raises `ExperimentNotFound` (established through the Experiments preview), and `ExperimentBusy` is propagated and never turned into an empty list. Monitoring may not call any other operation of this module.
     - Tests: order is stable, path and reference are present together or absent together, the DTO has no lock or status field (P13), unknown differs from empty, a busy preview propagates, and no operation other than the listing is permitted for `monitoring` (documented allowed callers).
-    - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.6, 13.10, 13.11_
+    - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.6, 13.10, 13.11, 13.12_
     - _Design: Cross-module service interface, DD-6, P13_
 
 - [ ] 5. Batch 5: Participants tab, roster and status display

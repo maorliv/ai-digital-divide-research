@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Status:** Provisional design for review. Not approved. It was written against `main` at `9f0e59e` (PR #10, the merged cross-spec alignment baseline) and against the open Design pull requests #11 (Spec 01, `ac4620b`), #12 (Spec 03, `cfbd204`) and #13 (Spec 02, `c43ab59`). All contracts are Provisional. The four contracts that this spec tracks have `null` hashes in `contract-state.json`, and no `record` command was run. Nothing here approves a contract, a research decision or an implementation batch. This document changes no requirements, contract, steering file, task list, synchronization metadata or other spec.
+**Status:** Provisional design for review. Not approved. It was written against `main` at `9f0e59e` (PR #10, the merged cross-spec alignment baseline) and against the open Design pull requests #11 (Spec 01, `ac4620b`), #12 (Spec 03, `cfbd204`) and #13 (Spec 02, `c43ab59`). All contracts were Provisional when this was written. They are now `Agreed` (2026-12-22). The four contracts that this spec tracks still have `null` hashes in `contract-state.json`, and no `record` command was run. Nothing here approves a contract, a research decision or an implementation batch. This document changes no requirements, contract, steering file, task list, synchronization metadata or other spec.
 
 The `ai_interaction` module gives a participant a mocked chat inside an activity whose assigned condition allows AI, stores the conversation as research data, and lets `monitoring` read the stored messages. It is owned by the Spec 04 developer (Yehli, `docs/release-scope.md`). Full V1 is the target. Minimum V1 is the fallback and contains no chat, no chat endpoint and no record from this module.
 
@@ -25,7 +25,7 @@ Design priorities, in order:
 | Overlap with activity end | A request authorized by a committed-state context read is completed and stored. Nothing is served after authorization fails. | Joint, conditional (OD-1) |
 | Mock source | A replaceable `MockResponseSource` with a scripted, deterministic implementation owned by this module. | Established direction (A-4), local detail |
 | Frontend | An exported `ChatPanel` that takes only `activityId`, hosted by Runtime. | Joint (OD-11) |
-| Monitoring | `list_interactions` returns DTOs only, grouped by activity and ordered by `sequence`. | Provisional contract |
+| Monitoring | `list_interactions` returns DTOs only, grouped by activity and ordered by `sequence`. | Agreed contract (2026-12-22) |
 
 ### Status vocabulary used in this document
 
@@ -427,7 +427,7 @@ def list_interactions(db: Session, participant_id: UUID,
 | State independence | No call to Runtime and no check of assigned access. Recorded history stays readable after the activity ends (12.10). |
 | Side effects | None (12.6). Not reachable by any participant route (12.8). |
 
-The `db` parameter follows the session-first convention of the Spec 01 and Spec 02 Designs. The name `InteractionStoreError` and the parameter are proposals for the contract (JD-7).
+The `db` parameter follows the session-first convention of the Spec 01 and Spec 02 Designs. The name `InteractionStoreError` and the session parameter are part of the Agreed contract (`ai-interaction-records-access.md`, failure cases, and `shared-conventions.md`, decision 9).
 
 ### Interfaces consumed
 
@@ -1382,9 +1382,9 @@ Not tested in V1: accessibility compliance, load, rate limits, a real model. Kno
 
 ### Contracts
 
-This design changes no contract file. Wording below is proposed for a separate contract PR, in which the owner proposes and every consumer lead approves (`contracts/README.md`). `contract-state.json` of this spec stays `null`. `record` is run only on explicit developer instruction after review, and a contract PR does not edit other specs' state.
+This design changes no contract file. The wording below was proposed before approval. The six contracts are now `Agreed` (2026-12-22), and the contract text prevails where it differs from this table. `contract-state.json` of this spec stays `null` until a developer records the reviewed hashes. `record` is run only on explicit developer instruction after review, and a contract PR does not edit other specs' state.
 
-| Contract | Effect of this design | Proposed wording (not applied) |
+| Contract | Effect of this design | Proposed wording (since carried by the Agreed contract unless noted) |
 | --- | --- | --- |
 | `ai-interaction-records-access` (owner) | No change to the operation or the fields | The pairing guarantee of JD-1, which closes open decision 1. The `created_at` meaning (LD-3). Ordering across activities is not defined (OD-12). A named read error and the session parameter (JD-7). |
 | `runtime-activity-context` (consumer) | None | Confirm that `activity_active` turns false when the confirming submission commits, that a participant has at most one `in_progress` activity, and record the OD-1 mechanism in open decision 3 once approved. |
@@ -1459,13 +1459,13 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 
 | ID | Decision | Status | Affects |
 | --- | --- | --- | --- |
-| JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Provisional contract. Spec 05 OD-9 is superseded for synthetic data. Contract approval is pending, and research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
+| JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Agreed contract (2026-12-22). Spec 05 OD-9 is superseded for synthetic data. Research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
 | JD-2 | A request authorized by a committed-state context read is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
 | JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Accepted by Maor as a working engineering decision. Matches Spec 03 PA-21. `structure.md` updated. Runtime mounts `ChatPanel`, which AI Interaction owns. | Spec 03, Spec 04, `structure.md` |
 | JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Accepted by Maor as a working engineering decision (C2, Spec 03 PA-13). Default `minimum`. | Shared infrastructure |
 | JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Accepted by Maor as a working engineering decision for synthetic V1 (OD-14, Spec 03 PA-4, Spec 02 DD-3): bearer credential through `shared/api`. Production transport is a separate decision. | Specs 02, 03, 04 |
-| JD-6 | The panel owns the label. Runtime draws none. | Proposal (CS-1) | Spec 03, Spec 04 |
-| JD-7 | Contract wording: `created_at` meaning, order across activities, a named read error, the session parameter. | Proposal | `ai-interaction-records-access` |
+| JD-6 | The panel owns the label. Runtime draws none. | Carried by the Agreed `runtime-activity-context.md` (CS-1) | Spec 03, Spec 04 |
+| JD-7 | Contract wording: `created_at` meaning, order across activities, a named read error, the session parameter. | Carried by the Agreed `ai-interaction-records-access.md` | `ai-interaction-records-access` |
 | JD-8 | Where the validation sanitizer (LD-15) is registered. FastAPI exception handlers belong to the application, and `APIRouter` has none. Working direction: one application-level handler in `main.py` (shared infrastructure). Alternative: a `route_class` on this module router. | Open with the shared API owner. Either mechanism satisfies LD-15 and the I-16 gate. | Shared infrastructure, all modules |
 
 ### Local decisions (Spec 04 developer)
@@ -1517,11 +1517,11 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | ID | Blocker | Blocks |
 | --- | --- | --- |
 | BL-1 | The shared foundation does not exist: backend skeleton, `core/clock.py`, `core/config.py` with `release_scope`, Alembic, `db_models.py`, the UUID alias (Spec 01 U-16), the shared API layer and the type generation. | Everything |
-| BL-2 | All tracked contracts are Provisional, `contract-state.json` holds `null`, and `check --require-agreed` cannot pass. | Authorization of any batch |
-| BL-3 | JD-1 is decided for synthetic data. Contract approval is pending. | The persistence batch |
-| BL-4 | JD-2 is not confirmed. | The send batch |
-| BL-5 | JD-3 is a working engineering decision that Yehli's PR #16 review supports. The contract approvals remain. | The history endpoint and the frontend composition |
-| BL-6 | JD-5 is accepted by Maor for synthetic V1. The credential contract approval remains. | Integration. Work with fakes continues. |
+| BL-2 | The tracked contracts are `Agreed` (2026-12-22), but `contract-state.json` holds `null` hashes until a developer records them after review, so `check --require-agreed` cannot pass. | Authorization of any batch |
+| BL-3 | JD-1 is decided for synthetic data and carried by the Agreed contract. Research approval (RD-2) is needed before real data, and spec synchronization is pending. | The persistence batch |
+| BL-4 | JD-2 is carried by the Agreed `runtime-activity-context.md` (open decision 3). The ordering tests of Batch 3 stay a completion gate, and the analysis treatment (RD-1) is open. | The send batch |
+| BL-5 | JD-3 is carried by the Agreed `shared-conventions.md` (decision 10) and `runtime-activity-context.md`. The history endpoint path is a design decision of this spec, and OpenAPI is authoritative once it is built. | The history endpoint and the frontend composition |
+| BL-6 | JD-5 is carried for synthetic V1 by the Agreed `participant-entry-and-assignment.md` (open decision 1) and `shared-conventions.md` decision 10. Production access stays open. | Integration. Work with fakes continues. |
 | BL-7 | The real `get_activity_context` and `identify_participant` do not exist. | The integration checkpoint only |
 | BL-8 | Mandatory peer review of persistence, enforcement and the schema. | Merging |
 | BL-9 | The integration plan and the central coordination do not exist. | Starting any batch |

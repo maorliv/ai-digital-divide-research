@@ -3,11 +3,41 @@
     "runtime"
   ],
   "contracts": {
-    "experiment-definition-access": null,
-    "participant-entry-and-assignment": null,
-    "runtime-activity-context": null,
-    "runtime-results-access": null,
-    "shared-conventions": null
+    "experiment-definition-access": "8e44c475e946993064f30c024c42197a2608f00d15ad511d70ef90ec47b7420f",
+    "participant-entry-and-assignment": "add9b46ede7d8889ccc3d1ad23d5f6349e9bfee2a7b9468df54ecd1a6365d0d5",
+    "runtime-activity-context": "6e21f9b199612d00a85be08cff446539bb70320e98b8e54fe873b628206328cc",
+    "runtime-results-access": "a28b84c67aa5c1875a054b9bbfff1a488571fbff71cec7b93d6f284352dbefda",
+    "shared-conventions": "a65a356df5222b095982586d1579ef5430dccff62211bb54f641e84910b0544c"
   },
-  "steering_hash": null
+  "steering_hash": "cabbffac812ad28a5823ca9ec26c3fafe9841292eb87b119fea07ebb951d9e1c",
+  "reviewed": {
+    "steering_files": {
+      ".kiro/steering/development-workflow.md": "422408b8836a653dcd4ecf85492bf9eb48247781c8ee89980e7b7d536f16db8b",
+      ".kiro/steering/product.md": "f9328af1a0b9149942913fa0bb9f806acfd4b2c821b241cf3ce589b97be55dca",
+      ".kiro/steering/research-guardrails.md": "38511de1443c887d0b931987d5200938d386355d53fc8d37c3966e32b91e92ca",
+      ".kiro/steering/structure.md": "5b39d04884cee13b944188e23c5a8be1456745acfa6e296b2a6f8b73e32ddee4",
+      ".kiro/steering/tech.md": "ac8ea0afa59ef0a5e330d23f9f3f2d37fc48f7fb95f289520bdebca8406729a7",
+      ".kiro/steering/ui-ux-guidelines.md": "1cec576718a2848c2c63749553f8775e2f29f70ddec8ec353e0b1fd668a9d605",
+      "AGENTS.md": "d162ae0529ee9b28902b998ea56e1d8731372f09e7a64be1e43737808af73eb4",
+      "contracts/README.md": "0b61967e2e1957fc3c78456cf77f521dd72595a6b8ce6045ff312995b133b687",
+      "docs/release-scope.md": "8d5b214b1b3cbbbc1252218aa21f59d2c98ac79d8d2ce2cd7665f740b4971bf8"
+    },
+    "blobs": {
+      ".kiro/steering/development-workflow.md": "bca954e16a871f2c5e4cc658c85555d7f2a0ef01",
+      ".kiro/steering/product.md": "6d88766cf2cdc09a8895a75acace4384224fcb59",
+      ".kiro/steering/research-guardrails.md": "a76bf9a18740ef399dc6771aa3d6dbdf038c2e8e",
+      ".kiro/steering/structure.md": "f21ba7815037a64f153710e06a56c51b438d81ca",
+      ".kiro/steering/tech.md": "73ca5e48f03f7d50c0239998886d345d954d4719",
+      ".kiro/steering/ui-ux-guidelines.md": "af23a050a41e44158589edf40e019fb17e26b916",
+      "AGENTS.md": "58908a93180faf76d974f18d7458e8b6e9e89084",
+      "contracts/README.md": "9075fea94a206377cfdf9f884661e2fb3aaa7fac",
+      "contracts/experiment-definition-access.md": "65d7f29f6d95b423e0f47d5aa6f4c597863efa62",
+      "contracts/participant-entry-and-assignment.md": "509e4634910dc2f8c322b162a06470add576e1d5",
+      "contracts/runtime-activity-context.md": "9f082b725e66d1e97a2258b519ae9e23849f30de",
+      "contracts/runtime-results-access.md": "c693575bce068bc0a5f4b7f926762ac9bb0ac954",
+      "contracts/shared-conventions.md": "56d75f8685f1ce0bb4175354c840b363c5b5693a",
+      "docs/release-scope.md": "9977117a12bdcb2322fbcc29adc12381fc0b1129"
+    },
+    "via": "initial"
+  }
 }

@@ -97,6 +97,8 @@ Avoid unrelated refactoring or edits to other modules. Do not rely on the agent'
 
 This applies to behavioral changes, not cosmetic edits in related files.
 
+**Approval forms (proposed, pending joint approval).** A required approval is either a GitHub approving review by the developer who did not open the pull request, or a verbal approval that the other developer explicitly reports. A verbal approval counts only when recorded as a pull request comment that names the approver, the reporting developer, a UTC timestamp, the pull request number and the exact approved head commit. It never derives from an ambiguous statement, it lapses when the head changes, and it never replaces a review the tooling must not fabricate. The mechanism is in `docs/integration-plan.md` Section 7.1. Merging stays a manual act.
+
 **Independent merging** is permitted only when the change does not fall into any mandatory peer review category above, is confined to the developer's assigned module or feature, all applicable local and CI checks pass, and there is no unresolved uncertainty regarding its impact on other modules. Cosmetic changes, isolated internal refactoring, and genuinely low-risk changes confined to one module may qualify.
 
 When risk or cross-module impact is uncertain, default to peer review.

@@ -48,3 +48,6 @@ tmp/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local scratch state of the implementation workflow (never committed)
+.agents/

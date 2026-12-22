@@ -1,0 +1,5 @@
+{
+  "_comment": "Public GitHub logins only, as named in docs/integration-plan.md Section 7.4 and 7.5. No credentials. Each developer runs the workflow with their own gh login.",
+  "Maor": {"github": "maorliv"},
+  "Yehli": {"github": "yali4343"}
+}

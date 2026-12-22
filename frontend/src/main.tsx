@@ -1,0 +1,17 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+
+import { App } from './app/App.tsx';
+import { appRoutes } from './app/routes.tsx';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error('Root element #root is missing from index.html');
+}
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <App router={createBrowserRouter(appRoutes)} />
+  </StrictMode>,
+);

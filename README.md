@@ -1,7 +1,6 @@
 # AI Divide Research Platform
 
 Research experiment platform (FastAPI backend, React frontend). V1 uses synthetic data only.
-The frontend setup is added by its own node.
 
 ## Backend setup
 
@@ -44,3 +43,45 @@ uv run alembic upgrade head
 ```
 
 Keep exactly one head on `main`; `scripts/check_single_head.py` fails otherwise.
+
+## Frontend setup
+
+Requires Node.js 24 (`frontend/.nvmrc`) with npm 11 or later.
+
+```powershell
+cd frontend
+npm ci
+```
+
+## Frontend run
+
+```powershell
+cd frontend
+npm run dev
+```
+
+## Frontend test and checks
+
+```powershell
+cd frontend
+npm test
+npm run lint
+npm run format:check
+npm run typecheck
+```
+
+`npm run dev` forwards `/api` to the backend at `http://127.0.0.1:8000`.
+
+## Generated API types
+
+The frontend types in `frontend/src/shared/api/generated/` come from the backend OpenAPI
+document and are never edited by hand. Regenerate them, and commit the result, whenever the
+HTTP API changes. The command needs uv but no running backend or database.
+
+```powershell
+cd frontend
+npm run gen:api
+```
+
+It writes `openapi.json` through `backend/scripts/export_openapi.py` and then `schema.ts`
+with `openapi-typescript`. A second run on the same backend produces no diff.

@@ -1,0 +1,31 @@
+[project]
+name = "ai-divide-backend"
+version = "0.1.0"
+description = "AI Divide Research Platform backend"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "pydantic-settings",
+    "sqlalchemy",
+    "alembic",
+    "psycopg[binary]",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

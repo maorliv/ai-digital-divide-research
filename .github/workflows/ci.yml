@@ -52,3 +52,91 @@ jobs:
         run: uv run alembic upgrade head
       - name: Pytest
         run: uv run pytest
+
+  markdown-changed:
+    name: Markdown lint (changed files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # HEAD is the pull request merge commit; HEAD^1 is the base it merges into.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          # markdownlint-cli2 0.25 requires Node 22 or later.
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint Markdown files added or changed by this pull request
+        run: |
+          mapfile -d '' changed < <(git diff -z --name-only --diff-filter=d HEAD^1 HEAD -- '*.md')
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "No Markdown files added or changed."
+            exit 0
+          fi
+          printf '%s\n' "${changed[@]}"
+          # A leading ":" makes markdownlint-cli2 treat each argument as a literal path.
+          npx markdownlint-cli2 --no-globs "${changed[@]/#/:}"
+
+  markdown-repository:
+    name: Markdown lint (repository, report only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Report repository-wide Markdown findings
+        # Report only: known findings in untouched files must not block unrelated work.
+        run: |
+          set +e
+          npm run lint:md > lint-md.txt 2>&1
+          code=$?
+          cat lint-md.txt
+          {
+            echo "## Repository-wide Markdown lint (report only)"
+            echo
+            echo "\`npm run lint:md\` exit code: $code"
+            echo
+            echo '```text'
+            cat lint-md.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+  contract-sync:
+    name: Contract sync check and script tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+      - name: Contract sync check
+        # Exit 0 (synchronized) and 1 (valid, not synchronized) pass.
+        # Exit 2 (invalid metadata, I/O or usage error) and 3 (internal error) fail.
+        run: |
+          set +e
+          python scripts/contract_sync.py check > contract-sync.txt 2>&1
+          code=$?
+          cat contract-sync.txt
+          {
+            echo "## Contract sync check"
+            echo
+            echo "\`python scripts/contract_sync.py check\` exit code: $code"
+            echo
+            echo '```text'
+            cat contract-sync.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0|1) exit 0 ;;
+            *) echo "::error::contract_sync.py check exited with $code"; exit "$code" ;;
+          esac
+      - name: Script unit tests
+        run: python -m unittest discover -s scripts/tests

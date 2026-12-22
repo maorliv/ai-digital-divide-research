@@ -1,4 +1,3 @@
-import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
@@ -8,8 +7,7 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.orm import Session
 
 from app.core.clock import FixedClock
-
-DEFAULT_TEST_URL = "postgresql+psycopg://ai_divide:change-me@localhost:5432/ai_divide_test"
+from tests.db_url import resolve_test_database_url
 
 
 def _ensure_database(url: str) -> None:
@@ -26,7 +24,7 @@ def _ensure_database(url: str) -> None:
 
 @pytest.fixture(scope="session")
 def test_database_url() -> str:
-    url = os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_URL)
+    url = resolve_test_database_url()
     _ensure_database(url)
     return url
 

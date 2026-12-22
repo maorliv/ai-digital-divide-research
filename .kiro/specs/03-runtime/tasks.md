@@ -81,22 +81,22 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
 
 ## Tasks
 
-- [ ] 1. Batch 1: Runtime schema, constraints and migration
+- [x] 1. Batch 1: Runtime schema, constraints and migration
   - Deliverable: the persistent model for participation, activity progress, submissions and submission interruptions with the constraints that enforce state, timing and uniqueness rules, plus the Alembic migration and the DTOs and fakes the next batches use. This is the module's part of the coordinated shared-foundation initial-models batch.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Joint approval of the identifier type. Contract-conforming fakes for `participants` and `experiments`.
   - Verification: raw-SQL constraint tests on real PostgreSQL, migration apply with one head.
   - Completion: each invalid raw insert or update is rejected by the database, and the module imports no other module's tables.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, research data persistence, time measurement).
-  - [ ] 1.1 Define the models and migration
+  - [x] 1.1 Define the models and migration
     - Tables: `participation` (`participant_id` unique, `experiment_id`, `path_id`, `definition_ref` from the lock result, `locked_at`, nullable `session_finished_at`), `activity_progress` (`activity_id` and `position` unique per participation, `task_id`, `task_variant_id`, `condition_id`, `ai_access_allowed`, `state`, `started_at`, `ended_at`, `duration_ms`, placeholder `partial_output` columns), `submission` (unique link to the activity row, unique `(participant_id, activity_id)` pair, `raw_output`, `submitted_at`, `idempotency_key`, `content_sha256`) and `submission_interruption` (no answer content). Timestamps are `timestamptz` UTC and durations are whole milliseconds in `_ms` fields. Only `participant_id` identifies a participant. Registered in `db_models.py` with one migration head.
     - _Requirements: 1.9, 3.4, 4.7, 6.12, 11.1, 11.4, 11.5_
     - _Design: Data Models, Representation of experienced configuration, PA-1_
-  - [ ] 1.2 Add the state and timing constraints and test them with raw SQL
+  - [x] 1.2 Add the state and timing constraints and test them with raw SQL
     - `CHECK` on the six states. `in_progress` and later states require `started_at`. `completed` requires `ended_at` and `duration_ms`. `duration_ms` is not negative, `ended_at` is not before `started_at`, and `session_finished_at` is not before `locked_at`. Absent end values stay null and are never defaulted.
     - Tests: each violating insert and update is rejected. A second submission for the same participant and activity is rejected. The at-most-one `in_progress` invariant is verified at service level in Batch 3. Whether a partial unique index backs it is decided in the Batch 1 peer review (design, Activity lifecycle) and this plan does not require one. A `completed` row without a submission, and the reverse, cannot be committed through the module's own functions (tested in Batch 4).
     - _Requirements: 3.14, 6.12, 7.7_
     - _Design: Data Models, Check constraints, Persistence obligations_
-  - [ ] 1.3 Provide the DTOs and the contract-conforming fakes
+  - [x] 1.3 Provide the DTOs and the contract-conforming fakes
     - DTOs in `schemas.py` for the cross-module functions and the participant API. Fakes for `participants` and `experiments` use the real DTO shapes and named errors from the contracts, including `NoAssignment`, `ParticipantNotFound`, `InvalidCredential`, `PathNotFound`, `DefinitionRefNotFound` and `TaskVariantNotFound`. The injected-collaborator seam (database session, clock, two gateways) is in place.
     - Test: contract tests check DTO fields and error names, so the fakes cannot drift from the contracts.
     - _Design: Injected collaborators, Cross-module service functions_

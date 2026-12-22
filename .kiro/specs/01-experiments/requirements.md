@@ -560,7 +560,7 @@ All items in this group need joint approval of Maor and Yehli unless stated othe
 
 #### D6. Researcher access control in V1
 
-- **Status:** Recommendation. Joint approval (shared infrastructure and routing).
+- **Status:** Recommendation. Joint approval proposed in `docs/decisions.md`, DEC-001 (DG-04). It takes effect when that pull request merges with Yehli's approving review. The missing authorization is `docs/known-gaps.md`, KG-01.
 - **Recommendation:** No login in V1, because `docs/release-scope.md` defers production authentication (`docs/open-decisions.md`, XD-13). Group researcher endpoints under a distinct researcher route area so server-side authorization can be added later without reshaping them. Report the gap in the V1 known-gaps list.
 - **Rationale:** `tech.md` requires server-side authorization appropriate to the release, and the release scope limits V1 to synthetic-demo needs.
 

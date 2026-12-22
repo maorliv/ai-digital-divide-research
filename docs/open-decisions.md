@@ -31,7 +31,7 @@ Deadline vocabulary: **provisional Design** (a first design with stated assumpti
 | XD-10 | Linkage of records to participant and occurrence | Guarantees stated in the Designs and contracts. Contract approval pending | Maor and Yehli | 02, 03, 04, 05 | Contract approval and the identifier type before the shared foundation |
 | XD-11 | Retention and analysis of unrelated questions and redirects | Established for V1 | Supervisors | 04, 05 | Before the real study |
 | XD-12 | Scope priority under time pressure | Deferral order established. Mobile-plan task and chat priority: working decision recorded in `release-scope.md` (supported in Yehli's PR #16 review), formal approval of the shared document pending | Maor and Yehli | 02, 03, 05, 01 | Release-scope update and the integration plan |
-| XD-13 | Researcher access in V1 | Conditional | Maor and Yehli | 01, 02, 05 | Routing before the shared foundation. Authorization before the real study |
+| XD-13 | Researcher access in V1 | Routing proposed in `docs/decisions.md`, DEC-001 (DG-04), joint approval on merge. Authorization open | Maor and Yehli | 01, 02, 05 | Routing before the shared foundation. Authorization before the real study |
 | XD-14 | Release-scope clauses | Working decisions recorded (AD-1, mobile-plan task, entry-limit deferral), formal approval pending. Research clauses open | Maor and Yehli | 03, 04, 05 | Before final Design |
 
 ## Decisions
@@ -152,6 +152,8 @@ Deadline vocabulary: **provisional Design** (a first design with stated assumpti
 - **Formal approval still required:** both developers, with a coordinated update of `docs/release-scope.md` for any scope change.
 
 ### XD-13. Researcher access in V1
+
+- **Status after DG-04:** `docs/decisions.md`, DEC-001 proposes the routing convention, the shared error shape and the researcher shell for synthetic V1 without login, and `docs/known-gaps.md`, KG-01 records the missing researcher authorization. Both take effect when that pull request merges with Yehli's approving review. Server-side authorization and the ethics procedure remain required before any real participant.
 
 - **Evidence:** Spec 01 D6. Spec 02 OD-15. Spec 05 OD-14, criteria 13.7 and 13.8.
 - **Established developer agreement:** `docs/release-scope.md` defers production authentication. Maor approved no login and a distinct researcher route area locally for restricted synthetic demonstrations (Spec 05). Entry codes are demonstration labels, and missing researcher authorization blocks any real use.

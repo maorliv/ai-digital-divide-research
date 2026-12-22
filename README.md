@@ -25,11 +25,16 @@ uv run uvicorn app.main:app --reload
 ## Seed and reset
 
 Seeding runs the registered module seeders in a fixed order. `reset` deletes all
-application rows and refuses to run unless `APP_ENV` is `development` or `test`.
+application rows and fails closed. It runs only when `APP_ENV` is explicitly set to
+`development` or `test` (there is no default) and the actual database target agrees:
+the host is local, the session database matches `DATABASE_URL`, and the database name
+ends with `_test` for `test` and does not for `development`. Anything else is refused
+before any row is deleted. Normal application startup does not need `APP_ENV`.
 
 ```powershell
 cd backend
 uv run python -m app.core.seeding seed --profile minimum
+$env:APP_ENV = "development"   # required; unset or any other value is refused
 uv run python -m app.core.seeding reset
 ```
 

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Literal
 
 from sqlalchemy import delete
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -24,6 +25,8 @@ MODULE_ORDER: tuple[str, ...] = (
     "monitoring",
 )
 RESET_ALLOWED_ENVS = ("development", "test")
+LOCAL_DB_HOSTS = ("localhost", "127.0.0.1", "::1")
+TEST_DB_SUFFIX = "_test"
 
 Seeder = Callable[[Session, Profile], None]
 _registry: dict[str, Seeder] = {}
@@ -50,16 +53,41 @@ def run_seed(session: Session, profile: Profile) -> list[str]:
     return ran
 
 
+def _check_reset_target(session: Session, settings: Settings) -> None:
+    """Fail closed unless APP_ENV and the actual database target agree and are local."""
+    env = settings.app_env
+    if env not in RESET_ALLOWED_ENVS:
+        raise ResetRefusedError(
+            f"Reset requires APP_ENV to be explicitly set to one of "
+            f"{', '.join(RESET_ALLOWED_ENVS)} (APP_ENV={env})"
+        )
+    bound = session.get_bind().url
+    configured = make_url(settings.database_url)
+    if (bound.host, bound.port, bound.database) != (
+        configured.host,
+        configured.port,
+        configured.database,
+    ):
+        raise ResetRefusedError("Reset refused: session database differs from DATABASE_URL")
+    if bound.host not in LOCAL_DB_HOSTS:
+        raise ResetRefusedError(f"Reset refused: database host {bound.host!r} is not local")
+    name = bound.database or ""
+    if not name:
+        raise ResetRefusedError("Reset refused: database name is missing")
+    is_test_db = name.endswith(TEST_DB_SUFFIX)
+    if (env == "test") != is_test_db:
+        raise ResetRefusedError(
+            f"Reset refused: database {name!r} is inconsistent with APP_ENV={env} "
+            f"(test databases must end with {TEST_DB_SUFFIX!r}, development ones must not)"
+        )
+
+
 def run_reset(session: Session, settings: Settings | None = None) -> None:
     """Delete all rows from application tables. Development and test databases only."""
     from app.db_models import Base
 
     settings = settings or get_settings()
-    if settings.app_env not in RESET_ALLOWED_ENVS:
-        raise ResetRefusedError(
-            f"Reset is limited to {', '.join(RESET_ALLOWED_ENVS)} databases "
-            f"(APP_ENV={settings.app_env})"
-        )
+    _check_reset_target(session, settings)
     for table in reversed(Base.metadata.sorted_tables):
         session.execute(delete(table))
     session.commit()

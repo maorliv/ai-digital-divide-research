@@ -1,6 +1,6 @@
 # Contracts: Ownership, Approval and Spec Synchronization
 
-**Status:** Proposed process, pending Yehli's approval. Items marked *provisional* may change after joint review.
+**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective when it merges with Yehli's approving GitHub review. Changes follow the same joint approval.
 
 Minimum content of a contract is defined in `structure.md`. This file defines who owns and approves contracts, how their state is tracked, and how specs stay synchronized with them. It does not repeat contract content.
 
@@ -13,14 +13,14 @@ Minimum content of a contract is defined in `structure.md`. This file defines wh
 
 ## Header format
 
-```
+```text
 **Status:** Provisional | Agreed (YYYY-MM-DD, approvers)
 **Owner:** `module` (or Joint)
 **Consumers:** `module` (optional purpose), `module` (optional purpose)   (or: all modules)
 **V1 scope:** ... (optional)
 ```
 
-Consumer modules are the backticked names on the `Consumers` line. Text in parentheses is for readers only. The header is the text before the first `## ` heading. It must contain exactly one `Status`, one `Owner` and one `Consumers` line. `Owner: Joint` and `Consumers: all modules` are used together, and only by `shared-conventions`, which must use them. The script rejects both a different contract using them and `shared-conventions` using anything else.
+Consumer modules are the backticked names on the `Consumers` line. Text in parentheses is for readers only. The header is the text before the first second-level heading (a line starting with `##` and a space). It must contain exactly one `Status`, one `Owner` and one `Consumers` line. `Owner: Joint` and `Consumers: all modules` are used together, and only by `shared-conventions`, which must use them. The script rejects both a different contract using them and `shared-conventions` using anything else.
 
 ## Contract status (approval)
 
@@ -125,7 +125,7 @@ The hook also stores what it announced in that file. Without `owned_specs` it pr
 `scripts/contract_sync.py` (Python standard library only; no network or AI). The core never runs Git. `scripts/contract_git.py` is an optional helper that stores and reads Git blobs for baselines; set `CONTRACT_SYNC_NO_GIT=1` to switch it off. Run `python scripts/contract_sync.py <command> [--root PATH]`.
 
 | Command | Effect |
-|---|---|
+| --- | --- |
 | `check [--spec NAME] [--require-agreed]` | Read-only. Validates all metadata and reports stale or unsynchronized specs. |
 | `init SPEC --modules a,b` | Creates `contract-state.json` with every derived entry `null`. Never overwrites, including when two runs race. |
 | `record SPEC --approved-by NAME [--contract NAME=HASH ...] [--steering HASH] [--remove-obsolete NAME ...] [--manual REASON] [--tests CMD \| --no-tests REASON] [--tests-timeout S]` | Records the given hashes after review and removes the named obsolete entries, in one atomic write, and stores Git baselines when Git is available. Refuses, and writes nothing, when any metadata is invalid, a hash is malformed or no longer current, a contract is not tracked, a named entry is not obsolete, the gate in rule 4 is not met, or the tests fail. At least one target is required. |
@@ -140,6 +140,6 @@ Errors (exit 2): a missing mandatory file; an invalid contract header; an Owner-
 
 Tests use synthetic specs built in temporary directories, and temporary Git repositories for the baseline tests (skipped without Git): `python -m unittest discover -s scripts/tests`.
 
-### Status of the mechanism (provisional)
+### Status of the mechanism
 
-Implemented and tested locally. Not yet reviewed by Yehli or merged; the rules above, the Skill and the hook are shared process changes that need his approval. Known limits: the approver is not authenticated or stored; a write is not locked against a concurrent `record` on the same spec; `init` needs a file system that supports hard links; a spec can narrow its own `modules` by editing its file; blobs that were never committed can be pruned by `git gc` (the next review is then a full review); automatic activation is a prompt to the agent, not a guarantee, and `/impact-analysis` is the fallback. Not decided: Git hooks, CI, and a switch from `unittest` to `pytest`. Adding `scripts/` to `structure.md` is a shared-steering change that needs Yehli's approval.
+Implemented, tested and approved together with the rules above, the Skill and the hook (UD-18). Known limits: the approver is not authenticated or stored; a write is not locked against a concurrent `record` on the same spec; `init` needs a file system that supports hard links; a spec can narrow its own `modules` by editing its file; blobs that were never committed can be pruned by `git gc` (the next review is then a full review); automatic activation is a prompt to the agent, not a guarantee, and `/impact-analysis` is the fallback. CI use is defined in `docs/integration-plan.md`, Section 4.5: `check` runs on every pull request, exit 0 and 1 pass, exit 2 and 3 fail, and `--require-agreed` stays the authorization gate. Not decided: Git hooks and a switch from `unittest` to `pytest`. `scripts/` is listed in `structure.md`.

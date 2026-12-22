@@ -2,6 +2,8 @@
 
 This document defines the active release target, what is in scope, what is deferred, and the conditions for completion. It is not a task plan, design spec, or research protocol.
 
+**Status:** Approved by Maor and Yehli on 2026-12-22 in the governance approval pull request (UD-17, UD-18), effective when it merges with Yehli's approving GitHub review. This covers the active V1 scope, the mandatory interactive mobile-plan task, the chat-first trade-off, the deferral list including AD-1 and the entry-attempt limit, and the spec ownership. No historical delegation is recorded or relied on: decisions recorded earlier as working decisions by Maor take effect through this joint approval.
+
 **Planned status and implemented status are distinct.** Do not treat items listed here as implemented until they have been merged, verified, and confirmed.
 
 ---
@@ -30,7 +32,7 @@ All minimum scope plus:
 - Mocked chat interface for the AI condition, with condition-dependent availability enforced
 - Persist and display relevant chat interaction records
 - Enforce no-AI access restrictions in no-AI conditions
-- Interactive mobile-plan task as a mandatory deliverable: configurable offers, interactive offer details, and a polished visual presentation (working engineering decision by Maor, supported as engineering direction in Yehli's PR #16 review; approval of this shared document by both developers pending)
+- Interactive mobile-plan task as a mandatory deliverable: configurable offers, interactive offer details, and a polished visual presentation (approved by both developers with this document)
 
 The mocked chat with its history and the mobile-plan task are both committed Full V1 targets. If time pressure forces a trade-off, the mocked chat and its history keep priority, and the polish of the mobile-plan task is trimmed before the task itself.
 
@@ -90,10 +92,10 @@ Apply pilot findings, validate the study workflow, and prepare the main experime
 
 The following work split was proposed and approved in planning. It belongs in future specs, contracts, and the integration plan — not as permanent steering. Included here as a planning reference only.
 
-**Spec ownership (proposed, pending Yehli's confirmation):**
+**Spec ownership (confirmed by both developers; Yehli's PR #18 review):**
 
 | Spec | Topic | Module | Lead |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 01 | Experiment definition | `experiments` | Maor |
 | 02 | Participant management and assignment | `participants` | Maor |
 | 03 | Experiment runtime | `runtime` | Yehli |
@@ -111,4 +113,4 @@ Each spec covers a vertical slice: UI, backend, data, and tests as relevant.
 - 03 → 05: submissions, timing, and state
 - 04 → 05: AI interaction records
 
-The proposed ownership assignment requires Yehli's confirmation before it becomes binding. Provisional and exploratory specification design may proceed with explicitly documented assumptions. Parallel implementation requires confirmed ownership, reviewed specifications, agreed contracts, an integration plan, and the necessary shared foundations, following the sequence in `development-workflow.md`.
+The ownership assignment is binding. A single node may be executed by the other developer only through the handoff procedure of `docs/integration-plan.md`, Section 7.2, and ownership never moves through a handoff. Parallel implementation requires confirmed ownership, reviewed specifications, agreed contracts, an integration plan, and the necessary shared foundations, following the sequence in `development-workflow.md`.

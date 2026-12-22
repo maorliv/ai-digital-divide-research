@@ -6,7 +6,15 @@ foreign keys: runtime never reads or writes those modules' tables.
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -14,9 +22,19 @@ from app.core.ids import EntityId, new_id
 
 UtcDateTime = DateTime(timezone=True)
 
+# The six-state set is stored in full although V1 reaches only the first three (design,
+# Activity lifecycle).
+ACTIVITY_STATES = ("not_started", "in_progress", "completed", "timed_out", "incomplete", "failed")
+_STATE_LIST = ", ".join(f"'{s}'" for s in ACTIVITY_STATES)
+
 
 class Participation(Base):
     __tablename__ = "participation"
+    __table_args__ = (
+        CheckConstraint(
+            "session_finished_at >= locked_at", name="session_finished_not_before_locked"
+        ),
+    )
 
     id: Mapped[EntityId] = mapped_column(primary_key=True, default=new_id)
     # The only participant-identifying value runtime stores (Requirement 1.9).
@@ -38,6 +56,16 @@ class ActivityProgress(Base):
         UniqueConstraint(
             "participation_id", "position", name="uq_activity_progress_participation_position"
         ),
+        CheckConstraint(f"state IN ({_STATE_LIST})", name="state_valid"),
+        CheckConstraint(
+            "state = 'not_started' OR started_at IS NOT NULL", name="started_requires_started_at"
+        ),
+        CheckConstraint(
+            "state <> 'completed' OR (ended_at IS NOT NULL AND duration_ms IS NOT NULL)",
+            name="completed_requires_end",
+        ),
+        CheckConstraint("duration_ms >= 0", name="duration_not_negative"),
+        CheckConstraint("ended_at >= started_at", name="ended_not_before_started"),
     )
 
     id: Mapped[EntityId] = mapped_column(primary_key=True, default=new_id)

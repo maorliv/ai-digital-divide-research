@@ -21,6 +21,30 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
+## Seed and reset
+
+Seeding runs the registered module seeders in a fixed order. `reset` deletes all
+application rows and fails closed. Before any row is deleted it requires all of the
+following and refuses otherwise:
+
+- `APP_ENV` is explicitly `development` or `test`. There is no default.
+- `DATABASE_URL` names an allowlisted target: host `localhost`, `127.0.0.1` or `::1`,
+  port `5432`, and database `ai_divide` for `development` or `ai_divide_test` for `test`
+  (the `compose.yaml` and CI databases). Any other database, local or not, is refused.
+- `DATABASE_URL` has no query parameters, and none of `PGHOST`, `PGHOSTADDR`, `PGPORT`,
+  `PGDATABASE`, `PGSERVICE`, `PGSERVICEFILE` or `PGOPTIONS` is set, because they can
+  redirect the connection.
+- The session connects to that same URL, and the server reports the expected database.
+
+Normal application startup does not need `APP_ENV`.
+
+```powershell
+cd backend
+uv run python -m app.core.seeding seed --profile minimum
+$env:APP_ENV = "development"   # required; unset or any other value is refused
+uv run python -m app.core.seeding reset
+```
+
 ## Test and checks
 
 The tests need the PostgreSQL service from `compose.yaml`. They use the database

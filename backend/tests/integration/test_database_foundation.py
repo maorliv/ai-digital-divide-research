@@ -1,5 +1,6 @@
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 
@@ -11,4 +12,4 @@ def test_postgres_connection_and_empty_migration(db_connection, db_session, cloc
     cfg.attributes["connection"] = db_connection
     command.upgrade(cfg, "head")
     version = db_connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert version == "0001"
+    assert version == ScriptDirectory.from_config(cfg).get_current_head()

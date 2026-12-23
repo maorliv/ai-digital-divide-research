@@ -61,7 +61,16 @@ def test_a_draft_experiment_without_tasks_is_valid(client):
     experiment_id = create_experiment(client)
     detail = client.get(f"{BASE}/experiments/{experiment_id}").json()
     assert detail["tasks"] == []
-    assert set(detail) == {"id", "name", "frozen", "updated_at", "conditions", "tasks"}
+    assert set(detail) == {
+        "id",
+        "name",
+        "frozen",
+        "updated_at",
+        "conditions",
+        "tasks",
+        "paths",
+        "summary",
+    }
 
 
 @pytest.mark.parametrize("name", ["", "   ", "\n\t "])

@@ -1,8 +1,6 @@
 """Researcher reads and response builders for experiments, tasks and variants.
 
-Paths are outside this batch. The detail read here issues a fixed number of queries and does
-not yet use the shared snapshot algorithm of `definition.py`; that arrives with the path
-batches, which add the data that needs a consistent view.
+The researcher detail is built from the shared snapshot algorithm of `definition.py`.
 """
 
 import logging
@@ -12,7 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.ids import EntityId
-from app.modules.experiments.errors import ExperimentNotFound, StoredContentInvalid
+from app.modules.experiments.definition import PathData, VariantData, read_definition
+from app.modules.experiments.errors import StoredContentInvalid
 from app.modules.experiments.models import (
     Activity,
     Condition,
@@ -24,6 +23,7 @@ from app.modules.experiments.models import (
 from app.modules.experiments.path_rules import (
     ActivitySnapshot,
     DefinitionSnapshot,
+    PathIssue,
     PathSnapshot,
     VariantSnapshot,
     evaluate_path,
@@ -36,6 +36,7 @@ from app.modules.experiments.schemas import (
     ExperimentSummary,
     PathIssueOut,
     PathOut,
+    PathSummary,
     TaskOut,
     TaskWithVariants,
     VariantOut,
@@ -66,7 +67,7 @@ def task_out(task: Task) -> TaskOut:
     )
 
 
-def variant_out(task_type: str, variant: TaskVariant) -> VariantOut:
+def variant_out(task_type: str, variant: TaskVariant | VariantData) -> VariantOut:
     spec = TASK_TYPES[task_type]
     try:
         content = spec.content_model.model_validate(variant.content)
@@ -99,26 +100,15 @@ def list_experiments(db: Session) -> list[ExperimentSummary]:
 
 
 def read_experiment_detail(db: Session, experiment_id: EntityId) -> ExperimentDetail:
-    experiment = db.get(Experiment, experiment_id, populate_existing=True)
-    if experiment is None:
-        raise ExperimentNotFound
-    conditions = db.scalars(
-        select(Condition).where(Condition.experiment_id == experiment_id).order_by(Condition.key)
-    ).all()
-    tasks = db.scalars(
-        select(Task)
-        .where(Task.experiment_id == experiment_id)
-        .order_by(Task.created_at, Task.id)
-        .execution_options(populate_existing=True)
-    ).all()
-    variants = db.scalars(
-        select(TaskVariant)
-        .where(TaskVariant.experiment_id == experiment_id)
-        .order_by(TaskVariant.created_at, TaskVariant.id)
-        .execution_options(populate_existing=True)
-    ).all()
+    """The researcher detail, built from one accepted snapshot of `read_definition` alone."""
+    snapshot = read_definition(db, experiment_id)
+    rules = snapshot.rules_snapshot()
+    paths = [_path_out(experiment_id, p, evaluate_path(rules, p.id)) for p in snapshot.paths]
     return ExperimentDetail(
-        **experiment_summary(experiment).model_dump(),
+        id=snapshot.experiment_id,
+        name=snapshot.name,
+        frozen=snapshot.frozen,
+        updated_at=snapshot.updated_at,
         conditions=[
             ConditionOut(
                 id=c.id,
@@ -126,14 +116,51 @@ def read_experiment_detail(db: Session, experiment_id: EntityId) -> ExperimentDe
                 display_name=c.display_name,
                 ai_access_allowed=c.ai_access_allowed,
             )
-            for c in conditions
+            for c in snapshot.conditions
         ],
         tasks=[
             TaskWithVariants(
-                **task_out(task).model_dump(),
-                variants=[variant_out(task.task_type, v) for v in variants if v.task_id == task.id],
+                id=t.id,
+                experiment_id=experiment_id,
+                name=t.name,
+                description=t.description,
+                task_type=t.task_type,
+                version=t.version,
+                updated_at=t.updated_at,
+                variants=[
+                    variant_out(t.task_type, v) for v in snapshot.variants if v.task_id == t.id
+                ],
             )
-            for task in tasks
+            for t in snapshot.tasks
+        ],
+        paths=paths,
+        summary=PathSummary(
+            path_count=len(paths),
+            assignable_path_count=sum(1 for p in paths if p.assignable),
+        ),
+    )
+
+
+def _path_out(experiment_id: EntityId, path: PathData, issues: list[PathIssue]) -> PathOut:
+    return PathOut(
+        id=path.id,
+        experiment_id=experiment_id,
+        name=path.name,
+        version=path.version,
+        updated_at=path.updated_at,
+        activities=[
+            ActivityOut(
+                activity_id=a.id,
+                position=a.position,
+                task_variant_id=a.task_variant_id,
+                condition_id=a.condition_id,
+            )
+            for a in path.activities
+        ],
+        assignable=is_assignable(issues),
+        issues=[
+            PathIssueOut(code=i.code, activity_id=i.activity_id, position=i.position)
+            for i in issues
         ],
     )
 

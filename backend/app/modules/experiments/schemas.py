@@ -151,11 +151,6 @@ class TaskWithVariants(TaskOut):
     variants: list[VariantOut]
 
 
-class ExperimentDetail(ExperimentSummary):
-    conditions: list[ConditionOut]
-    tasks: list[TaskWithVariants]
-
-
 class PathCreate(_Request):
     name: CleanName
 
@@ -194,3 +189,15 @@ class PathOut(BaseModel):
     activities: list[ActivityOut]
     assignable: bool
     issues: list[PathIssueOut]
+
+
+class PathSummary(BaseModel):
+    path_count: int
+    assignable_path_count: int
+
+
+class ExperimentDetail(ExperimentSummary):
+    conditions: list[ConditionOut]
+    tasks: list[TaskWithVariants]
+    paths: list[PathOut]
+    summary: PathSummary

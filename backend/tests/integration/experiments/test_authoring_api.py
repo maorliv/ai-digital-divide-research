@@ -109,7 +109,12 @@ def test_missing_experiment_is_a_404_with_a_code(client):
 
 
 def test_the_router_has_no_duplicate_or_delete_route():
-    routes = [r for r in researcher_router.routes if isinstance(r, APIRoute)]
+    # Authoring routes only: the participants module owns the unassign route (Spec 02).
+    routes = [
+        r
+        for r in researcher_router.routes
+        if isinstance(r, APIRoute) and "/participants/" not in r.path
+    ]
     assert not [r for r in routes if "DELETE" in r.methods]
     assert not [r for r in routes if "duplicate" in r.path]
 

@@ -226,3 +226,8 @@ class AssignabilityResult(BaseModel):
     assignable: bool
     experiment_id: EntityId | None = None
     reason_code: str | None = None
+
+
+class AssignmentCommitResult(BaseModel):
+    experiment_id: EntityId
+    definition_ref: EntityId

@@ -9,16 +9,14 @@ import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-import psycopg.errors
-from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
 from app.core.ids import EntityId, new_id
 from app.modules.experiments import queries
 from app.modules.experiments.errors import (
-    ExperimentBusy,
     ExperimentFrozen,
     ExperimentNotFound,
     PathNotFound,
@@ -26,6 +24,7 @@ from app.modules.experiments.errors import (
     TaskVariantNotFound,
     field_validation_error,
 )
+from app.modules.experiments.locking import LOCK_TIMEOUT, lock_experiment
 from app.modules.experiments.models import (
     Activity,
     Condition,
@@ -43,8 +42,6 @@ from app.modules.experiments.schemas import (
     VariantCreate,
     VariantUpdate,
 )
-
-LOCK_TIMEOUT = "5s"
 
 # Hebrew display names of the two fixed conditions (key, flag, name).
 CONDITIONS = (
@@ -69,18 +66,7 @@ def editable_experiment(db: Session, experiment_id: EntityId, clock: Clock) -> I
     The frozen check precedes all service-level validation. The change itself runs in the
     caller's `with` block. When it raises, nothing is bumped and the route rolls back.
     """
-    try:
-        db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
-        experiment = db.execute(
-            select(Experiment)
-            .where(Experiment.id == experiment_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).scalar_one_or_none()
-    except OperationalError as exc:
-        if isinstance(exc.orig, psycopg.errors.LockNotAvailable):
-            raise ExperimentBusy from None
-        raise
+    experiment = lock_experiment(db, experiment_id, LOCK_TIMEOUT)
     if experiment is None:
         raise ExperimentNotFound
     if experiment.frozen_at is not None:

@@ -154,8 +154,21 @@ def _read_row(db: Session, experiment_id: EntityId) -> _Row:
     return _Row(row.revision, row.frozen_at, row.name, row.updated_at)
 
 
-def _load(db: Session, experiment_id: EntityId, row: _Row) -> ExperimentSnapshot:
-    """Five fixed statements covering every path at once; each is fully materialized."""
+@dataclass(frozen=True)
+class _Rows:
+    conditions: list
+    tasks: list
+    variants: list
+    paths: list
+    activities: list
+
+
+def _fetch(db: Session, experiment_id: EntityId) -> _Rows:
+    """Five fixed statements covering every path at once; each is fully materialized.
+
+    Rows are returned unprocessed: cross-references are resolved only in `_build`, after the
+    pair check, because a torn read can hold a variant whose task was not yet visible.
+    """
     conditions = db.execute(
         select(Condition.id, Condition.key, Condition.display_name, Condition.ai_access_allowed)
         .where(Condition.experiment_id == experiment_id)
@@ -173,7 +186,6 @@ def _load(db: Session, experiment_id: EntityId, row: _Row) -> ExperimentSnapshot
         .where(Task.experiment_id == experiment_id)
         .order_by(Task.created_at, Task.id)
     ).all()
-    task_types = {t.id: t.task_type for t in tasks}
     variants = db.execute(
         select(
             TaskVariant.id,
@@ -210,6 +222,13 @@ def _load(db: Session, experiment_id: EntityId, row: _Row) -> ExperimentSnapshot
         .order_by(Activity.path_id, Activity.position)
     ).all()
 
+    return _Rows(conditions, tasks, variants, paths, activities)
+
+
+def _build(experiment_id: EntityId, row: _Row, rows: _Rows) -> ExperimentSnapshot:
+    conditions, tasks, variants = rows.conditions, rows.tasks, rows.variants
+    paths, activities = rows.paths, rows.activities
+    task_types = {t.id: t.task_type for t in tasks}
     by_path: dict[EntityId, list[ActivityData]] = {}
     for a in activities:
         by_path.setdefault(a.path_id, []).append(
@@ -263,9 +282,9 @@ def read_definition(db: Session, experiment_id: EntityId) -> ExperimentSnapshot:
     """
     for _ in range(MAX_READ_ATTEMPTS):
         first = _read_row(db, experiment_id)
-        snapshot = _load(db, experiment_id, first)
+        rows = _fetch(db, experiment_id)
         if _read_row(db, experiment_id).pair == first.pair:
-            return _require_both_conditions(snapshot)
+            return _require_both_conditions(_build(experiment_id, first, rows))
     raise ExperimentBusy
 
 
@@ -275,4 +294,5 @@ def read_definition_locked(db: Session, experiment_id: EntityId) -> ExperimentSn
     Every writer takes that lock first, so nothing can commit between the statements and no
     pair check is needed.
     """
-    return _require_both_conditions(_load(db, experiment_id, _read_row(db, experiment_id)))
+    row = _read_row(db, experiment_id)
+    return _require_both_conditions(_build(experiment_id, row, _fetch(db, experiment_id)))

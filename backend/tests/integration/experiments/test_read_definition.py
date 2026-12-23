@@ -316,3 +316,24 @@ def test_missing_condition_raises_stored_definition_invalid(reader, factory, see
         w.commit()
     with pytest.raises(StoredDefinitionInvalid):
         definition.read_definition(session, seeded["experiment"])
+
+
+def test_task_and_variant_created_between_tasks_and_variants_queries_retry_cleanly(
+    reader, factory, seeded, clock
+):
+    session, listener = reader
+
+    def add_task_and_variant(w: Session) -> None:
+        task = authoring.create_task(w, seeded["experiment"], TaskCreate(name="משימה ב"), clock)
+        authoring.create_variant(w, task.id, VariantCreate(name="גרסה ב"), clock)
+
+    # Statement 4 is the variants query: the tasks query ran before the write, so the new
+    # variant is visible while its task is not.
+    listener.actions[4] = _write(factory, clock, add_task_and_variant)
+    snapshot = definition.read_definition(session, seeded["experiment"])
+
+    assert listener.count == 14
+    assert len(snapshot.tasks) == 2
+    assert len(snapshot.variants) == 2
+    task_ids = {t.id for t in snapshot.tasks}
+    assert {v.task_id for v in snapshot.variants} <= task_ids

@@ -73,23 +73,23 @@ Concrete task content and wording of any real stimulus need research approval be
 
 ## Tasks
 
-- [ ] 1. Batch 1: Definition schema, constraints and migration
+- [x] 1. Batch 1: Definition schema, constraints and migration
   - Deliverable: the module's persistent model for experiments, conditions, tasks, task variants, paths and activities, with the database constraints that enforce same-experiment references, name uniqueness, the two-condition rule and the frozen-with-reference rule, plus the Alembic migration. This is the module's part of the coordinated shared-foundation initial-models batch and is merged jointly with it.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. U-1 and U-16 are carried by the Agreed contracts.
   - Verification: migration applies on an empty database with exactly one head. Raw-SQL constraint tests pass on real PostgreSQL.
   - Completion: observable in a new session. Each invalid raw insert is rejected by the database, and each valid insert is accepted.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, `definition_ref`).
-  - [ ] 1.1 Define the SQLAlchemy models in `experiments/models.py` and register them in `db_models.py`
+  - [x] 1.1 Define the SQLAlchemy models in `experiments/models.py` and register them in `db_models.py`
     - Entities: `experiments` (`revision`, `frozen_at`, nullable unique `definition_ref`), `conditions`, `tasks` (`task_type`, `name_key`), `task_variants` (typed `content` JSONB, `instructions`, `scenario`), `execution_paths`, `activities` (`position`, nullable variant and condition). Every entity carries `created_at` and `updated_at` as `timestamptz` UTC set from the injectable clock, and the redundant `experiment_id` column on variants and activities.
     - The models hold definition data only. No participant identifier, participant-generated content, execution record, chat response, model name or time limit is stored.
     - _Requirements: 1.5, 5.3, 6.4, 6.5, 6.7, 7.3, 8.7, 11.1, 17.3, 17.5_
     - _Design: Data models, Entity relationships, Definition reference (U-1), Shared UUID alias (U-16)_
-  - [ ] 1.2 Add the constraints and cover them with raw-SQL tests
+  - [x] 1.2 Add the constraints and cover them with raw-SQL tests
     - Composite foreign keys from activities to path, variant and condition of the same experiment, and from variants to their task. Unique `name_key` for tasks and paths per experiment and for variants per task. The condition `CHECK` constraints (key in `ai`, `no_ai`, flag equal to key, one row per key). `CHECK` that `frozen_at` and `definition_ref` are both null or both set. Deferrable unique `(path_id, position)` with `position >= 1`. Task type has no `CHECK`.
     - Tests on real PostgreSQL: an activity pointing at another experiment's variant or condition is rejected (edge case E10, P11). Duplicate names that differ only in case, whitespace or Unicode normalization are rejected, and the same variant name in two tasks is accepted (P12). A third condition, a duplicate key and a mismatched flag are rejected (P20). A reorder inside one transaction does not collide. An experiment row with only one of `frozen_at` and `definition_ref` is rejected.
     - _Requirements: 5.5, 6.9, 6.10, 7.1, 8.2, 8.7, 8.8_
     - _Design: Constraints, P11, P12, P20_
-  - [ ] 1.3 Create the Alembic migration and prove it
+  - [x] 1.3 Create the Alembic migration and prove it
     - One reviewed migration for the tables above with the explicit PostgreSQL types, registered once through `db_models.py`. Rebase on the latest `main` migration head before merge.
     - Tests and checks: apply on an empty database, check exactly one head, and downgrade and upgrade on a development database only.
     - _Design: Migrations and seed data_

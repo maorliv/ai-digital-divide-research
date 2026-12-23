@@ -5,5 +5,6 @@ definitions stay in their owning modules.
 """
 
 from app.core.database import Base
+from app.modules.experiments import models as experiments_models  # noqa: F401
 
 __all__ = ["Base"]

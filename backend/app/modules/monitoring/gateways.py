@@ -82,7 +82,9 @@ def _guarded(snap: ReadSnapshot, op: ProviderOp, *args: Any, **kwargs: Any) -> R
         return NotFound(type(err).__name__)
     except technical as err:
         _log(op, "failed", err)
-        if is_connection_lost(err):
+        # Only a shared session can be poisoned by a lost connection. Per-source providers
+        # own independent transactions, so one failed source must not suppress the others.
+        if snap.db is not None and is_connection_lost(err):
             snap.broken = True
         return Failed("provider_error")
     if getattr(result, "is_partial", False):

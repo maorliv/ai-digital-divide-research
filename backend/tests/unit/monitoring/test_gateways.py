@@ -115,6 +115,22 @@ def test_lost_connection_breaks_snapshot_and_later_reads_skip_provider():
     snap.db.begin_nested.assert_called_once()
 
 
+def test_per_source_lost_connection_does_not_block_independent_provider():
+    def lost(pid):
+        err = OperationalError("SELECT 1", {}, Exception("terminated"))
+        err.connection_invalidated = True
+        raise err
+
+    p = _providers(
+        get_progress=_op(lost),
+        list_submissions=_op(lambda e, p: ["s"]),
+    )
+    snap = _snap(consistency="per_source")
+    assert gateways.get_progress(snap, p, "a") == Failed("provider_error")
+    assert not snap.broken
+    assert gateways.list_submissions(snap, p, "e") == Ok(["s"])
+
+
 def test_non_connection_sql_error_does_not_break_snapshot():
     def bad(db, pid):
         raise OperationalError("SELECT 1", {}, Exception("x"))

@@ -113,7 +113,7 @@ HTTP_MAPPING: dict[type[ExperimentsError], HttpMapping | None] = {
 }
 
 
-def field_validation_error(error_type: str, *field_path: str) -> RequestValidationError:
+def field_validation_error(error_type: str, *field_path: str | int) -> RequestValidationError:
     """A service-level Validation Error in the standard 422 list shape.
 
     Carries the field location and a stable `type` such as `duplicate_name`, never the value.

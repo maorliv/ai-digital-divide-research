@@ -108,10 +108,67 @@ export interface paths {
         patch: operations["update_variant_api_v1_researcher_variants__variant_id__patch"];
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Path */
+        post: operations["create_path_api_v1_researcher_experiments__experiment_id__paths_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/researcher/paths/{path_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Path */
+        put: operations["save_path_api_v1_researcher_paths__path_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityIn */
+        ActivityIn: {
+            /** Activity Id */
+            activity_id?: string | null;
+            /** Task Variant Id */
+            task_variant_id?: string | null;
+            /** Condition Id */
+            condition_id?: string | null;
+        };
+        /** ActivityOut */
+        ActivityOut: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Position */
+            position: number;
+            /** Task Variant Id */
+            task_variant_id: string | null;
+            /** Condition Id */
+            condition_id: string | null;
+        };
         /** ConditionOut */
         ConditionOut: {
             /**
@@ -178,6 +235,55 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** PathCreate */
+        PathCreate: {
+            /** Name */
+            name: string;
+        };
+        /** PathIssueOut */
+        PathIssueOut: {
+            /** Code */
+            code: string;
+            /** Activity Id */
+            activity_id?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** PathOut */
+        PathOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Activities */
+            activities: components["schemas"]["ActivityOut"][];
+            /** Assignable */
+            assignable: boolean;
+            /** Issues */
+            issues: components["schemas"]["PathIssueOut"][];
+        };
+        /** PathSave */
+        PathSave: {
+            /** Name */
+            name: string;
+            /** Activities */
+            activities: components["schemas"]["ActivityIn"][];
         };
         /** PlainTextContent */
         PlainTextContent: {
@@ -595,6 +701,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_path_api_v1_researcher_experiments__experiment_id__paths_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_path_api_v1_researcher_paths__path_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathOut"];
                 };
             };
             /** @description Validation Error */

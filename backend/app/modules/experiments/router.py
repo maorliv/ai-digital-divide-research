@@ -21,6 +21,9 @@ from app.modules.experiments.schemas import (
     ExperimentDetail,
     ExperimentRename,
     ExperimentSummary,
+    PathCreate,
+    PathOut,
+    PathSave,
     TaskCreate,
     TaskOut,
     TaskUpdate,
@@ -109,3 +112,23 @@ def update_variant(
     with _write_transaction(db):
         variant = authoring.update_variant(db, variant_id, body, clock)
     return queries.variant_response(db, variant)
+
+
+@researcher_router.post(
+    "/experiments/{experiment_id}/paths",
+    response_model=PathOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_path(
+    experiment_id: EntityId, body: PathCreate, db: DbSession, clock: ClockDep
+) -> PathOut:
+    with _write_transaction(db):
+        path = authoring.create_path(db, experiment_id, body.name, clock)
+    return path
+
+
+@researcher_router.put("/paths/{path_id}", response_model=PathOut)
+def save_path(path_id: EntityId, body: PathSave, db: DbSession, clock: ClockDep) -> PathOut:
+    with _write_transaction(db):
+        path = authoring.save_path(db, path_id, body, clock)
+    return path

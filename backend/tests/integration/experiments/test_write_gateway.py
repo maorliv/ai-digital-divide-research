@@ -56,13 +56,28 @@ def _requests(ids: dict[str, str]) -> dict[tuple[str, str], dict]:
             "url": f"{BASE}/variants/{ids['variant']}",
             "json": {"instructions": "חדש"},
         },
+        ("POST", f"{BASE}/experiments/{{experiment_id}}/paths"): {
+            "url": f"{BASE}/experiments/{ids['experiment']}/paths",
+            "json": {"name": "new path"},
+        },
+        ("PUT", f"{BASE}/paths/{{path_id}}"): {
+            "url": f"{BASE}/paths/{ids['path']}",
+            "json": {"name": "renamed", "activities": [{}]},
+        },
     }
 
 
 def _seed(client) -> dict[str, str]:
     experiment = create_experiment(client)
     task = create_task(client, experiment)
-    return {"experiment": experiment, "task": task, "variant": create_variant(client, task)}
+    return {
+        "experiment": experiment,
+        "task": task,
+        "variant": create_variant(client, task),
+        "path": client.post(f"{BASE}/experiments/{experiment}/paths", json={"name": "p"}).json()[
+            "id"
+        ],
+    }
 
 
 def _snapshot(session) -> dict[str, list]:
@@ -71,13 +86,22 @@ def _snapshot(session) -> dict[str, list]:
         table: [
             tuple(row) for row in session.execute(text(f"SELECT * FROM {table} ORDER BY id")).all()
         ]
-        for table in ("experiments", "conditions", "tasks", "task_variants")
+        for table in (
+            "experiments",
+            "conditions",
+            "tasks",
+            "task_variants",
+            "execution_paths",
+            "activities",
+        )
     }
 
 
 def test_every_mutating_route_is_covered_by_the_gateway_test_table():
     # Compare by route template, independent of any concrete id.
-    templates = {key for key in _requests({k: "x" for k in ("experiment", "task", "variant")})}
+    templates = {
+        key for key in _requests(dict.fromkeys(("experiment", "task", "variant", "path"), "x"))
+    }
     assert _mutating_routes() == templates | GATEWAY_EXEMPT_ROUTES
 
 
@@ -150,13 +174,13 @@ def test_an_edit_never_changes_definition_ref_or_frozen_at(client, schema_sessio
 
 
 def test_each_edit_increases_revision_once(client, schema_session, clock):
-    ids = _seed(client)  # experiment + task + variant creation: revision 1 -> 3
+    ids = _seed(client)  # experiment + task + variant + path creation: revision 1 -> 4
     clock.set(clock.now() + timedelta(minutes=5))
     client.patch(f"{BASE}/tasks/{ids['task']}", json={"description": "d"})
     revision, updated_at = schema_session.execute(
         text("SELECT revision, updated_at FROM experiments")
     ).one()
-    assert (revision, updated_at) == (4, clock.now())
+    assert (revision, updated_at) == (5, clock.now())
 
 
 def test_a_failed_commit_answers_with_an_error_and_stores_nothing(

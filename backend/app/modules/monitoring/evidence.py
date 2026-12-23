@@ -200,7 +200,7 @@ def compute_counts(
     submissions: list[RunRecord] | None,
 ) -> Counts:
     """`submissions` is None when the submissions read failed. Counting never assigns a state."""
-    if row is None:  # unassigned participant
+    if row is None or row.path_id is None:  # not on the roster, or unassigned
         return Counts(None, None, None, False, frozenset())
     if submissions is None:
         planned = len(plan) if plan else None

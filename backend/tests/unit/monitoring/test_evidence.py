@@ -192,6 +192,14 @@ def test_empty_plan_unassigned_and_failed_read_are_unknown_not_zero():
     assert failed.confirmed is None and failed.planned == 1 and not failed.show_fraction
 
 
+def test_enrolled_participant_without_a_path_has_unknown_counts():
+    # An unassigned participant still has a roster row; its path is what is absent (6.7).
+    for plan in (None, PLAN):
+        c = compute_counts(Binding(EXP, A), row(A, path=None, ref=None), plan, [])
+        assert (c.planned, c.confirmed, c.submitted_without_plan) == (None, None, None)
+        assert c.show_fraction is False
+
+
 def test_unavailable_plan_counts_submitted_occurrences_without_fraction():
     c = counts([rec(A, submission_id=uuid4()), rec(A, submission_id=uuid4())], plan=None)
     assert (c.planned, c.confirmed, c.submitted_without_plan) == (None, None, 1)

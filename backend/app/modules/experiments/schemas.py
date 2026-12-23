@@ -154,3 +154,43 @@ class TaskWithVariants(TaskOut):
 class ExperimentDetail(ExperimentSummary):
     conditions: list[ConditionOut]
     tasks: list[TaskWithVariants]
+
+
+class PathCreate(_Request):
+    name: CleanName
+
+
+class ActivityIn(_Request):
+    # A missing `activity_id` is a new activity. A null selection is a draft activity.
+    activity_id: EntityId | None = None
+    task_variant_id: EntityId | None = None
+    condition_id: EntityId | None = None
+
+
+class PathSave(_Request):
+    name: CleanName
+    activities: list[ActivityIn]
+
+
+class ActivityOut(BaseModel):
+    activity_id: EntityId
+    position: int
+    task_variant_id: EntityId | None
+    condition_id: EntityId | None
+
+
+class PathIssueOut(BaseModel):
+    code: str
+    activity_id: EntityId | None = None
+    position: int | None = None
+
+
+class PathOut(BaseModel):
+    id: EntityId
+    experiment_id: EntityId
+    name: str
+    version: int
+    updated_at: datetime
+    activities: list[ActivityOut]
+    assignable: bool
+    issues: list[PathIssueOut]

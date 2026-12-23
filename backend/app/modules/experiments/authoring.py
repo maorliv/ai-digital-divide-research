@@ -16,16 +16,28 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
 from app.core.ids import EntityId, new_id
+from app.modules.experiments import queries
 from app.modules.experiments.errors import (
     ExperimentBusy,
     ExperimentFrozen,
     ExperimentNotFound,
+    PathNotFound,
     TaskNotFound,
     TaskVariantNotFound,
     field_validation_error,
 )
-from app.modules.experiments.models import Condition, Experiment, Task, TaskVariant
+from app.modules.experiments.models import (
+    Activity,
+    Condition,
+    ExecutionPath,
+    Experiment,
+    Task,
+    TaskVariant,
+)
 from app.modules.experiments.schemas import (
+    ActivityIn,
+    PathOut,
+    PathSave,
     TaskCreate,
     TaskUpdate,
     VariantCreate,
@@ -42,6 +54,7 @@ CONDITIONS = (
 
 _TASK_NAME_CONSTRAINT = "uq_tasks_experiment_id_name_key"
 _VARIANT_NAME_CONSTRAINT = "uq_task_variants_task_id_name_key"
+_PATH_NAME_CONSTRAINT = "uq_execution_paths_experiment_id_name_key"
 
 
 def name_key(name: str) -> str:
@@ -216,3 +229,120 @@ def update_variant(
         variant.updated_at = clock.now()
         _flush_unique(db, _VARIANT_NAME_CONSTRAINT)
     return variant
+
+
+def create_path(db: Session, experiment_id: EntityId, name: str, clock: Clock) -> PathOut:
+    """A new path is empty and linear; its report is `PATH_HAS_NO_ACTIVITIES`."""
+    with editable_experiment(db, experiment_id, clock):
+        now = clock.now()
+        path = ExecutionPath(
+            id=new_id(),
+            experiment_id=experiment_id,
+            name=name,
+            name_key=name_key(name),
+            version=1,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(path)
+        _flush_unique(db, _PATH_NAME_CONSTRAINT)
+        response = queries.path_response(db, path)
+    return response
+
+
+def _validate_activities(
+    db: Session,
+    experiment_id: EntityId,
+    items: list[ActivityIn],
+    existing: dict[EntityId, Activity],
+) -> None:
+    """Raise a 422 for the first bad item; the caller's transaction then persists nothing."""
+    seen: set[EntityId] = set()
+    for index, item in enumerate(items):
+        if item.activity_id is None:
+            continue
+        # An id of another path is unknown here, so an `activity_id` never moves between paths.
+        if item.activity_id not in existing:
+            raise field_validation_error("unknown_activity_id", "activities", index, "activity_id")
+        if item.activity_id in seen:
+            raise field_validation_error(
+                "duplicate_activity_id", "activities", index, "activity_id"
+            )
+        seen.add(item.activity_id)
+    variant_ids = {i.task_variant_id for i in items if i.task_variant_id is not None}
+    known_variants = set(
+        db.scalars(
+            select(TaskVariant.id).where(
+                TaskVariant.experiment_id == experiment_id, TaskVariant.id.in_(variant_ids)
+            )
+        )
+    )
+    condition_ids = {i.condition_id for i in items if i.condition_id is not None}
+    known_conditions = set(
+        db.scalars(
+            select(Condition.id).where(
+                Condition.experiment_id == experiment_id, Condition.id.in_(condition_ids)
+            )
+        )
+    )
+    for index, item in enumerate(items):
+        if item.task_variant_id is not None and item.task_variant_id not in known_variants:
+            raise field_validation_error(
+                "unknown_task_variant", "activities", index, "task_variant_id"
+            )
+        if item.condition_id is not None and item.condition_id not in known_conditions:
+            raise field_validation_error("unknown_condition", "activities", index, "condition_id")
+
+
+def save_path(db: Session, path_id: EntityId, data: PathSave, clock: Clock) -> PathOut:
+    """Replace the name and the whole ordered activity list in the caller's one transaction."""
+    experiment_id = db.scalar(
+        select(ExecutionPath.experiment_id).where(ExecutionPath.id == path_id)
+    )
+    if experiment_id is None:
+        raise PathNotFound
+    with editable_experiment(db, experiment_id, clock):
+        path = db.get(ExecutionPath, path_id, populate_existing=True)
+        if path is None:
+            raise PathNotFound
+        existing = {
+            a.id: a
+            for a in db.scalars(
+                select(Activity)
+                .where(Activity.path_id == path_id)
+                .execution_options(populate_existing=True)
+            )
+        }
+        _validate_activities(db, experiment_id, data.activities, existing)
+        now = clock.now()
+        path.name = data.name
+        path.name_key = name_key(data.name)
+        path.version += 1
+        path.updated_at = now
+        kept = {i.activity_id for i in data.activities if i.activity_id is not None}
+        for activity_id, activity in existing.items():
+            if activity_id not in kept:
+                db.delete(activity)
+        for position, item in enumerate(data.activities, start=1):
+            if item.activity_id is None:
+                db.add(
+                    Activity(
+                        id=new_id(),
+                        path_id=path_id,
+                        experiment_id=experiment_id,
+                        position=position,
+                        task_variant_id=item.task_variant_id,
+                        condition_id=item.condition_id,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            else:
+                activity = existing[item.activity_id]
+                activity.position = position
+                activity.task_variant_id = item.task_variant_id
+                activity.condition_id = item.condition_id
+                activity.updated_at = now
+        _flush_unique(db, _PATH_NAME_CONSTRAINT)
+        response = queries.path_response(db, path)
+    return response

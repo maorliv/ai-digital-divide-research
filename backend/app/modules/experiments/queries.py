@@ -13,11 +13,29 @@ from sqlalchemy.orm import Session
 
 from app.core.ids import EntityId
 from app.modules.experiments.errors import ExperimentNotFound, StoredContentInvalid
-from app.modules.experiments.models import Condition, Experiment, Task, TaskVariant
+from app.modules.experiments.models import (
+    Activity,
+    Condition,
+    ExecutionPath,
+    Experiment,
+    Task,
+    TaskVariant,
+)
+from app.modules.experiments.path_rules import (
+    ActivitySnapshot,
+    DefinitionSnapshot,
+    PathSnapshot,
+    VariantSnapshot,
+    evaluate_path,
+    is_assignable,
+)
 from app.modules.experiments.schemas import (
+    ActivityOut,
     ConditionOut,
     ExperimentDetail,
     ExperimentSummary,
+    PathIssueOut,
+    PathOut,
     TaskOut,
     TaskWithVariants,
     VariantOut,
@@ -116,5 +134,70 @@ def read_experiment_detail(db: Session, experiment_id: EntityId) -> ExperimentDe
                 variants=[variant_out(task.task_type, v) for v in variants if v.task_id == task.id],
             )
             for task in tasks
+        ],
+    )
+
+
+def path_response(db: Session, path: ExecutionPath) -> PathOut:
+    """The path with its report, from plain column reads of the caller's current transaction.
+
+    Used inside the locked pass of a write, so the report equals what the write stored. Only
+    this path's activities are loaded: evaluation does not depend on other paths.
+    """
+    activities = db.execute(
+        select(Activity.id, Activity.position, Activity.task_variant_id, Activity.condition_id)
+        .where(Activity.path_id == path.id)
+        .order_by(Activity.position)
+    ).all()
+    variants = db.execute(
+        select(
+            TaskVariant.id,
+            Task.task_type,
+            TaskVariant.instructions,
+            TaskVariant.scenario,
+            TaskVariant.content,
+        )
+        .join(Task, Task.id == TaskVariant.task_id)
+        .where(TaskVariant.experiment_id == path.experiment_id)
+    ).all()
+    condition_ids = db.scalars(
+        select(Condition.id).where(Condition.experiment_id == path.experiment_id)
+    ).all()
+    snapshot = DefinitionSnapshot(
+        variants={
+            v.id: VariantSnapshot(v.id, v.task_type, v.instructions, v.scenario, v.content)
+            for v in variants
+        },
+        condition_ids=frozenset(condition_ids),
+        paths={
+            path.id: PathSnapshot(
+                path.id,
+                [
+                    ActivitySnapshot(a.id, a.position, a.task_variant_id, a.condition_id)
+                    for a in activities
+                ],
+            )
+        },
+    )
+    issues = evaluate_path(snapshot, path.id)
+    return PathOut(
+        id=path.id,
+        experiment_id=path.experiment_id,
+        name=path.name,
+        version=path.version,
+        updated_at=path.updated_at,
+        activities=[
+            ActivityOut(
+                activity_id=a.id,
+                position=a.position,
+                task_variant_id=a.task_variant_id,
+                condition_id=a.condition_id,
+            )
+            for a in activities
+        ],
+        assignable=is_assignable(issues),
+        issues=[
+            PathIssueOut(code=i.code, activity_id=i.activity_id, position=i.position)
+            for i in issues
         ],
     )

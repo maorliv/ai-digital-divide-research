@@ -86,6 +86,12 @@ def _make_handler(mapping: HttpMapping):
         if isinstance(exc, experiments_errors.PathNotAssignable):
             # The single reason code of Spec 01; the interface refetches the preview.
             detail["reason_code"] = exc.reason
+        # The outcome vocabulary of a write: a confirmed rollback is refused, a lost commit is
+        # unknown. The unknown body never says "not saved" or "unassigned".
+        if isinstance(exc, AssignmentNotSaved):
+            detail["outcome"] = "refused"
+        elif isinstance(exc, AssignmentNotConfirmed):
+            detail["outcome"] = "unknown"
         logger.info("participants error: %s", mapping.code)
         return JSONResponse(status_code=mapping.status, content={"detail": detail})
 

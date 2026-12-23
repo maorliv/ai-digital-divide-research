@@ -480,6 +480,203 @@
           }
         }
       }
+    },
+    "/api/v1/researcher/experiments/{experiment_id}/assignment-preview": {
+      "get": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Assignment Preview",
+        "operationId": "assignment_preview_api_v1_researcher_experiments__experiment_id__assignment_preview_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/researcher/experiments/{experiment_id}/participant-overview": {
+      "get": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Participant Overview",
+        "operationId": "participant_overview_api_v1_researcher_experiments__experiment_id__participant_overview_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantOverviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/researcher/participants/{participant_id}/assignment": {
+      "put": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Assign Path",
+        "operationId": "assign_path_api_v1_researcher_participants__participant_id__assignment_put",
+        "parameters": [
+          {
+            "name": "participant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Participant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentWriteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Unassign Path",
+        "operationId": "unassign_path_api_v1_researcher_participants__participant_id__assignment_delete",
+        "parameters": [
+          {
+            "name": "participant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Participant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UnassignRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentWriteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -571,6 +768,101 @@
           "condition_id"
         ],
         "title": "ActivityOut"
+      },
+      "AssignmentPreviewOut": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "frozen": {
+            "type": "boolean",
+            "title": "Frozen"
+          },
+          "confirmation": {
+            "type": "string",
+            "title": "Confirmation"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewPathOut"
+            },
+            "type": "array",
+            "title": "Paths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "frozen",
+          "confirmation",
+          "paths"
+        ],
+        "title": "AssignmentPreviewOut",
+        "description": "The Experiments preview relayed unchanged. `confirmation` is opaque and never stored."
+      },
+      "AssignmentRequest": {
+        "properties": {
+          "path_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Path Id"
+          },
+          "expected_path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Path Id"
+          },
+          "confirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path_id"
+        ],
+        "title": "AssignmentRequest",
+        "description": "`expected_path_id` has three states: omitted, explicit null, or a path identifier.\n\nPresence is read from `model_fields_set`, never from the value, because the default `None`\nwould make an omitted field and an explicit null indistinguishable."
+      },
+      "AssignmentWriteOut": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "assigned",
+              "unassigned"
+            ],
+            "title": "Outcome"
+          },
+          "observed_state": {
+            "$ref": "#/components/schemas/ParticipantStateOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "observed_state"
+        ],
+        "title": "AssignmentWriteOut"
       },
       "ConditionOut": {
         "properties": {
@@ -717,6 +1009,104 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ParticipantOverviewOut": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "frozen": {
+            "type": "boolean",
+            "title": "Frozen"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewPathOut"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantStateOut"
+            },
+            "type": "array",
+            "title": "Participants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "frozen",
+          "paths",
+          "participants"
+        ],
+        "title": "ParticipantOverviewOut",
+        "description": "The roster and per-path facts of one experiment. Carries no confirmation."
+      },
+      "ParticipantStateOut": {
+        "properties": {
+          "participant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participant Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unassigned",
+              "assigned",
+              "locked"
+            ],
+            "title": "Status"
+          },
+          "assigned_path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Path Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participant_id",
+          "code",
+          "status",
+          "assigned_path_id",
+          "created_at",
+          "assigned_at"
+        ],
+        "title": "ParticipantStateOut",
+        "description": "What is stored now. It is an observation and does not show which request wrote it."
       },
       "PathCreate": {
         "properties": {
@@ -878,6 +1268,74 @@
         "type": "object",
         "title": "PlainTextContent"
       },
+      "PreviewIssueOut": {
+        "properties": {
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          },
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason_code"
+        ],
+        "title": "PreviewIssueOut"
+      },
+      "PreviewPathOut": {
+        "properties": {
+          "path_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Path Id"
+          },
+          "path_name": {
+            "type": "string",
+            "title": "Path Name"
+          },
+          "assignable": {
+            "type": "boolean",
+            "title": "Assignable"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewIssueOut"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path_id",
+          "path_name",
+          "assignable",
+          "issues"
+        ],
+        "title": "PreviewPathOut"
+      },
       "TaskCreate": {
         "properties": {
           "name": {
@@ -1018,6 +1476,25 @@
           "variants"
         ],
         "title": "TaskWithVariants"
+      },
+      "UnassignRequest": {
+        "properties": {
+          "expected_path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Path Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UnassignRequest"
       },
       "ValidationError": {
         "properties": {

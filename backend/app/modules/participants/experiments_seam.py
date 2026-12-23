@@ -18,6 +18,21 @@ class ExperimentsService(Protocol):
         """Contract `get_assignment_preview`; raises ExperimentNotFound or ExperimentBusy."""
         ...
 
+    def commit_assignment(
+        self,
+        db: Session,
+        *,
+        expected_experiment_id: EntityId,
+        path_id: EntityId,
+        confirmation: str | None,
+    ) -> Any:
+        """Contract `commit_assignment`; returns `experiment_id` and `definition_ref`.
+
+        Runs on the caller's `Session` and never commits, rolls back or closes it. The freeze
+        becomes visible only with the caller's commit.
+        """
+        ...
+
 
 def get_experiments_service() -> ExperimentsService:
     return importlib.import_module("app.modules.experiments.service")  # type: ignore[return-value]

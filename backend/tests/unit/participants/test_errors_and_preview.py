@@ -174,9 +174,12 @@ def test_participants_imports_no_other_module_except_the_experiments_seam() -> N
 
 
 def test_participants_reads_no_table_of_another_module() -> None:
+    # The cross-module import check above keeps other modules' models out of reach. Here a
+    # statement may select only the participants table, and no raw SQL or legacy query is used.
     for source in PARTICIPANTS_DIR.glob("*.py"):
         if source.name in {"models.py", "errors.py", "experiments_seam.py"}:
             continue
         text = source.read_text(encoding="utf-8")
         assert "__tablename__" not in text
-        assert not re.search(r"select\(|\.query\(|text\(", text), source.name
+        assert not re.search(r"\.query\(|(?<![\w.])text\(", text), source.name
+        assert not re.search(r"(?<![\w.])select\((?!Participant\b)", text), source.name

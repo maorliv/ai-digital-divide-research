@@ -131,28 +131,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 17.1, 17.4_
     - _Design: Task content DTO notes, Error handling, U-15_
 
-- [ ] 3. Batch 3: Execution paths, activities and the path rules
+- [x] 3. Batch 3: Execution paths, activities and the path rules
   - Deliverable: researcher creation and editing of linear paths and their activities with an atomic replace-style save, and the pure rule function that decides assignability and builds the validation report.
   - Prerequisites: Batch 2 merged.
   - Verification: unit tests over a generated grid of snapshots for the rules. Integration tests on real PostgreSQL for the path save, including a forced mid-save failure.
   - Completion: a saved path returns its report. A path is assignable if and only if its report is empty, and a failed save leaves the stored path as it was.
   - Stop point: report and wait for approval.
-  - [ ] 3.1 Implement `path_rules.evaluate_path` as a pure function
+  - [x] 3.1 Implement `path_rules.evaluate_path` as a pure function
     - Rules R1 to R5 over an in-memory snapshot, with the report ordered by position and code precedence, the single reason code chosen by the fixed precedence `PATH_HAS_NO_ACTIVITIES`, `REFERENCE_INVALID`, `ACTIVITY_VARIANT_NOT_SELECTED`, `ACTIVITY_CONDITION_NOT_SELECTED`, `VARIANT_CONTENT_INCOMPLETE`, and `assignable` defined as an empty report. Issues carry `activity_id` and position for activity-level codes. The function runs no queries and has no publish step.
     - Tests: every rule and every precedence pair. Several issues at once. The equivalence "assignable if and only if the report is empty" over a generated grid (P7). The same code on repeated evaluation (P8). `REFERENCE_INVALID` on hand-built snapshots, because the database rejects it for stored data. Evaluation of one path does not depend on other paths of the experiment.
     - _Requirements: 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.12, 9.13, 10.2, 10.3, 10.4_
     - _Design: Path rules, P7, P8_
-  - [ ] 3.2 Implement path creation and renaming
+  - [x] 3.2 Implement path creation and renaming
     - A new path is empty and linear. Names are unique within the experiment after trimming and case folding. The path belongs to the gateway of Batch 2, so a frozen experiment rejects it.
     - Tests: duplicate and case-variant names rejected, a blank name rejected, frozen rejection.
     - _Requirements: 8.1, 8.2_
     - _Design: Researcher HTTP resources_
-  - [ ] 3.3 Implement the replace-style path save
+  - [x] 3.3 Implement the replace-style path save
     - `PUT /paths/{id}` takes the name and the whole ordered activity list. An item with an existing `activity_id` keeps it, a new item receives one, an absent item is removed, and positions become 1 to n from the array order. Variant and condition selections are optional, so drafts save. Unknown or duplicated `activity_id` and references to another experiment are Validation Errors that persist nothing. One variant may appear several times in a path and in several paths, with any condition. The save is one transaction. There is no automatic generation, balancing or randomization endpoint, and activities have no type other than task.
     - Tests: add, remove and reorder with kept ids and consecutive positions, and no `activity_id` shared between paths (P10). Removing the last activity leaves a saved, non-assignable path (E4). An edit that makes an assignable path not assignable is accepted (E5). A crafted cross-experiment reference is rejected by the service and by direct SQL (E10). A forced failure part way leaves the previous order (E15). The OpenAPI document has no generation route.
     - _Requirements: 3.3, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, 17.2_
     - _Design: Path save semantics, P10, P11_
-  - [ ] 3.4 Return the path's validation report from the save
+  - [x] 3.4 Return the path's validation report from the save
     - The response of a path save carries the path and its report, computed in the same locked pass as the save through `evaluate_path`, so the report equals what the save stored. An incomplete variant used by the path is reported with the position of every affected activity.
     - Tests: a variant with blank instructions makes every using path non-assignable with each affected activity listed (E3). All issues of a multi-issue path are listed (E20).
     - _Requirements: 6.8, 10.1, 10.2_

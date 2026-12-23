@@ -444,8 +444,8 @@ export interface components {
         };
         /** PreviewIssueOut */
         PreviewIssueOut: {
-            /** Reason Code */
-            reason_code: string;
+            /** Code */
+            code: string;
             /** Activity Id */
             activity_id?: string | null;
             /** Position */

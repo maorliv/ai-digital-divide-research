@@ -169,7 +169,7 @@ def test_overview_lists_the_roster_with_derived_status_and_no_lock_or_confirmati
     assert body["experiment_id"] == str(seed.experiment_id)
     assert body["frozen"] is True
     assert [p["path_name"] for p in body["paths"]] == ["p0", "p1"]
-    assert body["paths"][1]["issues"][0]["reason_code"] == "PATH_HAS_NO_ACTIVITIES"
+    assert body["paths"][1]["issues"][0]["code"] == "PATH_HAS_NO_ACTIVITIES"
     by_id = {p["participant_id"]: p for p in body["participants"]}
     assert set(by_id) == {str(unassigned), str(assigned), str(locked)}
     assert by_id[str(unassigned)]["status"] == "unassigned"

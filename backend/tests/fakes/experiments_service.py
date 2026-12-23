@@ -16,7 +16,7 @@ from app.modules.experiments import errors as experiments_errors
 
 @dataclass
 class FakeIssue:
-    reason_code: str
+    code: str
     activity_id: UUID | None = None
     position: int | None = None
 

@@ -11,7 +11,7 @@ from app.core.ids import EntityId
 class PreviewIssueOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    reason_code: str
+    code: str
     activity_id: EntityId | None = None
     position: int | None = None
 

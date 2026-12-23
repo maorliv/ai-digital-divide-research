@@ -1270,9 +1270,9 @@
       },
       "PreviewIssueOut": {
         "properties": {
-          "reason_code": {
+          "code": {
             "type": "string",
-            "title": "Reason Code"
+            "title": "Code"
           },
           "activity_id": {
             "anyOf": [
@@ -1300,7 +1300,7 @@
         },
         "type": "object",
         "required": [
-          "reason_code"
+          "code"
         ],
         "title": "PreviewIssueOut"
       },

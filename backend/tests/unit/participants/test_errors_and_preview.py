@@ -129,7 +129,7 @@ def test_preview_relays_the_experiments_preview_with_its_confirmation() -> None:
                 "assignable": False,
                 "issues": [
                     {
-                        "reason_code": "REFERENCE_INVALID",
+                        "code": "REFERENCE_INVALID",
                         "activity_id": str(activity_id),
                         "position": 2,
                     }

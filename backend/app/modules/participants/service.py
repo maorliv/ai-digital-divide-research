@@ -95,6 +95,12 @@ def _run_write[T](db: Session, body: Callable[[], T]) -> T:
         if is_confirmed_rollback(error):
             raise AssignmentNotSaved from error
         raise AssignmentNotConfirmed from error
+    except OSError as error:
+        # TimeoutError and ConnectionError are OSError. A socket-level failure raised outside the
+        # driver proves nothing about the COMMIT, so it is unknown, never a rollback or a 500.
+        _rollback_quietly(db)
+        logger.info("assignment write interrupted: %s", type(error).__name__)
+        raise AssignmentNotConfirmed from error
     except Exception:
         _rollback_quietly(db)
         raise

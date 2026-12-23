@@ -284,3 +284,32 @@ def _dbapi_error(orig: Exception, *, invalidated: bool = False) -> DBAPIError:
 )
 def test_only_a_server_raised_error_is_a_confirmed_rollback(orig, invalidated, confirmed):
     assert is_confirmed_rollback(_dbapi_error(orig, invalidated=invalidated)) is confirmed
+
+
+@pytest.mark.parametrize(
+    "raised",
+    [
+        TimeoutError("timed out waiting for the COMMIT reply"),
+        ConnectionResetError("connection reset by peer"),
+        psycopg.InterfaceError("the connection is closed"),
+        psycopg.OperationalError("consuming input failed: timeout expired"),
+    ],
+    ids=["timeout", "reset", "interface", "operational-timeout"],
+)
+@pytest.mark.parametrize("op", OPERATIONS)
+def test_client_side_failure_while_committing_is_unknown_never_not_saved(
+    db, new_session, fake, clock, monkeypatch, op, raised
+):
+    # The error comes from the client library or the socket, not from the server, so the
+    # COMMIT may or may not have been applied. It must never become ASSIGNMENT_NOT_SAVED
+    # or an unclassified server error.
+    seed, participant, _ = _setup(db, op, frozen=False)
+    original = db.engine.dialect.do_commit
+
+    def commit_then_fail(dbapi_connection):
+        original(dbapi_connection)
+        raise raised
+
+    monkeypatch.setattr(db.engine.dialect, "do_commit", commit_then_fail)
+    with pytest.raises(AssignmentNotConfirmed):
+        _run(op, new_session, fake, clock, seed, participant)

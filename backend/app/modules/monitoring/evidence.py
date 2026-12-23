@@ -205,6 +205,15 @@ def compute_counts(
     if submissions is None:
         planned = len(plan) if plan else None
         return Counts(planned, None, None, False, frozenset())
+    # Only confirmed submissions of this participant in this experiment are considered; progress
+    # and partial_output rows never earn credit, and foreign ids must not reach the result.
+    submissions = [
+        s
+        for s in submissions
+        if s.kind == "submission"
+        and runtime_scope(s, binding) is Scope.IN_SCOPE
+        and s.participant_id == row.participant_id
+    ]
     ids = [s.submission_id for s in submissions if s.submission_id is not None]
     repeated = {i for i in ids if ids.count(i) > 1}
     classes = [(s, classify_runtime_record(s, binding, row, plan)) for s in submissions]

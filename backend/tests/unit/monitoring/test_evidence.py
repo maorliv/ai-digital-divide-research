@@ -196,3 +196,27 @@ def test_unavailable_plan_counts_submitted_occurrences_without_fraction():
     c = counts([rec(A, submission_id=uuid4()), rec(A, submission_id=uuid4())], plan=None)
     assert (c.planned, c.confirmed, c.submitted_without_plan) == (None, None, 1)
     assert not c.show_fraction
+
+
+def test_progress_and_partial_output_never_receive_credit():
+    subs = [rec(A, kind="progress", state="completed"), rec(A, kind="partial_output")]
+    c = counts(subs)
+    assert (c.planned, c.confirmed) == (1, 0)
+    assert counts(subs, plan=None).submitted_without_plan == 0
+
+
+def test_repeated_ids_ignore_foreign_and_out_of_scope_records():
+    sid, foreign = uuid4(), uuid4()
+    subs = [
+        rec(A, submission_id=sid),
+        rec(B, submission_id=foreign),
+        rec(B, submission_id=foreign),
+        rec(A, experiment_id=uuid4(), submission_id=foreign),
+        rec(A, experiment_id=uuid4(), submission_id=foreign),
+        rec(A, kind="progress", submission_id=foreign),
+        rec(A, kind="progress", submission_id=foreign),
+    ]
+    for plan in (PLAN, None):
+        c = counts(subs, plan=plan)
+        assert c.repeated_submission_ids == frozenset()
+    assert counts(subs + [rec(A, submission_id=sid)]).repeated_submission_ids == {sid}

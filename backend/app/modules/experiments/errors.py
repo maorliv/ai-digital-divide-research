@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
@@ -110,6 +111,16 @@ HTTP_MAPPING: dict[type[ExperimentsError], HttpMapping | None] = {
     ConfirmationRequired: None,
     ConfirmationStale: None,
 }
+
+
+def field_validation_error(error_type: str, *field_path: str) -> RequestValidationError:
+    """A service-level Validation Error in the standard 422 list shape.
+
+    Carries the field location and a stable `type` such as `duplicate_name`, never the value.
+    """
+    return RequestValidationError(
+        [{"type": error_type, "loc": ("body", *field_path), "msg": "Invalid value", "input": None}]
+    )
 
 
 def _make_handler(mapping: HttpMapping):

@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router';
 
+import { TasksTab } from './TasksTab.tsx';
+
 /** Metadata a child route sets in `handle` to appear as a tab of the experiment shell. */
 export interface TabHandle {
   tab: { label: string };
@@ -13,7 +15,7 @@ export function isTabHandle(handle: unknown): handle is TabHandle {
 export const experimentTabRoutes: RouteObject[] = [
   {
     path: 'tasks',
-    element: <p>משימות</p>,
+    element: <TasksTab />,
     handle: { tab: { label: 'משימות' } } satisfies TabHandle,
   },
 ];

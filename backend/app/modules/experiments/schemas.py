@@ -221,7 +221,7 @@ class AssignmentPreview(BaseModel):
 
 class AssignabilityResult(BaseModel):
     """Exactly one of experiment_id (assignable) or
-    eason_code (not assignable)."""
+    reason_code (not assignable)."""
 
     assignable: bool
     experiment_id: EntityId | None = None

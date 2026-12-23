@@ -233,28 +233,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 17.6_
     - _Design: Migrations and seed data, U-20_
 
-- [ ] 7. Batch 7: Researcher interface shell, experiment list and task screens
+- [x] 7. Batch 7: Researcher interface shell, experiment list and task screens
   - Deliverable: the Hebrew right-to-left researcher screens to list experiments and to create, edit and view tasks and `plain_text` variants inside the experiment shell, with centralized Hebrew error messages.
   - Prerequisites: Batches 2 and 4 merged. Shared API layer, generated types, the MUI theme and `app/` routing from the foundation. Approval of the researcher route convention (U-13, XD-13).
   - Verification: ESLint, Prettier, TypeScript, Vitest and React Testing Library for the listed logic, and the manual checks named below.
   - Completion: a researcher can create an experiment and its tasks and variants in the browser, and every failure keeps the entered text.
   - Stop point: report and wait for approval.
-  - [ ] 7.1 Implement the experiments API wrappers, error mapper and Hebrew messages
+  - [x] 7.1 Implement the experiments API wrappers, error mapper and Hebrew messages
     - Wrappers over `shared/api` only, with no feature-specific request code. A central map from 422 field locations and `detail.code` values to Hebrew messages that name the rejected field or state that the experiment is read-only.
     - Test: the mapper covers every code in the closed set and a 422 with a nested location.
     - _Requirements: 16.1, 16.5_
     - _Design: Researcher interface behavior, Errors, U-12_
-  - [ ] 7.2 Build the experiment list and the shell
+  - [x] 7.2 Build the experiment list and the shell
     - List with name and an editability chip with text and an icon. An empty state and a create action. The shell route owns a loader for the detail, the header renders from loader data, tabs are router links built from child-route `handle` metadata, and any feature can revalidate it. Routes are exported by the feature and composed by `app/`.
     - Tests: with an editable detail rendered, a revalidation that returns a frozen experiment changes the header and turns the editors read-only without clearing unsaved text. The list shows the empty state and the frozen indication.
     - _Requirements: 2.1, 2.2, 16.1, 16.2, 16.8_
     - _Design: Frontend structure, Shell data and refresh (U-13)_
-  - [ ] 7.3 Build the tasks tab with task and `plain_text` variant editors
+  - [x] 7.3 Build the tasks tab with task and `plain_text` variant editors
     - Task list, task editor and variant editor with the form registry (`plain_text` form now). Plain-text fields render with line breaks preserved and `dir="auto"`. A failed save keeps the entered data on screen. A frozen experiment renders read-only with no editing controls.
     - Tests: a rejected save keeps the form values and shows the Hebrew field message. Line breaks and Hebrew with Latin text render as text, not markup.
     - _Requirements: 16.2, 16.5, 16.6, 16.7, 16.8_
     - _Design: Frontend structure, Plain text rendering_
-  - [ ] 7.4 Record the manual checks for this batch
+  - [x] 7.4 Record the manual checks for this batch
     - Manual: RTL layout of the shell, keyboard reachability and visible focus on tabs and forms, contrast of the status chip, 200 percent zoom of the experiment screens. Add the results to the Spec 01 part of the demo checklist and state anything not verified.
     - _Requirements: 16.1_
     - _Design: Manual checklist items_

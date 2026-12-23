@@ -43,6 +43,8 @@ class RunRecord:
     activity_id: UUID
     task_variant_id: UUID | None
     condition_id: UUID | None
+    submission_id: UUID | None = None
+    state: str | None = None  # progress rows only
 
 
 @dataclass(frozen=True)
@@ -121,3 +123,96 @@ def classify_runtime_record(
     if rec.kind == "submission":
         return RunRecordClass.VERIFIED_SUBMITTED_OCCURRENCE
     return RunRecordClass.OCCURRENCE_EVIDENCE
+
+
+@dataclass(frozen=True)
+class Partition:
+    """Records sorted by decision-table outcome. Excluded records are reduced to a flag so that
+    no content or identifier of an out-of-scope record can reach a response."""
+
+    matched: tuple[RunRecord, ...]
+    mismatched_submissions: tuple[RunRecord, ...]
+    unmatched: tuple[RunRecord, ...]
+    submitted_without_plan: tuple[RunRecord, ...]
+    occurrence_evidence: tuple[RunRecord, ...]
+    integrity_warning: bool
+
+
+def partition_records(
+    records: list[RunRecord],
+    binding: Binding,
+    rows: dict[UUID, RosterRow],
+    plans: dict[UUID, dict[UUID, PlannedOccurrence] | None],
+) -> Partition:
+    """`rows` and `plans` are keyed by participant id. A participant with no entry is not on the
+    roster, and a missing plan is an unavailable plan."""
+    buckets: dict[RunRecordClass, list[RunRecord]] = {c: [] for c in RunRecordClass}
+    warning = False
+    for rec in records:
+        cls = classify_runtime_record(
+            rec, binding, rows.get(rec.participant_id), plans.get(rec.participant_id)
+        )
+        if cls is RunRecordClass.EXCLUDED:
+            warning = True
+            continue
+        buckets[cls].append(rec)
+    return Partition(
+        matched=tuple(buckets[RunRecordClass.MATCHED]),
+        mismatched_submissions=tuple(buckets[RunRecordClass.MISMATCHED_SUBMISSION]),
+        unmatched=tuple(buckets[RunRecordClass.UNMATCHED]),
+        submitted_without_plan=tuple(buckets[RunRecordClass.VERIFIED_SUBMITTED_OCCURRENCE]),
+        occurrence_evidence=tuple(buckets[RunRecordClass.OCCURRENCE_EVIDENCE]),
+        integrity_warning=warning,
+    )
+
+
+def plan_free_conflicts(
+    progress: list[RunRecord], submissions: list[RunRecord], *, progress_complete: bool
+) -> frozenset[UUID]:
+    """Activity ids whose Runtime rows and submissions contradict each other, with no plan credit.
+    A submission with no progress row is a conflict, never "not started". Without a complete
+    progress read a missing row proves nothing, so it is not reported."""
+    rows = {r.activity_id: r for r in progress}
+    submitted = {s.activity_id for s in submissions}
+    missing_row = {a for a in submitted if a not in rows} if progress_complete else set()
+    not_completed = {a for a in submitted if a in rows and rows[a].state != "completed"}
+    completed_without_submission = {
+        a for a, r in rows.items() if r.state == "completed" and a not in submitted
+    }
+    return frozenset(missing_row | not_completed | completed_without_submission)
+
+
+@dataclass(frozen=True)
+class Counts:
+    """None means unknown. It is never rendered or compared as zero."""
+
+    planned: int | None
+    confirmed: int | None
+    submitted_without_plan: int | None
+    show_fraction: bool
+    repeated_submission_ids: frozenset[UUID]
+
+
+def compute_counts(
+    binding: Binding,
+    row: RosterRow | None,
+    plan: dict[UUID, PlannedOccurrence] | None,
+    submissions: list[RunRecord] | None,
+) -> Counts:
+    """`submissions` is None when the submissions read failed. Counting never assigns a state."""
+    if row is None:  # unassigned participant
+        return Counts(None, None, None, False, frozenset())
+    if submissions is None:
+        planned = len(plan) if plan else None
+        return Counts(planned, None, None, False, frozenset())
+    ids = [s.submission_id for s in submissions if s.submission_id is not None]
+    repeated = {i for i in ids if ids.count(i) > 1}
+    classes = [(s, classify_runtime_record(s, binding, row, plan)) for s in submissions]
+    if plan is None:
+        distinct = {
+            s.activity_id for s, c in classes if c is RunRecordClass.VERIFIED_SUBMITTED_OCCURRENCE
+        }
+        return Counts(None, None, len(distinct), False, frozenset(repeated))
+    confirmed = {s.activity_id for s, c in classes if c is RunRecordClass.MATCHED}
+    planned = len(plan) if plan else None  # an empty plan is unknown, never 0 of 0
+    return Counts(planned, len(confirmed), None, planned is not None, frozenset(repeated))

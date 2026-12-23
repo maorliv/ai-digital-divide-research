@@ -102,3 +102,97 @@ def test_record_of_another_experiment_is_excluded():
 
 def test_participant_not_on_roster_is_unmatched():
     assert classify(rec(B), roster=None, bound=False) is RunRecordClass.UNMATCHED
+
+
+# --- 2.2 withholding and 2.3 counts ---
+from app.modules.monitoring.evidence import (  # noqa: E402
+    compute_counts,
+    partition_records,
+    plan_free_conflicts,
+)
+
+SENTINEL = "SENTINEL-FOREIGN"
+
+
+def test_foreign_records_are_withheld_without_trace():
+    other_exp = uuid4()
+    records = [
+        rec(A, experiment_id=other_exp, definition_ref=SENTINEL),
+        rec(A, experiment_id=None, definition_ref=SENTINEL),
+        rec(B),  # another roster participant, per-participant load of A
+    ]
+    p = partition_records(records, Binding(EXP, A), {A: row(A), B: row(B)}, {A: PLAN, B: PLAN})
+    assert p.integrity_warning
+    assert not (p.matched or p.mismatched_submissions or p.unmatched)
+    assert SENTINEL not in repr(p)
+
+
+def test_unknown_participant_and_mismatches_are_sectioned_not_matched():
+    stranger = uuid4()
+    records = [
+        rec(stranger),
+        rec(A, condition_id=uuid4()),
+        rec(A, path_id=PATH_B),
+        rec(A, kind="progress", definition_ref="r2"),
+    ]
+    p = partition_records(records, Binding(EXP, None), {A: row(A)}, {A: PLAN})
+    assert not p.matched
+    assert len(p.mismatched_submissions) == 2
+    assert len(p.unmatched) == 2
+    assert not p.integrity_warning
+
+
+def test_no_plan_progress_row_is_evidence_and_inconsistent_submission_is_unmatched():
+    records = [rec(A, kind="progress"), rec(A, path_id=PATH_B)]
+    p = partition_records(records, Binding(EXP, A), {A: row(A)}, {A: None})
+    assert len(p.occurrence_evidence) == 1
+    assert len(p.unmatched) == 1
+
+
+def test_plan_free_conflicts():
+    done = rec(A, kind="progress", state="completed")
+    started = rec(A, kind="progress", state="in_progress")
+    sub = rec(A)
+    assert plan_free_conflicts([done], [sub], progress_complete=True) == frozenset()
+    assert plan_free_conflicts([], [sub], progress_complete=True) == {ACT}
+    assert plan_free_conflicts([], [sub], progress_complete=False) == frozenset()
+    assert plan_free_conflicts([started], [sub], progress_complete=True) == {ACT}
+    assert plan_free_conflicts([done], [], progress_complete=True) == {ACT}
+
+
+def counts(subs, plan=PLAN, roster=True):
+    return compute_counts(Binding(EXP, A), row(A) if roster else None, plan, subs)
+
+
+def test_repeated_delivery_counts_once_and_is_flagged():
+    sid = uuid4()
+    c = counts([rec(A, submission_id=sid), rec(A, submission_id=sid)])
+    assert (c.planned, c.confirmed) == (1, 1)
+    assert c.repeated_submission_ids == {sid}
+
+
+def test_distinct_ids_one_matching_counts_once_none_matching_counts_zero():
+    good, bad = rec(A, submission_id=uuid4()), rec(A, submission_id=uuid4(), condition_id=uuid4())
+    assert counts([good, bad]).confirmed == 1
+    assert counts([bad, replace(bad, submission_id=uuid4())]).confirmed == 0
+
+
+def test_repeated_variant_counts_per_position():
+    act2 = uuid4()
+    plan = {ACT: PLANNED, act2: PlannedOccurrence(act2, VARIANT, COND)}
+    c = counts([rec(A, submission_id=uuid4())], plan=plan)
+    assert (c.planned, c.confirmed, c.show_fraction) == (2, 1, True)
+
+
+def test_empty_plan_unassigned_and_failed_read_are_unknown_not_zero():
+    empty = counts([], plan={})
+    assert empty.planned is None and not empty.show_fraction
+    assert counts([], roster=False).confirmed is None
+    failed = counts(None)
+    assert failed.confirmed is None and failed.planned == 1 and not failed.show_fraction
+
+
+def test_unavailable_plan_counts_submitted_occurrences_without_fraction():
+    c = counts([rec(A, submission_id=uuid4()), rec(A, submission_id=uuid4())], plan=None)
+    assert (c.planned, c.confirmed, c.submitted_without_plan) == (None, None, 1)
+    assert not c.show_fraction

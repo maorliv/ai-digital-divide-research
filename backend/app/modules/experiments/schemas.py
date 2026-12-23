@@ -201,3 +201,28 @@ class ExperimentDetail(ExperimentSummary):
     tasks: list[TaskWithVariants]
     paths: list[PathOut]
     summary: PathSummary
+
+
+class AssignmentPathPreview(BaseModel):
+    path_id: EntityId
+    path_name: str
+    assignable: bool
+    issues: list[PathIssueOut]
+
+
+class AssignmentPreview(BaseModel):
+    """Cross-module DTO: every field describes one accepted snapshot of the experiment."""
+
+    experiment_id: EntityId
+    frozen: bool
+    confirmation: str
+    paths: list[AssignmentPathPreview]
+
+
+class AssignabilityResult(BaseModel):
+    """Exactly one of experiment_id (assignable) or
+    eason_code (not assignable)."""
+
+    assignable: bool
+    experiment_id: EntityId | None = None
+    reason_code: str | None = None

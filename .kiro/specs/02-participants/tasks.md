@@ -77,19 +77,19 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 ## Tasks
 
-- [ ] 1. Batch 1: Participant schema, constraints and code generation
+- [x] 1. Batch 1: Participant schema, constraints and code generation
   - Deliverable: the participant table with its constraints and migration, and server-side generation of unique six-digit codes. This is the module's part of the coordinated shared-foundation initial-models batch.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Spec 01, Batch 1 merged for the foreign-key targets. The identifier type and the uniqueness guarantees are carried by the Agreed contracts.
   - Verification: raw-SQL constraint tests on real PostgreSQL, unit tests for code generation, migration apply with one head.
   - Completion: each invalid raw insert is rejected by the database, and concurrent creations never share a code.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, identifier guarantees).
-  - [ ] 1.1 Define the participant model, constraints and migration
+  - [x] 1.1 Define the participant model, constraints and migration
     - Columns: `id`, `experiment_id`, `code`, `assigned_path_id`, `definition_ref`, `assigned_at`, `locked_at`, `creation_request_id`, `creation_requested_path_id`, `created_at`, `updated_at`. Time values are `timestamptz` UTC from the injectable clock. The model holds no name, contact data or free text, and no consent, withdrawal, progress, submission or interaction data. No row is ever deleted, so identifiers are never reused.
     - Constraints: unique `code` with a six-to-twelve-digit `CHECK`, composite foreign key `(assigned_path_id, experiment_id)` to `execution_paths(id, experiment_id)`, path, reference and assignment time all null or all set, a lock requires an assignment, and `UNIQUE(experiment_id, creation_request_id)`. `experiment_id` is not null and no code updates it. `definition_ref` has no foreign key.
     - Tests on real PostgreSQL with raw SQL: duplicate code, non-digit code, path without reference, lock without path, null `experiment_id`, and a path of another experiment are each rejected. A second row for the same experiment and request identifier is rejected, and the same identifier in another experiment is accepted. The model has one current assignment per participant by construction. Migration applies with exactly one head.
     - _Requirements: 1.3, 1.4, 1.13, 4.7, 6.6, 15.2, 15.3, 15.8, 16.5_
     - _Design: Data models, Constraints, Time, P18_
-  - [ ] 1.2 Implement server-side code generation
+  - [x] 1.2 Implement server-side code generation
     - `codes.py` draws six digits with `secrets.randbelow` and a replaceable randomness source for tests. Each insert attempt runs inside a savepoint, only a violation of the code constraint triggers a new draw, and ten collisions raise `CodeSpaceExhausted`. The code is never derived from the identifier, from researcher text or from personal data, and no researcher input supplies it. No replacement or regeneration exists.
     - Tests: format and zero padding. A forced collision succeeds on the next draw. Ten collisions raise `CodeSpaceExhausted`. Concurrent inserts from threads with a barrier yield distinct codes and no failure from a collision alone (P1).
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6_

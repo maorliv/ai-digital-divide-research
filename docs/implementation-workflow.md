@@ -14,7 +14,7 @@ A shared Kiro workflow that implements one authorized node of the Full V1 integr
 | `scripts/implementation_workflow/verify.py` | Deterministic checks and path policy |
 | `scripts/implementation_workflow/developers.json` | Public GitHub logins of the two developers. No credentials |
 | `scripts/implementation_workflow/evidence.py` | Decision-gate resolution: `Resolves:` line, approval on the final head, evidence files of Section 5.2 |
-| `scripts/tests/test_implementation_workflow_*.py` | 101 tests, including the 17 examples of Section 13.6 and mocked-`gh` tests |
+| `scripts/tests/test_implementation_workflow_*.py` | 143 tests, including the 18 examples of Section 13.6 and mocked-`gh` tests |
 
 The node graph is never copied. It is read from `docs/integration-plan.md` on `origin/main`, so a plan update changes the selection without a code change.
 
@@ -71,7 +71,7 @@ Each developer needs `git`, `gh` (logged in as themselves) and Python 3.9 or new
 | Rule | Mechanism |
 | --- | --- |
 | Authorization names the node; chat replies do not count | `parse_authorization_input` accepts only `authorize <node>` |
-| Prerequisites, gates, handoffs, work-in-progress limit, `HOLD` | `selector.decide` and `blockers_for`, tested on E1 to E17 |
+| Prerequisites, gates, handoffs, work-in-progress limit (`AWAIT_REVIEW` at four nodes in review, `selector.MAX_IN_REVIEW`), `HOLD` | `selector.decide` and `blockers_for`, tested on E1 to E18 |
 | Lapsed authorization | `git log origin/main --since` over the gate files named in Section 13.2 |
 | Record in first commit and draft PR | `cli.py commit` writes it. `publish` opens the PR only after that commit |
 | No unrelated change committed | Baseline of dirty files at start. `commit` and `verify` refuse them |

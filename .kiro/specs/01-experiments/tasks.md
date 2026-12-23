@@ -158,18 +158,18 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 6.8, 10.1, 10.2_
     - _Design: Key data flows, Researcher edit_
 
-- [ ] 4. Batch 4: Consistent definition reads and the researcher detail
+- [x] 4. Batch 4: Consistent definition reads and the researcher detail
   - Deliverable: the shared read algorithm that returns one consistent snapshot of a mutable definition, and the researcher experiment detail built from it.
   - Prerequisites: Batch 3 merged. The retryable `ExperimentBusy` (U-21) is carried by the Agreed contract.
   - Verification: the deterministic concurrency tests on real PostgreSQL with separate sessions and no sleeps.
   - Completion: the detail endpoint returns every part of one state, and a write that lands between its queries never produces a mixed result.
   - Stop point: report and wait for approval. Peer review is mandatory (consistent reads feed freeze and confirmation).
-  - [ ] 4.1 Implement `definition.read_definition` with the pair check and bounded retry
+  - [x] 4.1 Implement `definition.read_definition` with the pair check and bounded retry
     - Behavior: read the experiment row's `revision`, `frozen_at`, `name` and `updated_at` with a column-only query, load conditions, tasks, variants, paths and activities as plain columns into frozen dataclasses, read the pair again, accept only on equal pairs, retry up to three attempts and then raise `ExperimentBusy` with no data. Seven statements per attempt regardless of the number of paths. A missing experiment raises `ExperimentNotFound` at once. A snapshot without both conditions raises `StoredDefinitionInvalid`. Order is by `(created_at, id)` and by position.
     - Tests (P22, P6, P23) with a test-only statement listener and two sessions: a variant and an activity committed together between loads gives no spurious `REFERENCE_INVALID`. A freeze that does not change `revision` forces one retry and reports `frozen` true with the unchanged confirmation. A stale identity map does not leak into a read or a retry. Three discarded attempts raise `ExperimentBusy` with at most 21 statements. A rename between reads is never mixed with old content. The statement count is seven for 1 path and for 50 paths. Equal `created_at` values give a stable order. A writer started during a locked pass waits.
     - _Requirements: 2.3, 2.4, 10.3, 18.1_
     - _Design: Consistent reads of a mutable definition, P22, P23, U-21_
-  - [ ] 4.2 Implement the researcher list and detail endpoints
+  - [x] 4.2 Implement the researcher list and detail endpoints
     - `GET /experiments/{id}` returns name, `updated_at`, conditions, tasks with variants and `missing_fields`, paths with activities in position order, each path's `assignable` flag and issues, and the path counts, all from one snapshot. It never returns `definition_ref` or the confirmation. `EXPERIMENT_BUSY` is a 409 with no partial body. An unknown experiment is a 404.
     - Tests: the detail of a seeded experiment has the report of each path (2.4). An unknown experiment gives the named not-found error (2.5). The route returns no `definition_ref`. A draft with no paths is viewable (E2). The report in the detail equals the report from the path save for the same state.
     - _Requirements: 2.3, 2.4, 2.5, 10.1, 10.3_

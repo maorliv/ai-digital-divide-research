@@ -648,6 +648,16 @@
             },
             "type": "array",
             "title": "Tasks"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/PathOut"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PathSummary"
           }
         },
         "type": "object",
@@ -657,7 +667,9 @@
           "frozen",
           "updated_at",
           "conditions",
-          "tasks"
+          "tasks",
+          "paths",
+          "summary"
         ],
         "title": "ExperimentDetail"
       },
@@ -846,6 +858,24 @@
           "activities"
         ],
         "title": "PathSave"
+      },
+      "PathSummary": {
+        "properties": {
+          "path_count": {
+            "type": "integer",
+            "title": "Path Count"
+          },
+          "assignable_path_count": {
+            "type": "integer",
+            "title": "Assignable Path Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path_count",
+          "assignable_path_count"
+        ],
+        "title": "PathSummary"
       },
       "PlainTextContent": {
         "properties": {

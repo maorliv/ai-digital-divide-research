@@ -208,6 +208,9 @@ export interface components {
             conditions: components["schemas"]["ConditionOut"][];
             /** Tasks */
             tasks: components["schemas"]["TaskWithVariants"][];
+            /** Paths */
+            paths: components["schemas"]["PathOut"][];
+            summary: components["schemas"]["PathSummary"];
         };
         /** ExperimentRename */
         ExperimentRename: {
@@ -284,6 +287,13 @@ export interface components {
             name: string;
             /** Activities */
             activities: components["schemas"]["ActivityIn"][];
+        };
+        /** PathSummary */
+        PathSummary: {
+            /** Path Count */
+            path_count: number;
+            /** Assignable Path Count */
+            assignable_path_count: number;
         };
         /** PlainTextContent */
         PlainTextContent: {

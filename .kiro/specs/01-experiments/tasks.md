@@ -94,38 +94,38 @@ Concrete task content and wording of any real stimulus need research approval be
     - Tests and checks: apply on an empty database, check exactly one head, and downgrade and upgrade on a development database only.
     - _Design: Migrations and seed data_
 
-- [ ] 2. Batch 2: Authoring gateway and definition management for experiments, tasks and `plain_text` variants
+- [x] 2. Batch 2: Authoring gateway and definition management for experiments, tasks and `plain_text` variants
   - Deliverable: the researcher HTTP API under `/api/v1/researcher` to create, list, rename, edit and read the parts of an experiment other than paths, with one write gateway that serializes edits, rejects every edit on a frozen experiment and commits before it answers.
   - Prerequisites: Batch 1 merged. The shared `Session` dependency and the researcher route area. Contract approval of U-12 for the error shape.
   - Verification: unit tests for validation and the registry. Integration tests on real PostgreSQL for the gateway, uniqueness races and the frozen rejection. A test that iterates every mutating router function.
   - Completion: through the API a researcher can create an experiment with its two conditions, add tasks and `plain_text` variants, and every invalid input is rejected with a field-specific 422 and nothing persisted.
   - Stop point: report and wait for approval. Peer review is mandatory (persistence, the write gateway).
-  - [ ] 2.1 Define domain exceptions and their single HTTP mapping
+  - [x] 2.1 Define domain exceptions and their single HTTP mapping
     - `errors.py` with the exceptions named in the design, a closed set of upper-snake-case `detail.code` values for non-validation errors, and the standard FastAPI 422 list shape for validation. Validation errors carry the field and a stable `type` such as `duplicate_name`.
     - Test: every exception class has exactly one mapping, and `ExperimentFrozen` maps to 409 `EXPERIMENT_FROZEN`.
     - _Requirements: 1.3, 4.6_
     - _Design: Error handling, U-12_
-  - [ ] 2.2 Implement the `editable_experiment` write gateway
+  - [x] 2.2 Implement the `editable_experiment` write gateway
     - Behavior: set the lock timeout, lock the experiment row `FOR UPDATE` with `populate_existing`, raise `ExperimentNotFound`, raise `ExperimentFrozen` before any service-level validation, run the change, increase `revision`, set `updated_at` from the clock and flush. Each route commits explicitly as its last step before it builds the response. A lock timeout maps to the retryable `EXPERIMENT_BUSY`.
     - Tests: every definition-editing function and route goes through the gateway, found by iterating the router's mutating routes so a new route cannot be missed (P3). A frozen experiment, set directly in the fixture, rejects each with no change to any row, `revision` or `updated_at`. A session that fails on commit yields an error response and unchanged stored data (P21). Experiments that are not frozen stay editable while another is frozen. An edit never changes `definition_ref` or `frozen_at`.
     - _Requirements: 3.1, 3.2, 4.6, 4.7, 4.9, 17.3_
     - _Design: Two writers of the experiment row, P3, P21_
-  - [ ] 2.3 Implement experiment creation, listing and rename
+  - [x] 2.3 Implement experiment creation, listing and rename
     - Creation inserts the experiment and both condition rows in one transaction with the Hebrew display names and flags, and is the only code that inserts a condition. The list returns identifier, name and the frozen flag, ordered deterministically, and is empty before the first creation. A draft with no tasks, variants or paths is valid. No duplication or deletion endpoint exists.
     - Tests: a blank or whitespace-only name is rejected with a field-specific error (edge case E1). The first creation moves the list from empty to one item (E18). The two conditions exist with `ai_access_allowed` true and false (P20). The router exposes no duplicate or delete route.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 7.1_
     - _Design: Data models, P20_
-  - [ ] 2.4 Implement task creation and editing
+  - [x] 2.4 Implement task creation and editing
     - A task has a non-blank name, an optional researcher-facing description and a `task_type` that is fixed at creation (V1 value `plain_text` until Batch 9). Name uniqueness is enforced through the `name_key` constraint, and an `IntegrityError` on it becomes a field-specific Validation Error. No application logic depends on a particular study scenario.
     - Tests: duplicates that differ in case or surrounding whitespace are rejected (E17). A concurrent create race ends with exactly one task. `task_type` cannot change on edit (P16). The description is stored apart from variant content.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - _Design: Researcher HTTP resources, P12, P16_
-  - [ ] 2.5 Implement `plain_text` variant creation and editing through the task-type registry
+  - [x] 2.5 Implement `plain_text` variant creation and editing through the task-type registry
     - A variant has a non-blank name, instructions, an optional scenario and optional `source_materials` held in typed content with `task_type` and `schema_version`. Text is stored exactly as entered. The variant holds no condition, response type, file-upload setting or time limit. A variant with blank instructions is saved as a draft. Several variants per task are allowed, and the same name is allowed in different tasks. Missing optional fields are never an issue.
     - Tests: round trip of Hebrew, mixed-direction text, line breaks and markup-like characters, unchanged (P13, edge case E14). Blank instructions are accepted as a draft and `missing_fields` names `instructions` (P14). Unknown keys in content are rejected. Content whose type differs from the task's type is a Validation Error.
     - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11_
     - _Design: Task content DTO, Task-type registry, P13, P14_
-  - [ ] 2.6 Enforce input limits and the logging rule
+  - [x] 2.6 Enforce input limits and the logging rule
     - Maximum lengths for every text field, as listed in the design and confirmed in peer review. Text of exactly the maximum is accepted and longer text is rejected with a Validation Error. Operational logs hold ids, codes and counts and never names, instructions, scenario or any variant content.
     - Tests: boundary tests per field (maximum accepted, maximum plus one rejected). A log-capture test over every error path asserts that no researcher-entered text appears.
     - _Requirements: 17.1, 17.4_

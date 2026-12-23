@@ -240,9 +240,9 @@ export interface components {
         /** TaskUpdate */
         TaskUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Description */
-            description?: string | null;
+            description?: string;
         };
         /** TaskWithVariants */
         TaskWithVariants: {
@@ -333,12 +333,12 @@ export interface components {
         /** VariantUpdate */
         VariantUpdate: {
             /** Name */
-            name?: string | null;
+            name?: string;
             /** Instructions */
-            instructions?: string | null;
+            instructions?: string;
             /** Scenario */
-            scenario?: string | null;
-            content?: components["schemas"]["PlainTextContent"] | null;
+            scenario?: string;
+            content?: components["schemas"]["PlainTextContent"];
         };
     };
     responses: never;

@@ -3,6 +3,7 @@ from fastapi.routing import APIRoute
 from sqlalchemy import text
 
 from app.core.routing import researcher_router
+from app.main import app
 from app.modules.experiments.task_types import (
     DESCRIPTION_MAX,
     INSTRUCTIONS_MAX,
@@ -250,6 +251,27 @@ def test_variant_edit_keeps_unspecified_fields_and_rejects_null(client):
     assert response.json()["version"] == 2
     response = client.patch(f"{BASE}/variants/{variant_id}", json={"scenario": None})
     assert _only_error(response) == ("missing", ["body", "scenario"])
+
+
+def test_task_edit_keeps_unspecified_fields_and_rejects_null(client):
+    task_id = create_task(client, create_experiment(client))
+    response = client.patch(f"{BASE}/tasks/{task_id}", json={"description": "d"})
+    assert response.status_code == 200, response.text
+    name = response.json()["name"]
+    for field in ("name", "description"):
+        response = client.patch(f"{BASE}/tasks/{task_id}", json={field: None})
+        assert _only_error(response) == (
+            "blank_name" if field == "name" else "missing",
+            ["body", field],
+        )
+    response = client.patch(f"{BASE}/tasks/{task_id}", json={})
+    assert (response.json()["name"], response.json()["description"]) == (name, "d")
+
+
+def test_openapi_update_schemas_do_not_allow_null():
+    schemas = app.openapi()["components"]["schemas"]
+    for name in ("TaskUpdate", "VariantUpdate"):
+        assert "null" not in str(schemas[name]["properties"]), name
 
 
 BOUNDARIES = [

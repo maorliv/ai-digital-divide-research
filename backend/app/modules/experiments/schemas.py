@@ -1,7 +1,7 @@
 """Request and response schemas of the researcher HTTP API."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import (
     AfterValidator,
@@ -43,8 +43,23 @@ class _Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _hide_null_from_schema(schema: dict[str, Any]) -> None:
+    """Publish patch fields as non-nullable, matching the runtime null rejection.
+
+    The Python type stays `X | None` because None is the internal "omitted" default.
+    """
+    for prop in schema.get("properties", {}).values():
+        prop.pop("default", None)
+        branches = prop.pop("anyOf", None)
+        if branches is not None:
+            (kept,) = [b for b in branches if b.get("type") != "null"]
+            prop.update(kept)
+
+
 class _PatchRequest(_Request):
     """An omitted key means "unchanged"; an explicit null is never a value."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_hide_null_from_schema)
 
     @field_validator("*", mode="before")
     @classmethod

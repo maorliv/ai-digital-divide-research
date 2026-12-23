@@ -53,6 +53,17 @@ def test_patch_schemas_reject_null_and_unknown_keys():
             model(**payload)
 
 
+@pytest.mark.parametrize("model", [TaskUpdate, VariantUpdate])
+def test_patch_schema_fields_are_not_published_as_nullable(model):
+    # Runtime rejects explicit null, so the OpenAPI schema must not advertise it.
+    schema = model.model_json_schema()
+    assert schema["properties"]
+    assert not schema.get("required")
+    for name, prop in schema["properties"].items():
+        assert "null" not in str(prop), name
+        assert "default" not in prop, name
+
+
 def test_plain_text_content_forbids_unknown_keys_and_other_types():
     assert VariantCreate(name="v").content == PlainTextContent()
     with pytest.raises(ValidationError):

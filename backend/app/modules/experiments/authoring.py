@@ -6,7 +6,7 @@ the researcher route owns the transaction and commits as its last step.
 """
 
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import select
@@ -54,6 +54,10 @@ _VARIANT_NAME_CONSTRAINT = "uq_task_variants_task_id_name_key"
 _PATH_NAME_CONSTRAINT = "uq_execution_paths_experiment_id_name_key"
 
 
+# Only the synthetic seed passes its own factory, to get fixed identifiers. Routes never do.
+IdFactory = Callable[[], EntityId]
+
+
 def name_key(name: str) -> str:
     """Uniqueness key: casefold of the trimmed, NFC-normalized name (design, `name_key`)."""
     return unicodedata.normalize("NFC", name.strip()).casefold()
@@ -87,16 +91,18 @@ def _flush_unique(db: Session, constraint: str) -> None:
         raise
 
 
-def create_experiment(db: Session, name: str, clock: Clock) -> Experiment:
+def create_experiment(
+    db: Session, name: str, clock: Clock, make_id: IdFactory = new_id
+) -> Experiment:
     """The only code that inserts an experiment and, with it, both of its conditions."""
     now = clock.now()
-    experiment = Experiment(id=new_id(), name=name, revision=1, created_at=now, updated_at=now)
+    experiment = Experiment(id=make_id(), name=name, revision=1, created_at=now, updated_at=now)
     db.add(experiment)
     db.flush()
     for key, allowed, display_name in CONDITIONS:
         db.add(
             Condition(
-                id=new_id(),
+                id=make_id(),
                 experiment_id=experiment.id,
                 key=key,
                 display_name=display_name,
@@ -115,11 +121,17 @@ def rename_experiment(db: Session, experiment_id: EntityId, name: str, clock: Cl
     return experiment
 
 
-def create_task(db: Session, experiment_id: EntityId, data: TaskCreate, clock: Clock) -> Task:
+def create_task(
+    db: Session,
+    experiment_id: EntityId,
+    data: TaskCreate,
+    clock: Clock,
+    make_id: IdFactory = new_id,
+) -> Task:
     with editable_experiment(db, experiment_id, clock):
         now = clock.now()
         task = Task(
-            id=new_id(),
+            id=make_id(),
             experiment_id=experiment_id,
             name=data.name,
             name_key=name_key(data.name),
@@ -163,7 +175,11 @@ def _require_matching_type(task: Task, content_type: str) -> None:
 
 
 def create_variant(
-    db: Session, task_id: EntityId, data: VariantCreate, clock: Clock
+    db: Session,
+    task_id: EntityId,
+    data: VariantCreate,
+    clock: Clock,
+    make_id: IdFactory = new_id,
 ) -> TaskVariant:
     with editable_experiment(db, _task_experiment_id(db, task_id), clock) as experiment:
         task = db.get(Task, task_id, populate_existing=True)
@@ -172,7 +188,7 @@ def create_variant(
         _require_matching_type(task, data.content.task_type)
         now = clock.now()
         variant = TaskVariant(
-            id=new_id(),
+            id=make_id(),
             task_id=task.id,
             experiment_id=experiment.id,
             name=data.name,
@@ -217,12 +233,18 @@ def update_variant(
     return variant
 
 
-def create_path(db: Session, experiment_id: EntityId, name: str, clock: Clock) -> PathOut:
+def create_path(
+    db: Session,
+    experiment_id: EntityId,
+    name: str,
+    clock: Clock,
+    make_id: IdFactory = new_id,
+) -> PathOut:
     """A new path is empty and linear; its report is `PATH_HAS_NO_ACTIVITIES`."""
     with editable_experiment(db, experiment_id, clock):
         now = clock.now()
         path = ExecutionPath(
-            id=new_id(),
+            id=make_id(),
             experiment_id=experiment_id,
             name=name,
             name_key=name_key(name),
@@ -280,7 +302,13 @@ def _validate_activities(
             raise field_validation_error("unknown_condition", "activities", index, "condition_id")
 
 
-def save_path(db: Session, path_id: EntityId, data: PathSave, clock: Clock) -> PathOut:
+def save_path(
+    db: Session,
+    path_id: EntityId,
+    data: PathSave,
+    clock: Clock,
+    make_id: IdFactory = new_id,
+) -> PathOut:
     """Replace the name and the whole ordered activity list in the caller's one transaction."""
     experiment_id = db.scalar(
         select(ExecutionPath.experiment_id).where(ExecutionPath.id == path_id)
@@ -313,7 +341,7 @@ def save_path(db: Session, path_id: EntityId, data: PathSave, clock: Clock) -> P
             if item.activity_id is None:
                 db.add(
                     Activity(
-                        id=new_id(),
+                        id=make_id(),
                         path_id=path_id,
                         experiment_id=experiment_id,
                         position=position,

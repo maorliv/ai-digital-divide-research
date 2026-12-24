@@ -145,4 +145,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # `python -m` loads this file as `__main__`, a second copy with its own empty registry, while
+    # the module seeds register in `app.core.seeding`. Run the copy that has them.
+    from app.core.seeding import main as registered_main
+
+    raise SystemExit(registered_main())

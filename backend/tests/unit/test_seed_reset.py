@@ -1,3 +1,4 @@
+import runpy
 from types import SimpleNamespace
 
 import pytest
@@ -159,3 +160,13 @@ def test_reset_runs_for_allowlisted_target(env, url):
     run_reset(session, _settings(env, url))
     assert session.deletes == len(Base.metadata.sorted_tables)
     assert session.committed == 1
+
+
+@pytest.mark.filterwarnings("ignore:.*found in sys.modules.*:RuntimeWarning")
+def test_the_command_runs_the_module_that_holds_the_registry(monkeypatch):
+    # `python -m app.core.seeding` executes a second copy of the file as `__main__`. Seeders
+    # register in the imported module, so the command must run that one or it seeds nothing.
+    monkeypatch.setattr("app.core.seeding.main", lambda: 7)
+    with pytest.raises(SystemExit) as exit_info:
+        runpy.run_module("app.core.seeding", run_name="__main__")
+    assert exit_info.value.code == 7

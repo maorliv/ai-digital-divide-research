@@ -126,18 +126,18 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 12.1, 12.5_
     - _Design: Concurrency and the lock, P8_
 
-- [ ] 3. Batch 3: Participant creation with a request identifier and optional assignment
+- [x] 3. Batch 3: Participant creation with a request identifier and optional assignment
   - Deliverable: creation of one participant in an experiment, with or without a path, that is safe to retry and reports the creation outcome apart from the assignment outcome.
   - Prerequisites: Batch 2 merged.
   - Verification: integration tests on real PostgreSQL for replay, mismatch, concurrent duplicates and uncertain commits.
   - Completion: a confirmed creation is never lost or duplicated by a retry, and a replay can never change an assignment or a lock.
   - Stop point: report and wait for approval. Peer review is mandatory (research data persistence, retry safety).
-  - [ ] 3.1 Implement creation with the experiment-scoped request identifier
+  - [x] 3.1 Implement creation with the experiment-scoped request identifier
     - Transaction 1 inserts with `ON CONFLICT (experiment_id, creation_request_id) DO NOTHING` and stores the requested path or null. A replay with the same path returns 200 with the current state and runs no assignment step and no `commit_assignment`. The same identifier with another path gives `REQUEST_ID_MISMATCH` and writes nothing. The same identifier in another experiment is an unrelated request. A creation whose commit is lost or unanswered returns 503 `CREATION_NOT_CONFIRMED`, asserts no record or code and starts no assignment. An unknown experiment gives `ExperimentNotFound` and persists nothing. Creation does not freeze an experiment, and a frozen experiment still accepts creation.
     - Tests (P2): two threads with one identifier create one row and both receive it. A forced rollback of the winner lets the other create it. A replay after a reassignment, after an unassignment and after the lock returns the current state with zero Experiments calls. The two uncertain-commit hooks leave no row or one row, and the same request reconciles to one row either way (P3, P22).
     - _Requirements: 1.1, 1.5, 1.6, 1.7, 2.2_
     - _Design: Create participant with an optional assignment, DD-11, P2, P3, P22_
-  - [ ] 3.2 Implement the optional assignment step of a combined creation
+  - [x] 3.2 Implement the optional assignment step of a combined creation
     - After a confirmed creation commit, run the assignment through the Batch 2 writer in a second transaction with an explicit expected null. The response separates the creation outcome from the assignment outcome (`none`, `assigned`, `refused` with its code, `unknown`), always names the created participant and code, and reports an observed current state labeled as such. A refused or unknown assignment keeps the record, identifier and code, and leaves the freeze as a confirmed rollback left it. The retry is the explicit assignment action for the same record, never a creation replay.
     - Tests: a rejected commit gives 201 with the participant and `refused`. A forced write failure gives `ASSIGNMENT_NOT_SAVED`. With a barrier between the two transactions, another session's different assignment gives `ASSIGNMENT_CHANGED`, a lock in between gives `ASSIGNMENT_LOCKED`, the same path in between gives `assigned` with no write, and assign then unassign in between proceeds. In every case the created participant stays and nothing set by the other session is overwritten (P19, P20).
     - _Requirements: 1.2, 1.8, 1.9, 1.11_

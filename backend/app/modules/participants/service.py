@@ -13,17 +13,25 @@ from datetime import datetime
 from typing import Literal
 
 from sqlalchemy import select
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
-from app.core.ids import EntityId
+from app.core.ids import EntityId, new_id
+from app.modules.experiments import errors as experiments_errors
+from app.modules.experiments.errors import ExperimentNotFound
+from app.modules.participants.codes import insert_with_code
 from app.modules.participants.errors import (
+    ASSIGNMENT_NOT_CONFIRMED,
     AssignmentChanged,
     AssignmentLocked,
     AssignmentNotConfirmed,
     AssignmentNotSaved,
+    CreationNotConfirmed,
+    CreationNotSaved,
     ParticipantNotFound,
+    RequestIdMismatch,
+    refusal_code,
 )
 from app.modules.participants.experiments_seam import ExperimentsService
 from app.modules.participants.models import Participant
@@ -183,6 +191,168 @@ def unassign_path(
         return _state(participant)
 
     return _run_write(db, body)
+
+
+AssignmentOutcome = Literal["none", "assigned", "refused", "unknown"]
+CREATION_FK_CONSTRAINT = "fk_participants_experiment_id_experiments"
+
+
+@dataclass(frozen=True)
+class AssignmentStep:
+    """Outcome of the optional assignment part, kept apart from the creation outcome."""
+
+    outcome: AssignmentOutcome
+    code: str | None = None
+    reason_code: str | None = None
+
+
+@dataclass(frozen=True)
+class CreationResult:
+    """`replayed` is False only when this request inserted the row.
+
+    `state` is an observation: what is stored now, not proof of which request wrote it.
+    `assignment` is None for a replay, which never runs an assignment step.
+    """
+
+    replayed: bool
+    participant_id: EntityId
+    code: str
+    state: ParticipantState | None
+    assignment: AssignmentStep | None
+
+
+def _run_creation[T](db: Session, body: Callable[[], T]) -> T:
+    """Run the creation transaction and map database failures to the creation vocabulary.
+
+    A creation that is not confirmed asserts no record and no code, and no assignment follows.
+    """
+    try:
+        return body()
+    except DBAPIError as error:
+        _rollback_quietly(db)
+        logger.info("creation write failed: %s", type(error.orig).__name__)
+        if is_confirmed_rollback(error):
+            raise CreationNotSaved from error
+        raise CreationNotConfirmed from error
+    except OSError as error:
+        _rollback_quietly(db)
+        logger.info("creation write interrupted: %s", type(error).__name__)
+        raise CreationNotConfirmed from error
+    except Exception:
+        _rollback_quietly(db)
+        raise
+
+
+def _insert_or_find(
+    db: Session,
+    clock: Clock,
+    experiment_id: EntityId,
+    request_id: EntityId,
+    path_id: EntityId | None,
+) -> tuple[bool, ParticipantState, str]:
+    """Transaction 1. Returns (replayed, state, code); a new row is committed before returning."""
+    now = clock.now()
+    values = {
+        "id": new_id(),
+        "experiment_id": experiment_id,
+        "creation_request_id": request_id,
+        "creation_requested_path_id": path_id,
+        "created_at": now,
+        "updated_at": now,
+    }
+    try:
+        code = insert_with_code(db, values)
+    except IntegrityError as error:
+        if getattr(getattr(error.orig, "diag", None), "constraint_name", None) == (
+            CREATION_FK_CONSTRAINT
+        ):
+            raise ExperimentNotFound from error
+        raise
+    if code is None:
+        # The conflicting row is committed (the insert waits for a concurrent winner). It is
+        # only read here: a replay writes nothing and never reaches Experiments.
+        existing = db.execute(
+            select(Participant)
+            .where(
+                Participant.experiment_id == experiment_id,
+                Participant.creation_request_id == request_id,
+            )
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+        if existing.creation_requested_path_id != path_id:
+            raise RequestIdMismatch
+        state = _state(existing)
+        db.rollback()
+        return True, state, state.code
+    db.commit()
+    state = ParticipantState(
+        participant_id=values["id"],
+        code=code,
+        status="unassigned",
+        assigned_path_id=None,
+        created_at=now,
+        assigned_at=None,
+    )
+    return False, state, code
+
+
+def _observe(db: Session, participant_id: EntityId) -> ParticipantState | None:
+    """Current stored state after a refused or unknown assignment, or None if unreadable."""
+    try:
+        participant = db.get(Participant, participant_id, populate_existing=True)
+        state = None if participant is None else _state(participant)
+        db.rollback()
+        return state
+    except (DBAPIError, OSError):
+        _rollback_quietly(db)
+        return None
+
+
+def create_participant(
+    db: Session,
+    experiments: ExperimentsService,
+    clock: Clock,
+    experiment_id: EntityId,
+    request_id: EntityId,
+    path_id: EntityId | None = None,
+    confirmation: str | None = None,
+) -> CreationResult:
+    """Create one participant, then optionally assign it in a second transaction.
+
+    The creation commit is confirmed before any assignment starts and is never undone by what
+    follows. A replay returns the current state and runs no assignment step.
+    """
+    replayed, created, code = _run_creation(
+        db, lambda: _insert_or_find(db, clock, experiment_id, request_id, path_id)
+    )
+    if replayed:
+        return CreationResult(True, created.participant_id, code, created, None)
+    if path_id is None:
+        return CreationResult(False, created.participant_id, code, created, AssignmentStep("none"))
+    try:
+        # Explicit expected null: nothing another session set after the creation is overwritten.
+        state = assign_path(
+            db,
+            experiments,
+            clock,
+            created.participant_id,
+            path_id,
+            confirmation,
+            expected_path_id=None,
+        )
+        return CreationResult(
+            False, created.participant_id, code, state, AssignmentStep("assigned")
+        )
+    except AssignmentNotConfirmed:
+        step = AssignmentStep("unknown", ASSIGNMENT_NOT_CONFIRMED)
+    except Exception as error:
+        refusal = refusal_code(error)
+        if refusal is None:
+            raise
+        reason = error.reason if isinstance(error, experiments_errors.PathNotAssignable) else None
+        step = AssignmentStep("refused", refusal, reason)
+    observed = _observe(db, created.participant_id)
+    return CreationResult(False, created.participant_id, code, observed, step)
 
 
 def list_roster(db: Session, experiment_id: EntityId) -> list[ParticipantState]:

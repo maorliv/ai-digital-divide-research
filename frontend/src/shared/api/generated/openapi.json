@@ -567,6 +567,69 @@
         }
       }
     },
+    "/api/v1/researcher/experiments/{experiment_id}/participants": {
+      "post": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Create Participant",
+        "operationId": "create_participant_api_v1_researcher_experiments__experiment_id__participants_post",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of an earlier creation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/researcher/participants/{participant_id}/assignment": {
       "put": {
         "tags": [
@@ -1012,6 +1075,47 @@
         "title": "AssignmentRequest",
         "description": "`expected_path_id` has three states: omitted, explicit null, or a path identifier.\n\nPresence is read from `model_fields_set`, never from the value, because the default `None`\nwould make an omitted field and an explicit null indistinguishable."
       },
+      "AssignmentStepOut": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "none",
+              "assigned",
+              "refused",
+              "unknown"
+            ],
+            "title": "Outcome"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "AssignmentStepOut"
+      },
       "AssignmentWriteOut": {
         "properties": {
           "outcome": {
@@ -1061,6 +1165,103 @@
           "ai_access_allowed"
         ],
         "title": "ConditionOut"
+      },
+      "CreationOut": {
+        "properties": {
+          "creation": {
+            "type": "string",
+            "enum": [
+              "created",
+              "replayed"
+            ],
+            "title": "Creation"
+          },
+          "replayed": {
+            "type": "boolean",
+            "title": "Replayed"
+          },
+          "participant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participant Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "assignment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssignmentStepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParticipantStateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "creation",
+          "replayed",
+          "participant_id",
+          "code",
+          "assignment",
+          "observed_state"
+        ],
+        "title": "CreationOut",
+        "description": "The creation outcome, apart from the assignment outcome.\n\n`assignment` is null for a replay. `observed_state` is what is stored now, not proof of which\nrequest wrote it, and is null only when it could not be read after a refused or unknown step."
+      },
+      "CreationRequest": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Id"
+          },
+          "confirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "title": "CreationRequest",
+        "description": "One logical submission. `request_id` and `path_id` (null allowed) stay the same on every\nretry. The confirmation is not part of the identity of the request."
       },
       "EntryRequest": {
         "properties": {

@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Participant */
+        post: operations["create_participant_api_v1_researcher_experiments__experiment_id__participants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/researcher/participants/{participant_id}/assignment": {
         parameters: {
             query?: never;
@@ -327,6 +344,18 @@ export interface components {
             /** Confirmation */
             confirmation?: string | null;
         };
+        /** AssignmentStepOut */
+        AssignmentStepOut: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "none" | "assigned" | "refused" | "unknown";
+            /** Code */
+            code?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+        };
         /** AssignmentWriteOut */
         AssignmentWriteOut: {
             /**
@@ -349,6 +378,47 @@ export interface components {
             display_name: string;
             /** Ai Access Allowed */
             ai_access_allowed: boolean;
+        };
+        /**
+         * CreationOut
+         * @description The creation outcome, apart from the assignment outcome.
+         *
+         *     `assignment` is null for a replay. `observed_state` is what is stored now, not proof of which
+         *     request wrote it, and is null only when it could not be read after a refused or unknown step.
+         */
+        CreationOut: {
+            /**
+             * Creation
+             * @enum {string}
+             */
+            creation: "created" | "replayed";
+            /** Replayed */
+            replayed: boolean;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /** Code */
+            code: string;
+            assignment: components["schemas"]["AssignmentStepOut"] | null;
+            observed_state: components["schemas"]["ParticipantStateOut"] | null;
+        };
+        /**
+         * CreationRequest
+         * @description One logical submission. `request_id` and `path_id` (null allowed) stay the same on every
+         *     retry. The confirmation is not part of the identity of the request.
+         */
+        CreationRequest: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Path Id */
+            path_id?: string | null;
+            /** Confirmation */
+            confirmation?: string | null;
         };
         /** EntryRequest */
         EntryRequest: {
@@ -1127,6 +1197,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_participant_api_v1_researcher_experiments__experiment_id__participants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreationRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier creation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreationOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreationOut"];
                 };
             };
             /** @description Validation Error */

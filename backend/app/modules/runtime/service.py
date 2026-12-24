@@ -1,6 +1,7 @@
 """Runtime participant flow and the public cross-module functions."""
 
 import logging
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -16,12 +17,18 @@ from app.modules.runtime.gateways import (
     ParticipantNotFound,
     ParticipantsGateway,
 )
-from app.modules.runtime.models import ActivityProgress, Participation
+from app.modules.runtime.idempotency import (
+    SubmissionOutcome,
+    classify_submission,
+    content_sha256,
+)
+from app.modules.runtime.models import ActivityProgress, Participation, Submission
 from app.modules.runtime.schemas import (
     ActivityPayload,
     EntryResponse,
     SessionStage,
     SessionState,
+    SubmissionConfirmation,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,6 +59,14 @@ class ActivityNotOnPath(Exception):
 
 class ContentUnavailable(Exception):
     """The task content could not be delivered. Nothing was started or changed (HTTP 503)."""
+
+
+class IdempotencyKeyReuse(Exception):
+    """The key of the confirmed submission was reused with different text (HTTP 409)."""
+
+
+class AlreadySubmitted(Exception):
+    """The activity already has a confirmed submission under another key (HTTP 409)."""
 
 
 # Runtime's own presentation mapping: a capability check, not business validation.
@@ -277,3 +292,63 @@ class RuntimeService:
             )
         self.db.commit()
         return participation
+
+    def submit(
+        self,
+        participant_id: EntityId,
+        activity_id: EntityId,
+        idempotency_key: EntityId,
+        raw_output: str,
+        received_at: datetime,
+    ) -> SubmissionConfirmation:
+        """Submit sequence steps 2 to 4: check the path, lock the activity and classify.
+        `received_at` is the end-boundary candidate captured by the route before anything
+        else. The confirmation write is Task 4.2, so a request that would confirm is refused
+        and nothing is written.
+        """
+        request_hash = content_sha256(raw_output)
+        participation = self._participation(participant_id)
+        row_id = None
+        if participation is not None:
+            row_id = self.db.scalar(
+                select(ActivityProgress.id).where(
+                    ActivityProgress.participation_id == participation.id,
+                    ActivityProgress.activity_id == activity_id,
+                )
+            )
+        if row_id is None:
+            raise ActivityNotOnPath
+        # End the read snapshot before waiting on the row lock (step 3).
+        self.db.commit()
+        row = self.db.scalar(
+            select(ActivityProgress)
+            .where(ActivityProgress.id == row_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        assert row is not None
+        stored = self.db.scalar(select(Submission).where(Submission.activity_progress_id == row.id))
+        outcome = classify_submission(
+            row.state,
+            stored.idempotency_key if stored else None,
+            stored.content_sha256 if stored else None,
+            idempotency_key,
+            request_hash,
+        )
+        confirmation = None
+        if outcome is SubmissionOutcome.REPLAY:
+            assert stored is not None
+            confirmation = SubmissionConfirmation(
+                submission_id=stored.submission_id, activity_id=row.activity_id
+            )
+        # Nothing is written in this task, so the lock is released at once.
+        self.db.rollback()
+        if confirmation is not None:
+            return confirmation
+        if outcome is SubmissionOutcome.KEY_REUSE:
+            raise IdempotencyKeyReuse
+        if outcome is SubmissionOutcome.ALREADY_SUBMITTED:
+            raise AlreadySubmitted
+        if outcome in (SubmissionOutcome.NOT_CURRENT, SubmissionOutcome.CLOSED):
+            raise ActivityChanged(self.session_state(participant_id))
+        raise NotImplementedError("submission confirmation is implemented by Task 4.2")

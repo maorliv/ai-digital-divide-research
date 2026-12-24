@@ -101,18 +101,18 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - Test: contract tests check DTO fields and error names, so the fakes cannot drift from the contracts.
     - _Design: Injected collaborators, Cross-module service functions_
 
-- [ ] 2. Batch 2: Entry, credential handling and session state
+- [x] 2. Batch 2: Entry, credential handling and session state
   - Deliverable: participant entry by code, per-request identification, and the session state endpoint that restores the position after a refresh, with no lock and no activity row yet.
   - Prerequisites: Batch 1 merged. Spec 02, Batch 4 or its fake. Joint approval of the credential assumption (PA-4, XD-2) before the batch is authorized.
   - Verification: integration tests with the fakes for each entry outcome and for restoration.
   - Completion: each entry outcome is told apart, entry requests no lock and creates no row, and a refresh restores the same state.
   - Stop point: report and wait for approval. Peer review is mandatory (participant identification and progression).
-  - [ ] 2.1 Implement `POST /entry` and per-request identification
+  - [x] 2.1 Implement `POST /entry` and per-request identification
     - Entry calls `resolve_entry` and returns the credential and the session state. An unknown or malformed code is rejected with no session. `NoAssignment` returns the distinct no-path-assigned error with no credential. An assignment that exists and is not locked is a valid state. Entry does not request the lock, creates no Runtime row and does not store the entry result's `definition_ref`. A repeated entry returns the same session state. Every later protected request calls `identify_participant` before anything else and denies on `InvalidCredential`. Runtime stores only the participant id as identity.
     - Tests: unknown code, `NoAssignment` with no credential, unlocked assignment accepted, no `lock_assignment` call at entry (call counted on the fake), repeated entry returns the same state, an invalid credential denies every protected route. The cancellation clause is not exercised because cancellation is not built.
     - _Requirements: 1.1, 1.2, 1.3, 1.8, 1.9, 1.10_
     - _Design: Participant flow step 1, Participant HTTP API_
-  - [ ] 2.2 Implement `GET /session` and the stage model
+  - [x] 2.2 Implement `GET /session` and the stage model
     - The response carries `stage` (`ready_to_start`, `in_progress`, `finished`, `blocked`), the current activity id (null until the participation exists), position, total and the activity state, and never task content or anything about another activity. The bootstrap state is returned only when no participation exists. `finished` is derived from `session_finished_at` and never from a count of submissions. The position is derived from persisted states in `position` order and never from client input.
     - Tests: restoration after a simulated refresh returns the same state without resetting any measurement. A `ready_to_start` session starts no clock. No response carries another activity's output or content.
     - _Requirements: 2.1, 2.9, 2.11_

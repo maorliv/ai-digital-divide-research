@@ -174,23 +174,23 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.6, 13.10, 13.11, 13.12_
     - _Design: Cross-module service interface, DD-6, P13_
 
-- [ ] 5. Batch 5: Participants tab, roster and status display
+- [x] 5. Batch 5: Participants tab, roster and status display
   - Deliverable: the Hebrew right-to-left Participants tab inside the experiment shell, with the roster, the status chips, counts, locked-row presentation and shell revalidation.
   - Prerequisites: Batch 2 merged. Shared API layer, theme and `app/` routing. Spec 01, Batch 7 for the shell, or a stub shell for tests.
   - Verification: Vitest and React Testing Library for the roster model and the revalidation, and the manual checks named below.
   - Completion: a researcher sees every participant with code and status, and never sees a locked participant described as started.
   - Stop point: report and wait for approval.
-  - [ ] 5.1 Register the tab route and build the roster
+  - [x] 5.1 Register the tab route and build the roster
     - The feature exports its route with the tab `handle` metadata and imports nothing from the experiments feature. A table shows code, status chip (icon and text, never color alone), path name, creation time and actions in the server order. A locked row disables its actions and states "נעול, לא ניתן לשינוי". A note explains that a lock does not show that the participant started. Empty experiment and empty filter states have explanations. All text is Hebrew with RTL layout, from the shared theme and shared components. Every control is keyboard operable with a visible focus indicator. The feature provides no participant entry screen.
     - Tests: status mapping to chip text, no wording says a locked participant started or is in progress (P14), counts are computed over the whole experiment, and the roster model never orders by fill level.
     - _Requirements: 2.5, 13.7, 13.8, 13.9, 14.1, 14.7, 14.9, 14.10_
     - _Design: Frontend structure, Roster and summary, P14_
-  - [ ] 5.2 Add the API wrappers, Hebrew messages and shell revalidation
+  - [x] 5.2 Add the API wrappers, Hebrew messages and shell revalidation
     - Wrappers over `shared/api` only. A central Hebrew message map per status and per error code. After any successful create, assign, reassign or unassign, and after a failure that reveals changed state, the feature calls the router's revalidation so the shell header changes without a reload. A refusal with `ASSIGNMENT_LOCKED` refreshes the overview. A failed save keeps the entered data.
     - Tests: after a successful assignment the shell loader is revalidated. `ASSIGNMENT_LOCKED` refreshes the displayed state. Every error code has a Hebrew message.
     - _Requirements: 14.5, 14.6, 14.11_
     - _Design: Shell revalidation and deep links, Error handling_
-  - [ ] 5.3 Record the manual checks for this batch
+  - [x] 5.3 Record the manual checks for this batch
     - Manual: keyboard-only pass over the roster, screen-reader pass over the status chips, 200 percent zoom, contrast of the chips, and confirmation that no text says a locked participant started. Add the results to the Spec 02 part of the demo checklist and state anything not verified. Do not claim accessibility compliance.
     - _Requirements: 13.9, 14.7_
     - _Design: Manual checklist items_

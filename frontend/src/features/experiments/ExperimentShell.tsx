@@ -3,20 +3,19 @@ import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
-import { Link, Outlet, useLoaderData, useLocation } from 'react-router';
+import { Link, Outlet, useLoaderData, useLocation, type RouteObject } from 'react-router';
 
 import type { ExperimentDetail } from './api.ts';
 import { EditabilityChip } from './EditabilityChip.tsx';
-import { experimentTabRoutes, isTabHandle } from './tabRoutes.tsx';
-
-const tabs = experimentTabRoutes.flatMap((route) =>
-  route.path && isTabHandle(route.handle)
-    ? [{ path: route.path, label: route.handle.tab.label }]
-    : [],
-);
+import { isTabHandle } from './tabRoutes.tsx';
 
 /** The header renders from loader data, so a revalidation by any child updates it. */
-export function ExperimentShell() {
+export function ExperimentShell({ tabRoutes }: { tabRoutes: RouteObject[] }) {
+  const tabs = tabRoutes.flatMap((route) =>
+    route.path && isTabHandle(route.handle)
+      ? [{ path: route.path, label: route.handle.tab.label }]
+      : [],
+  );
   const experiment = useLoaderData<ExperimentDetail>();
   const { pathname } = useLocation();
   const active = tabs.find((tab) => pathname.endsWith(`/${tab.path}`))?.path ?? false;

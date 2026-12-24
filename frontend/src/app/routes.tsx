@@ -2,7 +2,8 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Link, Navigate, type RouteObject } from 'react-router';
 
-import { experimentsRoutes } from '../features/experiments/index.ts';
+import { createExperimentsRoutes } from '../features/experiments/index.ts';
+import { participantsTabRoutes } from '../features/participants/index.ts';
 import { AreaHome, NotFound, RoleArea } from './RoleArea.tsx';
 
 // Role areas. Features add their exported routes as children of the matching area. A route
@@ -30,7 +31,7 @@ export const appRoutes: RouteObject[] = [
           </Stack>
         ),
       },
-      ...experimentsRoutes,
+      ...createExperimentsRoutes(participantsTabRoutes),
     ],
   },
   { path: '*', element: <NotFound /> },

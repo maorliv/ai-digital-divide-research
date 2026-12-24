@@ -7,6 +7,7 @@ import { App } from '../../app/App.tsx';
 import { ApiError } from '../../shared/api/index.ts';
 import * as api from './api.ts';
 import type { ExperimentDetail } from './api.ts';
+import { experimentCodeMessages } from './errorMessages.ts';
 import { PlainText } from './PlainText.tsx';
 import { experimentsRoutes } from './routes.tsx';
 
@@ -91,6 +92,11 @@ describe('tasks tab', () => {
 
     const description = (await screen.findAllByLabelText('תיאור'))[0] as HTMLTextAreaElement;
     fireEvent.change(description, { target: { value: 'טקסט שלא נשמר' } });
+    // The last task name and variant name fields belong to the two creation forms.
+    const newTaskName = screen.getAllByLabelText('שם המשימה').at(-1) as HTMLInputElement;
+    fireEvent.change(newTaskName, { target: { value: 'משימה שלא נשמרה' } });
+    const newVariantName = screen.getAllByLabelText('שם הגרסה').at(-1) as HTMLInputElement;
+    fireEvent.change(newVariantName, { target: { value: 'גרסה שלא נשמרה' } });
     expect(screen.getByText('ניתן לעריכה')).toBeTruthy();
 
     // Saving another form revalidates the shell, which now reports a frozen experiment.
@@ -98,9 +104,54 @@ describe('tasks tab', () => {
 
     expect(await screen.findByText('נעול לעריכה (קריאה בלבד)')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'שמירת הגרסה' })).toBeNull());
-    expect(screen.queryByRole('button', { name: 'שמירת המשימה' })).toBeNull();
+    for (const name of ['שמירת המשימה', 'יצירת משימה', 'הוספת גרסה']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
     expect(description.readOnly).toBe(true);
     expect(description.value).toBe('טקסט שלא נשמר');
+    expect(newTaskName.isConnected).toBe(true);
+    expect(newTaskName.readOnly).toBe(true);
+    expect(newTaskName.value).toBe('משימה שלא נשמרה');
+    expect(newVariantName.isConnected).toBe(true);
+    expect(newVariantName.readOnly).toBe(true);
+    expect(newVariantName.value).toBe('גרסה שלא נשמרה');
+    expect(screen.getByText('משימה חדשה')).toBeTruthy();
+    expect(screen.getByText('גרסה חדשה')).toBeTruthy();
+  });
+
+  it('shows no empty creation forms for an already frozen experiment', async () => {
+    vi.mocked(api.readExperiment).mockResolvedValue(detail(true));
+    renderTasksTab();
+
+    expect(await screen.findByText('נעול לעריכה (קריאה בלבד)')).toBeTruthy();
+    expect(screen.getAllByLabelText('שם המשימה')).toHaveLength(1);
+    expect(screen.getAllByLabelText('שם הגרסה')).toHaveLength(1);
+    expect(screen.queryByText('משימה חדשה')).toBeNull();
+    expect(screen.queryByText('גרסה חדשה')).toBeNull();
+    for (const name of ['שמירת המשימה', 'יצירת משימה', 'שמירת הגרסה', 'הוספת גרסה']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  });
+
+  it('turns the screen read-only on EXPERIMENT_FROZEN, keeping the text and the message', async () => {
+    vi.mocked(api.readExperiment)
+      .mockResolvedValueOnce(detail(false))
+      .mockResolvedValue(detail(true));
+    vi.mocked(api.createTask).mockRejectedValue(
+      new ApiError({ kind: 'http', status: 409, detail: { code: 'EXPERIMENT_FROZEN' } }),
+    );
+    renderTasksTab();
+
+    const newTaskName = (await screen.findAllByLabelText('שם המשימה')).at(-1) as HTMLInputElement;
+    fireEvent.change(newTaskName, { target: { value: 'משימה שנדחתה' } });
+    fireEvent.click(screen.getByRole('button', { name: 'יצירת משימה' }));
+
+    expect(await screen.findByText('נעול לעריכה (קריאה בלבד)')).toBeTruthy();
+    expect(screen.getByText(experimentCodeMessages.EXPERIMENT_FROZEN)).toBeTruthy();
+    expect(api.readExperiment).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'יצירת משימה' })).toBeNull();
+    expect(newTaskName.readOnly).toBe(true);
+    expect(newTaskName.value).toBe('משימה שנדחתה');
   });
 });
 

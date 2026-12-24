@@ -1,6 +1,8 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useState, type FormEvent } from 'react';
 
 import { createVariant, updateVariant, type VariantOut } from './api.ts';
@@ -22,6 +24,12 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
   const [scenario, setScenario] = useState(variant?.scenario ?? '');
   const [sourceMaterials, setSourceMaterials] = useState(variant?.content.source_materials ?? '');
   const save = useSave();
+
+  // A read-only creation form is kept only to show text entered before the freeze.
+  const empty = name === '' && instructions === '' && scenario === '' && sourceMaterials === '';
+  if (!variant && readOnly && empty && !save.message) {
+    return null;
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -50,7 +58,7 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
   }
 
   const common = { readOnly, fieldErrors: save.fieldErrors };
-  return (
+  const form = (
     <Stack component="form" spacing={2} onSubmit={handleSubmit}>
       <FormField name="name" label="שם הגרסה" value={name} onChange={setName} {...common} />
       <FormField
@@ -89,5 +97,19 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
         </Button>
       )}
     </Stack>
+  );
+
+  if (variant) {
+    return form;
+  }
+  return (
+    <Paper variant="outlined" sx={{ p: 2 }}>
+      <Stack spacing={2}>
+        <Typography variant="subtitle1" component="h4">
+          גרסה חדשה
+        </Typography>
+        {form}
+      </Stack>
+    </Paper>
   );
 }

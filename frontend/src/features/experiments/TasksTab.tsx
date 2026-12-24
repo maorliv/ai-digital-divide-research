@@ -54,7 +54,8 @@ function TaskCard({
                 </Stack>
               </Paper>
             ))}
-            {!readOnly && <VariantForm taskId={task.id} readOnly={readOnly} onSaved={onSaved} />}
+            {/* Always mounted so a freeze keeps the entered text; it hides itself when empty. */}
+            <VariantForm taskId={task.id} readOnly={readOnly} onSaved={onSaved} />
           </Stack>
         ) : (
           <Alert severity="info">אין עורך לסוג המשימה הזה.</Alert>
@@ -77,16 +78,8 @@ export function TasksTab() {
       {experiment.tasks.map((task) => (
         <TaskCard key={task.id} task={task} readOnly={experiment.frozen} onSaved={refresh} />
       ))}
-      {!experiment.frozen && (
-        <Paper variant="outlined" sx={{ p: 3 }}>
-          <Stack spacing={2}>
-            <Typography variant="h2" component="h2">
-              משימה חדשה
-            </Typography>
-            <TaskEditor experimentId={experiment.id} readOnly={false} onSaved={refresh} />
-          </Stack>
-        </Paper>
-      )}
+      {/* Always mounted so a freeze keeps the entered text; it hides itself when empty. */}
+      <TaskEditor experimentId={experiment.id} readOnly={experiment.frozen} onSaved={refresh} />
     </Stack>
   );
 }

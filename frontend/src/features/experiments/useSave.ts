@@ -1,6 +1,12 @@
 import { useState } from 'react';
+import { useRevalidator } from 'react-router';
 
-import { getExperimentErrorMessage, getFieldErrors, type FieldError } from './errorMessages.ts';
+import {
+  getExperimentErrorMessage,
+  getFieldErrors,
+  isFrozenError,
+  type FieldError,
+} from './errorMessages.ts';
 
 export interface SaveState {
   pending: boolean;
@@ -14,6 +20,7 @@ export interface SaveState {
 export function useSave(): SaveState {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const revalidator = useRevalidator();
 
   async function run(action: () => Promise<unknown>, onSaved?: () => void) {
     setPending(true);
@@ -23,6 +30,11 @@ export function useSave(): SaveState {
       onSaved?.();
     } catch (caught) {
       setError(caught);
+      // The experiment was frozen elsewhere: reload it so the whole screen turns read-only.
+      // The form stays mounted, so the entered text and this error message remain.
+      if (isFrozenError(caught)) {
+        void revalidator.revalidate();
+      }
     } finally {
       setPending(false);
     }

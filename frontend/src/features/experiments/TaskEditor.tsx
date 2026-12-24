@@ -1,6 +1,8 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useState, type FormEvent } from 'react';
 
 import { createTask, updateTask, type TaskOut } from './api.ts';
@@ -20,6 +22,11 @@ export function TaskEditor({ experimentId, task, readOnly, onSaved }: TaskEditor
   const [description, setDescription] = useState(task?.description ?? '');
   const save = useSave();
 
+  // A read-only creation form is kept only to show text entered before the freeze.
+  if (!task && readOnly && name === '' && description === '' && !save.message) {
+    return null;
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     void save.run(
@@ -38,7 +45,7 @@ export function TaskEditor({ experimentId, task, readOnly, onSaved }: TaskEditor
   }
 
   const common = { readOnly, fieldErrors: save.fieldErrors };
-  return (
+  const form = (
     <Stack component="form" spacing={2} onSubmit={handleSubmit}>
       <FormField name="name" label="שם המשימה" value={name} onChange={setName} {...common} />
       <FormField
@@ -61,5 +68,19 @@ export function TaskEditor({ experimentId, task, readOnly, onSaved }: TaskEditor
         </Button>
       )}
     </Stack>
+  );
+
+  if (task) {
+    return form;
+  }
+  return (
+    <Paper variant="outlined" sx={{ p: 3 }}>
+      <Stack spacing={2}>
+        <Typography variant="h2" component="h2">
+          משימה חדשה
+        </Typography>
+        {form}
+      </Stack>
+    </Paper>
   );
 }

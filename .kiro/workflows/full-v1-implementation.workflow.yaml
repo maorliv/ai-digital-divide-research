@@ -101,6 +101,8 @@ steps:
       5. When every subtask of the node is implemented, run
          `python scripts/implementation_workflow/cli.py mark-implemented --developer {{developer}} --mode {{mode}}`, then
          `git push`, then `python scripts/implementation_workflow/cli.py verify --developer {{developer}} --mode {{mode}}`.
+         Run verify with the shell tool's timeout parameter set to 1800000 (default is 120 seconds).
+         If it is still cut off, do not start a second verify: reply `INCOMPLETE: verify cut off by timeout` and stop.
          If a subtask cannot be completed, do not run mark-implemented. Reply
          `INCOMPLETE: <reason>` and stop.
 
@@ -163,6 +165,8 @@ steps:
           `git add <explicit paths>`, then
           `python scripts/implementation_workflow/cli.py commit --developer {{developer}} --mode {{mode}} --kind fix --subject "<subject>"`,
           `git push` (never force), then `python scripts/implementation_workflow/cli.py verify --developer {{developer}} --mode {{mode}}`.
+          Run verify with the shell tool's timeout parameter set to 1800000 (default is 120 seconds); if it is
+          still cut off, do not start a second verify: reply `INCOMPLETE: verify cut off by timeout` and stop.
           Final response: `FIXED` and the verification summary. Never write the word LOOP_STOP yourself.
 
   - type: step
@@ -174,6 +178,12 @@ steps:
       one command and relay its output verbatim as your final response:
 
         python scripts/implementation_workflow/cli.py finalize --developer {{developer}} --mode {{mode}}
+
+      The command can run longer than the shell tool's default 120 second limit, because it may
+      rerun the full verification. Run it in the foreground with the shell tool's timeout
+      parameter set to 1800000 (30 minutes, the maximum). If the output is still cut off by a
+      timeout, do not start finalize a second time while the first may still be running. Report
+      `FINALIZE_TIMEOUT: command cut off, not rerun` and stop.
 
       The script decides, deterministically, whether the pull request is marked ready or stays a
       draft with unresolved findings. Do not mark it ready, approve, merge or comment yourself, and

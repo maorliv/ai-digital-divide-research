@@ -386,7 +386,7 @@ def test_downgrade_removes_the_single_in_progress_index_and_upgrade_restores_it(
     cfg.attributes["connection"] = conn
     assert SINGLE_IN_PROGRESS_INDEX in _index_names(conn)
 
-    command.downgrade(cfg, "0002")
+    command.downgrade(cfg, "0005")
     assert SINGLE_IN_PROGRESS_INDEX not in _index_names(conn)
     participation = _insert_participation(conn)
     _insert_activity(conn, participation, position=1, **_in_progress())

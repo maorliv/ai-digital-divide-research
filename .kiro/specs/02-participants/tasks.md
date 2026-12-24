@@ -77,51 +77,51 @@ These are provided once by the coordinated shared-foundation batch that the futu
 
 ## Tasks
 
-- [ ] 1. Batch 1: Participant schema, constraints and code generation
+- [x] 1. Batch 1: Participant schema, constraints and code generation
   - Deliverable: the participant table with its constraints and migration, and server-side generation of unique six-digit codes. This is the module's part of the coordinated shared-foundation initial-models batch.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Spec 01, Batch 1 merged for the foreign-key targets. The identifier type and the uniqueness guarantees are carried by the Agreed contracts.
   - Verification: raw-SQL constraint tests on real PostgreSQL, unit tests for code generation, migration apply with one head.
   - Completion: each invalid raw insert is rejected by the database, and concurrent creations never share a code.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, identifier guarantees).
-  - [ ] 1.1 Define the participant model, constraints and migration
+  - [x] 1.1 Define the participant model, constraints and migration
     - Columns: `id`, `experiment_id`, `code`, `assigned_path_id`, `definition_ref`, `assigned_at`, `locked_at`, `creation_request_id`, `creation_requested_path_id`, `created_at`, `updated_at`. Time values are `timestamptz` UTC from the injectable clock. The model holds no name, contact data or free text, and no consent, withdrawal, progress, submission or interaction data. No row is ever deleted, so identifiers are never reused.
     - Constraints: unique `code` with a six-to-twelve-digit `CHECK`, composite foreign key `(assigned_path_id, experiment_id)` to `execution_paths(id, experiment_id)`, path, reference and assignment time all null or all set, a lock requires an assignment, and `UNIQUE(experiment_id, creation_request_id)`. `experiment_id` is not null and no code updates it. `definition_ref` has no foreign key.
     - Tests on real PostgreSQL with raw SQL: duplicate code, non-digit code, path without reference, lock without path, null `experiment_id`, and a path of another experiment are each rejected. A second row for the same experiment and request identifier is rejected, and the same identifier in another experiment is accepted. The model has one current assignment per participant by construction. Migration applies with exactly one head.
     - _Requirements: 1.3, 1.4, 1.13, 4.7, 6.6, 15.2, 15.3, 15.8, 16.5_
     - _Design: Data models, Constraints, Time, P18_
-  - [ ] 1.2 Implement server-side code generation
+  - [x] 1.2 Implement server-side code generation
     - `codes.py` draws six digits with `secrets.randbelow` and a replaceable randomness source for tests. Each insert attempt runs inside a savepoint, only a violation of the code constraint triggers a new draw, and ten collisions raise `CodeSpaceExhausted`. The code is never derived from the identifier, from researcher text or from personal data, and no researcher input supplies it. No replacement or regeneration exists.
     - Tests: format and zero padding. A forced collision succeeds on the next draw. Ten collisions raise `CodeSpaceExhausted`. Concurrent inserts from threads with a barrier yield distinct codes and no failure from a collision alone (P1).
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6_
     - _Design: Code generation, P1_
 
-- [ ] 2. Batch 2: Researcher assignment writer, preview endpoint and overview
+- [x] 2. Batch 2: Researcher assignment writer, preview endpoint and overview
   - Deliverable: the researcher API to assign, reassign and unassign a path before the lock, with the freeze applied inside the same transaction through the Experiments commit, and the endpoints that give the researcher interface its preview and its roster overview.
   - Prerequisites: Batch 1 merged. XD-1, DD-1, DD-2 and U-21 are carried by the Agreed contracts. A fake `experiments.service` that matches the contract until Spec 01, Batch 5 is merged.
   - Verification: integration tests on real PostgreSQL for atomicity, the precondition and every outcome class, including lost connections. Concurrency tests with threads and a barrier.
   - Completion: a new session sees the assignment together with its freeze or neither, and no refused or unknown write overwrites another researcher's change.
   - Stop point: report and wait for approval. Peer review is mandatory (assignment persistence, the freeze transaction, execution-path allocation).
-  - [ ] 2.1 Define errors, the preview endpoint and the Experiments call seam
+  - [x] 2.1 Define errors, the preview endpoint and the Experiments call seam
     - `errors.py` with the named exceptions and the single HTTP mapping from the design (`PATH_NOT_ASSIGNABLE` with its reason code, `CONFIRMATION_REQUIRED`, `CONFIRMATION_STALE`, `ASSIGNMENT_LOCKED`, `ASSIGNMENT_CHANGED`, `ASSIGNMENT_NOT_SAVED`, `ASSIGNMENT_NOT_CONFIRMED`, `EXPERIMENT_BUSY`, not-found errors). The assignment-preview endpoint relays the Experiments preview, including the confirmation, and is the only response from which a freeze warning is built. `ExperimentBusy` is propagated as a retryable error with no partial data. `participants` imports only `experiments.service` and its DTOs.
     - Tests: every exception has exactly one mapping. A busy preview returns 409 `EXPERIMENT_BUSY` with no data (P24). A static check shows no import of another module and no table read of another module (P17).
     - _Requirements: 4.4, 4.9, 4.10, 16.2, 16.3_
     - _Design: Researcher HTTP resources, Error handling, DD-2, P17, P24_
-  - [ ] 2.2 Implement the single assignment writer with the three-state precondition
+  - [x] 2.2 Implement the single assignment writer with the three-state precondition
     - One row-locked function that assigns one participant per request and never several at once: lock the participant row, refuse a lock with `AssignmentLocked`, treat an already-current unlocked target as a success without a write and without calling Experiments, check `expected_path_id` (omitted means none, null means unassigned, a path means that path) and answer `AssignmentChanged` on a mismatch, then call `commit_assignment` with the same `Session`, store the requested path with only the returned `definition_ref` and `experiment_id`, set `assigned_at` and commit once. Success is sent only after that commit. A rejection from Experiments rolls back and is never swallowed. Presence of `expected_path_id` is read from the parsed body so an omitted field differs from a null.
     - Tests: first assignment freezes, a rejected commit leaves the previous assignment and the freeze state, a reassignment replaces the reference and never keeps the old one, a same-path repeat writes nothing (P16), a path of another experiment is refused by the service and by raw SQL. Omitted, null and path-valued preconditions over HTTP, with a stale expected value still succeeding when the requested state already holds, and a locked participant giving `ASSIGNMENT_LOCKED` before the precondition is read (P20). The wrapper on the Experiments service shows that it is called exactly once per real write and zero times for a no-op.
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.9, 6.10, 6.11, 6.12, 6.13, 7.1, 7.2, 7.4, 7.5, 12.4, 12.5, 15.5_
     - _Design: Transaction ownership, Assign or reassign, DD-1, DD-16, P4, P5, P6, P16, P20_
-  - [ ] 2.3 Classify write outcomes and test lost connections
+  - [x] 2.3 Classify write outcomes and test lost connections
     - Distinguish a confirmed rollback, another writer's change, an uncertain commit and a confirmed success. A server-raised error for a statement is a confirmed rollback. A broken connection, a timeout or a missing reply is `ASSIGNMENT_NOT_CONFIRMED` with outcome `unknown`, never "not saved" and never "unassigned". After a response the state read is labeled as an observation.
     - Tests on the real connection, from a new session each time: terminating the backend before `COMMIT` stores nothing. A wrapper that lets `COMMIT` run and loses the reply stores the assignment and any freeze together. Both report `unknown`. Run for assign, reassign and unassign, on a frozen and on a not frozen experiment. An explicit retry with the original expected state succeeds without a write when the target is current, assigns when nothing was stored, and gives `ASSIGNMENT_CHANGED` or `ASSIGNMENT_LOCKED` after a competing change. A change to B and back to A between reads is documented as undetected (DD-16 limit).
     - _Requirements: 6.3, 6.11, 7.4, 8.3, 15.5_
     - _Design: Outcomes of a write, P4, P19, P21_
-  - [ ] 2.4 Implement unassignment, the overview endpoint and the route area
+  - [x] 2.4 Implement unassignment, the overview endpoint and the route area
     - Unassignment removes the assignment before the lock, keeps the record, code and experiment membership, never changes the freeze, is a success no-op for an unassigned participant, and uses the same writer and precondition. The overview returns the roster with the derived status (`unassigned`, `assigned`, `locked`), `assigned_path_id`, `created_at`, `assigned_at`, the frozen flag and per-path facts, and no confirmation and no `locked_at`. All researcher endpoints sit under the distinct researcher route area, and every endpoint validates identifiers, request identifiers and text length on the server.
     - Tests: removing the last assignment leaves the experiment frozen. Assigning after an unassignment follows the normal path. A locked participant refuses removal. Status derivation for every field combination. The overview contains no `locked_at`, no confirmation and no field that calls a locked participant started.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 11.3, 12.1, 13.6, 15.1, 15.7_
     - _Design: Derived status and its transitions, Researcher HTTP resources, P14_
-  - [ ] 2.5 Prove the concurrent assignment races
+  - [x] 2.5 Prove the concurrent assignment races
     - Threads with a barrier: two researcher writes to one participant end in one order. Two assignments of different participants of one experiment serialize on the experiment row with one freeze and no deadlock, because the participant row is always locked first. Each case checks that no acknowledged result contradicts the final state.
     - _Requirements: 12.1, 12.5_
     - _Design: Concurrency and the lock, P8_

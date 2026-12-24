@@ -108,4 +108,6 @@ npm run gen:api
 ```
 
 It writes `openapi.json` through `backend/scripts/export_openapi.py` and then `schema.ts`
-with `openapi-typescript`. A second run on the same backend produces no diff.
+with `openapi-typescript`. A second run on the same backend produces no diff. The CI job
+"Generated API drift check" runs the same command and fails when its output differs from the
+committed files.

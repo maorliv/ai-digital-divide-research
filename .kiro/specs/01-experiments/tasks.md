@@ -73,130 +73,130 @@ Concrete task content and wording of any real stimulus need research approval be
 
 ## Tasks
 
-- [ ] 1. Batch 1: Definition schema, constraints and migration
+- [x] 1. Batch 1: Definition schema, constraints and migration
   - Deliverable: the module's persistent model for experiments, conditions, tasks, task variants, paths and activities, with the database constraints that enforce same-experiment references, name uniqueness, the two-condition rule and the frozen-with-reference rule, plus the Alembic migration. This is the module's part of the coordinated shared-foundation initial-models batch and is merged jointly with it.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. U-1 and U-16 are carried by the Agreed contracts.
   - Verification: migration applies on an empty database with exactly one head. Raw-SQL constraint tests pass on real PostgreSQL.
   - Completion: observable in a new session. Each invalid raw insert is rejected by the database, and each valid insert is accepted.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, `definition_ref`).
-  - [ ] 1.1 Define the SQLAlchemy models in `experiments/models.py` and register them in `db_models.py`
+  - [x] 1.1 Define the SQLAlchemy models in `experiments/models.py` and register them in `db_models.py`
     - Entities: `experiments` (`revision`, `frozen_at`, nullable unique `definition_ref`), `conditions`, `tasks` (`task_type`, `name_key`), `task_variants` (typed `content` JSONB, `instructions`, `scenario`), `execution_paths`, `activities` (`position`, nullable variant and condition). Every entity carries `created_at` and `updated_at` as `timestamptz` UTC set from the injectable clock, and the redundant `experiment_id` column on variants and activities.
     - The models hold definition data only. No participant identifier, participant-generated content, execution record, chat response, model name or time limit is stored.
     - _Requirements: 1.5, 5.3, 6.4, 6.5, 6.7, 7.3, 8.7, 11.1, 17.3, 17.5_
     - _Design: Data models, Entity relationships, Definition reference (U-1), Shared UUID alias (U-16)_
-  - [ ] 1.2 Add the constraints and cover them with raw-SQL tests
+  - [x] 1.2 Add the constraints and cover them with raw-SQL tests
     - Composite foreign keys from activities to path, variant and condition of the same experiment, and from variants to their task. Unique `name_key` for tasks and paths per experiment and for variants per task. The condition `CHECK` constraints (key in `ai`, `no_ai`, flag equal to key, one row per key). `CHECK` that `frozen_at` and `definition_ref` are both null or both set. Deferrable unique `(path_id, position)` with `position >= 1`. Task type has no `CHECK`.
     - Tests on real PostgreSQL: an activity pointing at another experiment's variant or condition is rejected (edge case E10, P11). Duplicate names that differ only in case, whitespace or Unicode normalization are rejected, and the same variant name in two tasks is accepted (P12). A third condition, a duplicate key and a mismatched flag are rejected (P20). A reorder inside one transaction does not collide. An experiment row with only one of `frozen_at` and `definition_ref` is rejected.
     - _Requirements: 5.5, 6.9, 6.10, 7.1, 8.2, 8.7, 8.8_
     - _Design: Constraints, P11, P12, P20_
-  - [ ] 1.3 Create the Alembic migration and prove it
+  - [x] 1.3 Create the Alembic migration and prove it
     - One reviewed migration for the tables above with the explicit PostgreSQL types, registered once through `db_models.py`. Rebase on the latest `main` migration head before merge.
     - Tests and checks: apply on an empty database, check exactly one head, and downgrade and upgrade on a development database only.
     - _Design: Migrations and seed data_
 
-- [ ] 2. Batch 2: Authoring gateway and definition management for experiments, tasks and `plain_text` variants
+- [x] 2. Batch 2: Authoring gateway and definition management for experiments, tasks and `plain_text` variants
   - Deliverable: the researcher HTTP API under `/api/v1/researcher` to create, list, rename, edit and read the parts of an experiment other than paths, with one write gateway that serializes edits, rejects every edit on a frozen experiment and commits before it answers.
   - Prerequisites: Batch 1 merged. The shared `Session` dependency and the researcher route area. Contract approval of U-12 for the error shape.
   - Verification: unit tests for validation and the registry. Integration tests on real PostgreSQL for the gateway, uniqueness races and the frozen rejection. A test that iterates every mutating router function.
   - Completion: through the API a researcher can create an experiment with its two conditions, add tasks and `plain_text` variants, and every invalid input is rejected with a field-specific 422 and nothing persisted.
   - Stop point: report and wait for approval. Peer review is mandatory (persistence, the write gateway).
-  - [ ] 2.1 Define domain exceptions and their single HTTP mapping
+  - [x] 2.1 Define domain exceptions and their single HTTP mapping
     - `errors.py` with the exceptions named in the design, a closed set of upper-snake-case `detail.code` values for non-validation errors, and the standard FastAPI 422 list shape for validation. Validation errors carry the field and a stable `type` such as `duplicate_name`.
     - Test: every exception class has exactly one mapping, and `ExperimentFrozen` maps to 409 `EXPERIMENT_FROZEN`.
     - _Requirements: 1.3, 4.6_
     - _Design: Error handling, U-12_
-  - [ ] 2.2 Implement the `editable_experiment` write gateway
+  - [x] 2.2 Implement the `editable_experiment` write gateway
     - Behavior: set the lock timeout, lock the experiment row `FOR UPDATE` with `populate_existing`, raise `ExperimentNotFound`, raise `ExperimentFrozen` before any service-level validation, run the change, increase `revision`, set `updated_at` from the clock and flush. Each route commits explicitly as its last step before it builds the response. A lock timeout maps to the retryable `EXPERIMENT_BUSY`.
     - Tests: every definition-editing function and route goes through the gateway, found by iterating the router's mutating routes so a new route cannot be missed (P3). A frozen experiment, set directly in the fixture, rejects each with no change to any row, `revision` or `updated_at`. A session that fails on commit yields an error response and unchanged stored data (P21). Experiments that are not frozen stay editable while another is frozen. An edit never changes `definition_ref` or `frozen_at`.
     - _Requirements: 3.1, 3.2, 4.6, 4.7, 4.9, 17.3_
     - _Design: Two writers of the experiment row, P3, P21_
-  - [ ] 2.3 Implement experiment creation, listing and rename
+  - [x] 2.3 Implement experiment creation, listing and rename
     - Creation inserts the experiment and both condition rows in one transaction with the Hebrew display names and flags, and is the only code that inserts a condition. The list returns identifier, name and the frozen flag, ordered deterministically, and is empty before the first creation. A draft with no tasks, variants or paths is valid. No duplication or deletion endpoint exists.
     - Tests: a blank or whitespace-only name is rejected with a field-specific error (edge case E1). The first creation moves the list from empty to one item (E18). The two conditions exist with `ai_access_allowed` true and false (P20). The router exposes no duplicate or delete route.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 7.1_
     - _Design: Data models, P20_
-  - [ ] 2.4 Implement task creation and editing
+  - [x] 2.4 Implement task creation and editing
     - A task has a non-blank name, an optional researcher-facing description and a `task_type` that is fixed at creation (V1 value `plain_text` until Batch 9). Name uniqueness is enforced through the `name_key` constraint, and an `IntegrityError` on it becomes a field-specific Validation Error. No application logic depends on a particular study scenario.
     - Tests: duplicates that differ in case or surrounding whitespace are rejected (E17). A concurrent create race ends with exactly one task. `task_type` cannot change on edit (P16). The description is stored apart from variant content.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - _Design: Researcher HTTP resources, P12, P16_
-  - [ ] 2.5 Implement `plain_text` variant creation and editing through the task-type registry
+  - [x] 2.5 Implement `plain_text` variant creation and editing through the task-type registry
     - A variant has a non-blank name, instructions, an optional scenario and optional `source_materials` held in typed content with `task_type` and `schema_version`. Text is stored exactly as entered. The variant holds no condition, response type, file-upload setting or time limit. A variant with blank instructions is saved as a draft. Several variants per task are allowed, and the same name is allowed in different tasks. Missing optional fields are never an issue.
     - Tests: round trip of Hebrew, mixed-direction text, line breaks and markup-like characters, unchanged (P13, edge case E14). Blank instructions are accepted as a draft and `missing_fields` names `instructions` (P14). Unknown keys in content are rejected. Content whose type differs from the task's type is a Validation Error.
     - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11_
     - _Design: Task content DTO, Task-type registry, P13, P14_
-  - [ ] 2.6 Enforce input limits and the logging rule
+  - [x] 2.6 Enforce input limits and the logging rule
     - Maximum lengths for every text field, as listed in the design and confirmed in peer review. Text of exactly the maximum is accepted and longer text is rejected with a Validation Error. Operational logs hold ids, codes and counts and never names, instructions, scenario or any variant content.
     - Tests: boundary tests per field (maximum accepted, maximum plus one rejected). A log-capture test over every error path asserts that no researcher-entered text appears.
     - _Requirements: 17.1, 17.4_
     - _Design: Task content DTO notes, Error handling, U-15_
 
-- [ ] 3. Batch 3: Execution paths, activities and the path rules
+- [x] 3. Batch 3: Execution paths, activities and the path rules
   - Deliverable: researcher creation and editing of linear paths and their activities with an atomic replace-style save, and the pure rule function that decides assignability and builds the validation report.
   - Prerequisites: Batch 2 merged.
   - Verification: unit tests over a generated grid of snapshots for the rules. Integration tests on real PostgreSQL for the path save, including a forced mid-save failure.
   - Completion: a saved path returns its report. A path is assignable if and only if its report is empty, and a failed save leaves the stored path as it was.
   - Stop point: report and wait for approval.
-  - [ ] 3.1 Implement `path_rules.evaluate_path` as a pure function
+  - [x] 3.1 Implement `path_rules.evaluate_path` as a pure function
     - Rules R1 to R5 over an in-memory snapshot, with the report ordered by position and code precedence, the single reason code chosen by the fixed precedence `PATH_HAS_NO_ACTIVITIES`, `REFERENCE_INVALID`, `ACTIVITY_VARIANT_NOT_SELECTED`, `ACTIVITY_CONDITION_NOT_SELECTED`, `VARIANT_CONTENT_INCOMPLETE`, and `assignable` defined as an empty report. Issues carry `activity_id` and position for activity-level codes. The function runs no queries and has no publish step.
     - Tests: every rule and every precedence pair. Several issues at once. The equivalence "assignable if and only if the report is empty" over a generated grid (P7). The same code on repeated evaluation (P8). `REFERENCE_INVALID` on hand-built snapshots, because the database rejects it for stored data. Evaluation of one path does not depend on other paths of the experiment.
     - _Requirements: 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.12, 9.13, 10.2, 10.3, 10.4_
     - _Design: Path rules, P7, P8_
-  - [ ] 3.2 Implement path creation and renaming
+  - [x] 3.2 Implement path creation and renaming
     - A new path is empty and linear. Names are unique within the experiment after trimming and case folding. The path belongs to the gateway of Batch 2, so a frozen experiment rejects it.
     - Tests: duplicate and case-variant names rejected, a blank name rejected, frozen rejection.
     - _Requirements: 8.1, 8.2_
     - _Design: Researcher HTTP resources_
-  - [ ] 3.3 Implement the replace-style path save
+  - [x] 3.3 Implement the replace-style path save
     - `PUT /paths/{id}` takes the name and the whole ordered activity list. An item with an existing `activity_id` keeps it, a new item receives one, an absent item is removed, and positions become 1 to n from the array order. Variant and condition selections are optional, so drafts save. Unknown or duplicated `activity_id` and references to another experiment are Validation Errors that persist nothing. One variant may appear several times in a path and in several paths, with any condition. The save is one transaction. There is no automatic generation, balancing or randomization endpoint, and activities have no type other than task.
     - Tests: add, remove and reorder with kept ids and consecutive positions, and no `activity_id` shared between paths (P10). Removing the last activity leaves a saved, non-assignable path (E4). An edit that makes an assignable path not assignable is accepted (E5). A crafted cross-experiment reference is rejected by the service and by direct SQL (E10). A forced failure part way leaves the previous order (E15). The OpenAPI document has no generation route.
     - _Requirements: 3.3, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, 17.2_
     - _Design: Path save semantics, P10, P11_
-  - [ ] 3.4 Return the path's validation report from the save
+  - [x] 3.4 Return the path's validation report from the save
     - The response of a path save carries the path and its report, computed in the same locked pass as the save through `evaluate_path`, so the report equals what the save stored. An incomplete variant used by the path is reported with the position of every affected activity.
     - Tests: a variant with blank instructions makes every using path non-assignable with each affected activity listed (E3). All issues of a multi-issue path are listed (E20).
     - _Requirements: 6.8, 10.1, 10.2_
     - _Design: Key data flows, Researcher edit_
 
-- [ ] 4. Batch 4: Consistent definition reads and the researcher detail
+- [x] 4. Batch 4: Consistent definition reads and the researcher detail
   - Deliverable: the shared read algorithm that returns one consistent snapshot of a mutable definition, and the researcher experiment detail built from it.
   - Prerequisites: Batch 3 merged. The retryable `ExperimentBusy` (U-21) is carried by the Agreed contract.
   - Verification: the deterministic concurrency tests on real PostgreSQL with separate sessions and no sleeps.
   - Completion: the detail endpoint returns every part of one state, and a write that lands between its queries never produces a mixed result.
   - Stop point: report and wait for approval. Peer review is mandatory (consistent reads feed freeze and confirmation).
-  - [ ] 4.1 Implement `definition.read_definition` with the pair check and bounded retry
+  - [x] 4.1 Implement `definition.read_definition` with the pair check and bounded retry
     - Behavior: read the experiment row's `revision`, `frozen_at`, `name` and `updated_at` with a column-only query, load conditions, tasks, variants, paths and activities as plain columns into frozen dataclasses, read the pair again, accept only on equal pairs, retry up to three attempts and then raise `ExperimentBusy` with no data. Seven statements per attempt regardless of the number of paths. A missing experiment raises `ExperimentNotFound` at once. A snapshot without both conditions raises `StoredDefinitionInvalid`. Order is by `(created_at, id)` and by position.
     - Tests (P22, P6, P23) with a test-only statement listener and two sessions: a variant and an activity committed together between loads gives no spurious `REFERENCE_INVALID`. A freeze that does not change `revision` forces one retry and reports `frozen` true with the unchanged confirmation. A stale identity map does not leak into a read or a retry. Three discarded attempts raise `ExperimentBusy` with at most 21 statements. A rename between reads is never mixed with old content. The statement count is seven for 1 path and for 50 paths. Equal `created_at` values give a stable order. A writer started during a locked pass waits.
     - _Requirements: 2.3, 2.4, 10.3, 18.1_
     - _Design: Consistent reads of a mutable definition, P22, P23, U-21_
-  - [ ] 4.2 Implement the researcher list and detail endpoints
+  - [x] 4.2 Implement the researcher list and detail endpoints
     - `GET /experiments/{id}` returns name, `updated_at`, conditions, tasks with variants and `missing_fields`, paths with activities in position order, each path's `assignable` flag and issues, and the path counts, all from one snapshot. It never returns `definition_ref` or the confirmation. `EXPERIMENT_BUSY` is a 409 with no partial body. An unknown experiment is a 404.
     - Tests: the detail of a seeded experiment has the report of each path (2.4). An unknown experiment gives the named not-found error (2.5). The route returns no `definition_ref`. A draft with no paths is viewable (E2). The report in the detail equals the report from the path save for the same state.
     - _Requirements: 2.3, 2.4, 2.5, 10.1, 10.3_
     - _Design: Researcher HTTP resources, GET /experiments/{id}_
 
-- [ ] 5. Batch 5: Assignment preview, assignability check and atomic commit with freeze
+- [x] 5. Batch 5: Assignment preview, assignability check and atomic commit with freeze
   - Deliverable: the three service functions through which Participants previews, checks and commits an assignment, with the freeze applied inside the caller's transaction and never undone by this module.
   - Prerequisites: Batch 4 merged. The Agreed contracts carry XD-1 and U-2. A `participants` stand-in transaction for tests.
   - Verification: the transaction-boundary and concurrency suites on real PostgreSQL, including lost-connection cases.
   - Completion: a new session sees the freeze and the stand-in assignment together or neither, repeated commits return one reference, and no edit succeeds after the freeze.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract and the persistence of the freeze). Spec 02 adoption is a joint checkpoint for the integration plan.
-  - [ ] 5.1 Implement `check_path_assignable` and `get_assignment_preview`
+  - [x] 5.1 Implement `check_path_assignable` and `get_assignment_preview`
     - Check: evaluates the current stored path, returns `assignable` with the `experiment_id` or exactly one reason code, issues no reference, changes nothing, still works on a frozen experiment and raises `PathNotFound` for an unknown path. Preview: one snapshot with `experiment_id`, `frozen`, `confirmation`, and per path in `(created_at, id)` order the `path_id`, `path_name`, `assignable` and every issue. The confirmation is `<experiment_id>:<revision>` of the accepted snapshot. Both raise `ExperimentBusy` and `ExperimentNotFound` as the design states. The preview issues the same reasons as the researcher report.
     - Tests: reason code per rule and one code for several issues (E20). Another path stays assignable while one is not. Repeated evaluation returns the same code. Preview and check change no stored data, `revision` or `updated_at` (P9). The preview carries `path_name`, and a rename changes the confirmation. A change in a path other than the selected one changes the confirmation (E23). The preview names every issue and equals the researcher report for the same snapshot (P7). The data suffices for the freeze warning, so Spec 02 needs no other read (see the dependency on Spec 02).
     - _Requirements: 4.11, 9.1, 9.2, 9.3, 9.11, 9.14, 9.15, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
     - _Design: Cross-module service interface, Confirmation, P6, P7, P9_
-  - [ ] 5.2 Implement `commit_assignment`
+  - [x] 5.2 Implement `commit_assignment`
     - Checks in the contract's order: the path exists, belongs to the expected experiment, lock the experiment row and load one snapshot, evaluate the path, then the confirmation rules. Not frozen needs a matching confirmation, then it sets `frozen_at` from the clock and generates `definition_ref`. Frozen accepts a missing or equal confirmation without writing and returns the existing reference, and rejects a different confirmation as stale. A rejected commit writes nothing. The function never calls `commit`, `rollback` or `close` on the received `Session`, never returns a confirmation as a reference or the reverse, and no function unfreezes.
     - Tests: each rejection (`PathNotFound`, `PathNotInExperiment`, `PathNotAssignable` with each reason code, `ConfirmationRequired`, `ConfirmationStale`) leaves the experiment as it was. Precedence follows P5: a stale confirmation with a broken path reports `PathNotAssignable`. A frozen experiment with a stale confirmation writes nothing. A repeated commit returns the same reference (E24). A commit for a path of another experiment freezes nothing (E25). The freeze leaves `revision` and the confirmation unchanged (P6). Once set, `frozen_at` and `definition_ref` never change (P2). A wrapper on the `Session` records that none of the three session-ending calls occurred.
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17_
     - _Design: Assignment commit in one transaction, Confirmation, Definition reference, P1, P2, P5, P6_
-  - [ ] 5.3 Prove the transaction boundary with a `participants` stand-in
+  - [x] 5.3 Prove the transaction boundary with a `participants` stand-in
     - A test harness plays the short `participants` transaction: lock a harness participant row, call `commit_assignment` with its `Session`, write a harness assignment row, commit.
     - Tests (P1), each verified from a new session: before the harness commits, the experiment is not frozen. After it commits, the freeze and the assignment row are both visible. A forced error in the assignment write, and a rollback reported by the database at `COMMIT`, each leave the experiment not frozen with a null reference and no assignment row, and leave an already frozen experiment frozen with the same reference. A lost connection is tested both before and after the server processes `COMMIT`: the harness reports the unknown outcome, and the new session sees the freeze and the assignment together or neither, never one. A separately committed harness participant survives every failure. The tests that exercise the guarded retry of Spec 02 (`expected_path_id`, `ASSIGNMENT_CHANGED`, `ASSIGNMENT_LOCKED`) belong to Spec 02 and are listed in its tasks.
     - _Requirements: 4.3, 4.4, 4.17_
     - _Design: Assignment commit in one transaction, Transaction boundaries per operation, P1_
-  - [ ] 5.4 Prove the concurrency outcomes of edit and commit
+  - [x] 5.4 Prove the concurrency outcomes of edit and commit
     - Two sessions in threads with a barrier: an edit against a commit, two commits, and an edit after the freeze. The outcome is one consistent result, and the content later read under the issued reference equals the content that was evaluated at the commit.
     - Tests: an edit processed before the commit makes the older confirmation stale (E7). A commit processed first rejects the waiting edit with `ExperimentFrozen` (E6). The preview, check and reads stay available on the frozen experiment, and another experiment stays editable (E21). Reads under the reference are identical before and after later failed edits and failed commits (P4).
     - _Requirements: 4.6, 4.7, 4.8, 4.9, 4.10_
@@ -233,28 +233,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 17.6_
     - _Design: Migrations and seed data, U-20_
 
-- [ ] 7. Batch 7: Researcher interface shell, experiment list and task screens
+- [x] 7. Batch 7: Researcher interface shell, experiment list and task screens
   - Deliverable: the Hebrew right-to-left researcher screens to list experiments and to create, edit and view tasks and `plain_text` variants inside the experiment shell, with centralized Hebrew error messages.
   - Prerequisites: Batches 2 and 4 merged. Shared API layer, generated types, the MUI theme and `app/` routing from the foundation. Approval of the researcher route convention (U-13, XD-13).
   - Verification: ESLint, Prettier, TypeScript, Vitest and React Testing Library for the listed logic, and the manual checks named below.
   - Completion: a researcher can create an experiment and its tasks and variants in the browser, and every failure keeps the entered text.
   - Stop point: report and wait for approval.
-  - [ ] 7.1 Implement the experiments API wrappers, error mapper and Hebrew messages
+  - [x] 7.1 Implement the experiments API wrappers, error mapper and Hebrew messages
     - Wrappers over `shared/api` only, with no feature-specific request code. A central map from 422 field locations and `detail.code` values to Hebrew messages that name the rejected field or state that the experiment is read-only.
     - Test: the mapper covers every code in the closed set and a 422 with a nested location.
     - _Requirements: 16.1, 16.5_
     - _Design: Researcher interface behavior, Errors, U-12_
-  - [ ] 7.2 Build the experiment list and the shell
+  - [x] 7.2 Build the experiment list and the shell
     - List with name and an editability chip with text and an icon. An empty state and a create action. The shell route owns a loader for the detail, the header renders from loader data, tabs are router links built from child-route `handle` metadata, and any feature can revalidate it. Routes are exported by the feature and composed by `app/`.
     - Tests: with an editable detail rendered, a revalidation that returns a frozen experiment changes the header and turns the editors read-only without clearing unsaved text. The list shows the empty state and the frozen indication.
     - _Requirements: 2.1, 2.2, 16.1, 16.2, 16.8_
     - _Design: Frontend structure, Shell data and refresh (U-13)_
-  - [ ] 7.3 Build the tasks tab with task and `plain_text` variant editors
+  - [x] 7.3 Build the tasks tab with task and `plain_text` variant editors
     - Task list, task editor and variant editor with the form registry (`plain_text` form now). Plain-text fields render with line breaks preserved and `dir="auto"`. A failed save keeps the entered data on screen. A frozen experiment renders read-only with no editing controls.
     - Tests: a rejected save keeps the form values and shows the Hebrew field message. Line breaks and Hebrew with Latin text render as text, not markup.
     - _Requirements: 16.2, 16.5, 16.6, 16.7, 16.8_
     - _Design: Frontend structure, Plain text rendering_
-  - [ ] 7.4 Record the manual checks for this batch
+  - [x] 7.4 Record the manual checks for this batch
     - Manual: RTL layout of the shell, keyboard reachability and visible focus on tabs and forms, contrast of the status chip, 200 percent zoom of the experiment screens. Add the results to the Spec 01 part of the demo checklist and state anything not verified.
     - _Requirements: 16.1_
     - _Design: Manual checklist items_

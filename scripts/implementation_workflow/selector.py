@@ -21,6 +21,9 @@ from dataclasses import dataclass, field
 
 DEVELOPERS = ("Maor", "Yehli")
 
+# Section 13.4, rule 5: at this many nodes in review the developer awaits review.
+MAX_IN_REVIEW = 4
+
 NEXT_STEP = {
     "unmerged": "Its executor, then the approving reviewer.",
     "GS": "Both developers approve the contracts, the spec lead reviews, a developer runs `record`.",
@@ -145,7 +148,7 @@ def decide(plan, facts, developer, scope="full", mode="preview", spec_dirs=None)
 
     # Rule 5: limit.
     in_review = [i for i in cands if i in prs and prs[i]["status"] == "review"]
-    if len(in_review) >= 2:
+    if len(in_review) >= MAX_IN_REVIEW:
         return result("AWAIT_REVIEW", in_review[0])
 
     # Rule 6: eligibility.

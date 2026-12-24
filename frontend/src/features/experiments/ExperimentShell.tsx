@@ -1,0 +1,42 @@
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import { Link, Outlet, useLoaderData, useLocation } from 'react-router';
+
+import type { ExperimentDetail } from './api.ts';
+import { EditabilityChip } from './EditabilityChip.tsx';
+import { experimentTabRoutes, isTabHandle } from './tabRoutes.tsx';
+
+const tabs = experimentTabRoutes.flatMap((route) =>
+  route.path && isTabHandle(route.handle)
+    ? [{ path: route.path, label: route.handle.tab.label }]
+    : [],
+);
+
+/** The header renders from loader data, so a revalidation by any child updates it. */
+export function ExperimentShell() {
+  const experiment = useLoaderData<ExperimentDetail>();
+  const { pathname } = useLocation();
+  const active = tabs.find((tab) => pathname.endsWith(`/${tab.path}`))?.path ?? false;
+
+  return (
+    <Stack spacing={3}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+        <Typography variant="h1" component="h1">
+          {experiment.name}
+        </Typography>
+        <EditabilityChip frozen={experiment.frozen} />
+      </Stack>
+      <Tabs value={active} aria-label="חלקי הניסוי">
+        {tabs.map((tab) => (
+          <Tab key={tab.path} component={Link} to={tab.path} value={tab.path} label={tab.label} />
+        ))}
+      </Tabs>
+      <Box>
+        <Outlet />
+      </Box>
+    </Stack>
+  );
+}

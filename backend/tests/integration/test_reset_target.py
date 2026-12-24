@@ -22,8 +22,8 @@ def _require_allowlisted_test_url(url: str) -> None:
 
 def test_reset_accepts_the_real_test_database(db_connection, db_session, test_database_url):
     _require_allowlisted_test_url(test_database_url)
-    # Reset deletes from every registered table, so the schema must exist; the
-    # migration is rolled back with the test transaction.
+    # Reset deletes from every registered table, so build the schema with the real
+    # migration inside the per-test rolled-back transaction, as the other DB tests do.
     cfg = Config("alembic.ini")
     cfg.attributes["connection"] = db_connection
     command.upgrade(cfg, "head")

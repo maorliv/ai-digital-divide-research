@@ -451,7 +451,7 @@ The handoff rules are a proposal of this plan. Both developers approve them in t
 ### 7.3 Rules for both tracks
 
 - Work in Order among the eligible nodes (Section 13). Do not start a node whose prerequisites are not merged. Do not stack a pull request on an unmerged prerequisite unless the developer says so for that node.
-- At most one node pull request in review and one other node in work per developer (Section 13.4, rule 4).
+- At most four node pull requests in review and one other node in work per developer. A developer with three nodes in review may still start an eligible independent node, and at four awaits review (Section 13.4, rule 5).
 - Reviews of the other developer's pull requests come before starting a new node, because review latency sits on the critical path.
 - Fakes are only contract-conforming test doubles outside the module boundary. A fake never bypasses a boundary.
 
@@ -865,14 +865,14 @@ For developer `D`, in this order:
 2. **Candidates.** `C` is the list, in Order, of unmerged nodes whose executor is `D`, plus unmerged `Joint` nodes, filtered by scope. If `C` is empty: `DONE`.
 3. **Recheck work in progress.** For each node of `C` that has a branch or pull request, recheck that every node in the transitive closure of its prerequisites is still merged, that its gates hold now, that its authorization is valid (Section 13.2, item 4) and that it has no `blocked` label. If a recheck fails: `HOLD` for the lowest-Order such node, with its blockers. A held node is never continued and never merged until the recheck passes. For a lapsed authorization this needs a new authorization by the owner. The same recheck runs immediately before any merge.
 4. **Own work.** If a node of `C` needs fixing or is in work: `CONTINUE` for the lowest-Order one.
-5. **Limit.** If two or more nodes of `C` are in review: `AWAIT_REVIEW` for the lowest-Order one. A developer never has more than one node in review plus one node in work.
+5. **Limit.** If four or more nodes of `C` are in review: `AWAIT_REVIEW` for the lowest-Order one. With up to three nodes in review, rules 6 to 8 still apply. A developer never has more than four nodes in review plus one node in work.
 6. **Eligibility.** For each node `N` of `C` without a branch or pull request, `missing(N)` lists, in this order: the unmerged nodes of the transitive closure of `N`'s hard prerequisites, in Order, and the unresolved gates of `N` in the sequence GS-01 to GS-05, GC-SC, GC-EDA, GC-PEA, GC-RAC, GC-RRA, GC-AIR, DG-00 to DG-15 (an FND node's gates are the six contract gates plus its decision gates). `N` is eligible when `missing(N)` is empty. An eligible node never depends on a node in review, because its whole closure is merged.
 7. **Start.** If `D` explicitly authorized an eligible node in this conversation, or a valid handoff comment of the owner names `D` as the executor of an eligible node: `START` for the lowest-Order such node.
 8. **Ask.** Otherwise, if a node is eligible: `ASK_AUTHORIZATION` for the lowest-Order eligible node.
-9. **Await.** Otherwise, if one node is in review: `AWAIT_REVIEW` for it.
+9. **Await.** Otherwise, if at least one node is in review: `AWAIT_REVIEW` for the lowest-Order one.
 10. **Wait.** Otherwise: `WAIT` for the lowest-Order node of `C` without a branch or pull request, with its blockers.
 
-If `D` authorized a node that is not eligible, nothing starts for it and its blockers are printed. When one node is in review and rule 7 or 8 applies, the output names it in `AWAITING`.
+If `D` authorized a node that is not eligible, nothing starts for it and its blockers are printed. When at least one node is in review and rule 7 or 8 applies, the output names the lowest-Order one in `AWAITING`. The limit changes only how many reviews may be pending. Review-first priority (rule 1), the dependency and gate checks (rules 3 and 6), explicit authorization (rule 7) and the two correction rounds are unchanged, and an eligible node still never depends on a node in review.
 
 Output: one decision line, then one line per blocker and per warning:
 
@@ -928,18 +928,19 @@ The generator of this plan applied Section 13.4 to the Node table to produce the
 | E8 | Foundation merged, every gate resolved. Maor's `[S01-B01]` pull request is in review | Maor | full | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Maor; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | - |
 | E9 | As E8, and Maor writes `authorize S05-B01` | Maor | full | `DECISION=START; DEVELOPER=Maor; MODE=execute; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | - |
 | E10 | As E8, and Maor writes `authorize S02-B01`, which is not eligible | Maor | full | `DECISION=ASK_AUTHORIZATION; DEVELOPER=Maor; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=S01-B01` | S02-B01: S01-B01 |
-| E11 | As E8, and Maor's `[S05-B01]` pull request is also in review | Maor | full | `DECISION=AWAIT_REVIEW; DEVELOPER=Maor; MODE=preview; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
+| E11 | As E18, and Maor's `[S02-B04]` pull request is also in review, so four nodes are in review. Maor also writes `authorize S02-B05` | Maor | full | `DECISION=AWAIT_REVIEW; DEVELOPER=Maor; MODE=execute; NODE=S01-B04; ORDER=13; AWAITING=-` | - |
 | E12 | As E8, and Yehli has not reviewed `[S01-B01]` | Yehli | full | `DECISION=REVIEW; DEVELOPER=Yehli; MODE=preview; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
 | E13 | As E8, and the reviewer requested changes on `[S01-B01]` | Maor | full | `DECISION=CONTINUE; DEVELOPER=Maor; MODE=execute; NODE=S01-B01; ORDER=6; AWAITING=-` | - |
 | E14 | Review-only developer: scope `minimum_only`, every tier 0 and 1 node merged, and Maor's `[S05-B07]` awaits Yehli's review | Yehli | minimum_only | `DECISION=REVIEW; DEVELOPER=Yehli; MODE=preview; NODE=S05-B07; ORDER=47; AWAITING=-` | - |
 | E15 | Stale in-progress node: foundation and `S01-B01` merged. A change to `shared-conventions` merged after Maor authorized `S01-B02`, so the authorization lapsed and `GS-01` fails until Spec 01 is synchronized. `[S01-B02]` is a draft | Maor | full | `DECISION=HOLD; DEVELOPER=Maor; MODE=execute; NODE=S01-B02; ORDER=7; AWAITING=-` | S01-B02: GS-01, AUTH_LAPSED |
 | E16 | Blocked node: foundation merged, every gate resolved, `[S05-B01]` in review with the label `blocked` | Maor | full | `DECISION=HOLD; DEVELOPER=Maor; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=-` | S05-B01: BLOCKED |
 | E17 | As E16, seen by Yehli as its reviewer | Yehli | full | `DECISION=REVIEW; DEVELOPER=Yehli; MODE=preview; NODE=S05-B01; ORDER=12; AWAITING=-` | S05-B01: BLOCKED |
+| E18 | The foundation (`FND-1` to `FND-4`), `S01-B01` to `S01-B03`, `S02-B01`, `S02-B02` and `S05-B01` merged, every gate resolved. Maor's `[S01-B04]`, `[S02-B03]` and `[S05-B02]` pull requests are in review (three nodes), and Maor writes `authorize S02-B05` | Maor | full | `DECISION=START; DEVELOPER=Maor; MODE=execute; NODE=S02-B05; ORDER=18; AWAITING=S01-B04` | - |
 
 Notes:
 
 - E2 and E5: `FND-2`, `FND-3A` and `FND-3B` all need `FND-1`, so Yehli has no eligible node until Maor's `FND-1` merges, even with every gate resolved. E6 and E7 show the handoff alternative: one comment by Maor lets Yehli start `FND-1` (UD-32).
-- E8 to E11 show one node in review. Maor is offered the independent eligible node `S05-B01`, starts it only after explicitly authorizing it (E9), cannot start a node whose prerequisite is the one in review (E10), and stops at the limit (E11).
+- E8 to E10 show one node in review. Maor is offered the independent eligible node `S05-B01`, starts it only after explicitly authorizing it (E9) and cannot start a node whose prerequisite is the one in review (E10). E18 shows that three nodes in review still allow an authorized start. E11 shows the limit: at four nodes in review nothing starts, even for an authorized eligible node.
 - E12 and E13 show that reviews come first and that requested changes come before new work.
 - E14 shows a developer whose own scope is finished but who still has a review. The answer is `REVIEW`, not `DONE`.
 - E15 to E17 show the recheck. A lapsed authorization and a stale spec put the node on `HOLD` and no work resumes. A `blocked` label holds the author's node and warns its reviewer not to approve it for merge.

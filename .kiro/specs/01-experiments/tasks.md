@@ -175,28 +175,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 2.3, 2.4, 2.5, 10.1, 10.3_
     - _Design: Researcher HTTP resources, GET /experiments/{id}_
 
-- [ ] 5. Batch 5: Assignment preview, assignability check and atomic commit with freeze
+- [x] 5. Batch 5: Assignment preview, assignability check and atomic commit with freeze
   - Deliverable: the three service functions through which Participants previews, checks and commits an assignment, with the freeze applied inside the caller's transaction and never undone by this module.
   - Prerequisites: Batch 4 merged. The Agreed contracts carry XD-1 and U-2. A `participants` stand-in transaction for tests.
   - Verification: the transaction-boundary and concurrency suites on real PostgreSQL, including lost-connection cases.
   - Completion: a new session sees the freeze and the stand-in assignment together or neither, repeated commits return one reference, and no edit succeeds after the freeze.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract and the persistence of the freeze). Spec 02 adoption is a joint checkpoint for the integration plan.
-  - [ ] 5.1 Implement `check_path_assignable` and `get_assignment_preview`
+  - [x] 5.1 Implement `check_path_assignable` and `get_assignment_preview`
     - Check: evaluates the current stored path, returns `assignable` with the `experiment_id` or exactly one reason code, issues no reference, changes nothing, still works on a frozen experiment and raises `PathNotFound` for an unknown path. Preview: one snapshot with `experiment_id`, `frozen`, `confirmation`, and per path in `(created_at, id)` order the `path_id`, `path_name`, `assignable` and every issue. The confirmation is `<experiment_id>:<revision>` of the accepted snapshot. Both raise `ExperimentBusy` and `ExperimentNotFound` as the design states. The preview issues the same reasons as the researcher report.
     - Tests: reason code per rule and one code for several issues (E20). Another path stays assignable while one is not. Repeated evaluation returns the same code. Preview and check change no stored data, `revision` or `updated_at` (P9). The preview carries `path_name`, and a rename changes the confirmation. A change in a path other than the selected one changes the confirmation (E23). The preview names every issue and equals the researcher report for the same snapshot (P7). The data suffices for the freeze warning, so Spec 02 needs no other read (see the dependency on Spec 02).
     - _Requirements: 4.11, 9.1, 9.2, 9.3, 9.11, 9.14, 9.15, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
     - _Design: Cross-module service interface, Confirmation, P6, P7, P9_
-  - [ ] 5.2 Implement `commit_assignment`
+  - [x] 5.2 Implement `commit_assignment`
     - Checks in the contract's order: the path exists, belongs to the expected experiment, lock the experiment row and load one snapshot, evaluate the path, then the confirmation rules. Not frozen needs a matching confirmation, then it sets `frozen_at` from the clock and generates `definition_ref`. Frozen accepts a missing or equal confirmation without writing and returns the existing reference, and rejects a different confirmation as stale. A rejected commit writes nothing. The function never calls `commit`, `rollback` or `close` on the received `Session`, never returns a confirmation as a reference or the reverse, and no function unfreezes.
     - Tests: each rejection (`PathNotFound`, `PathNotInExperiment`, `PathNotAssignable` with each reason code, `ConfirmationRequired`, `ConfirmationStale`) leaves the experiment as it was. Precedence follows P5: a stale confirmation with a broken path reports `PathNotAssignable`. A frozen experiment with a stale confirmation writes nothing. A repeated commit returns the same reference (E24). A commit for a path of another experiment freezes nothing (E25). The freeze leaves `revision` and the confirmation unchanged (P6). Once set, `frozen_at` and `definition_ref` never change (P2). A wrapper on the `Session` records that none of the three session-ending calls occurred.
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17_
     - _Design: Assignment commit in one transaction, Confirmation, Definition reference, P1, P2, P5, P6_
-  - [ ] 5.3 Prove the transaction boundary with a `participants` stand-in
+  - [x] 5.3 Prove the transaction boundary with a `participants` stand-in
     - A test harness plays the short `participants` transaction: lock a harness participant row, call `commit_assignment` with its `Session`, write a harness assignment row, commit.
     - Tests (P1), each verified from a new session: before the harness commits, the experiment is not frozen. After it commits, the freeze and the assignment row are both visible. A forced error in the assignment write, and a rollback reported by the database at `COMMIT`, each leave the experiment not frozen with a null reference and no assignment row, and leave an already frozen experiment frozen with the same reference. A lost connection is tested both before and after the server processes `COMMIT`: the harness reports the unknown outcome, and the new session sees the freeze and the assignment together or neither, never one. A separately committed harness participant survives every failure. The tests that exercise the guarded retry of Spec 02 (`expected_path_id`, `ASSIGNMENT_CHANGED`, `ASSIGNMENT_LOCKED`) belong to Spec 02 and are listed in its tasks.
     - _Requirements: 4.3, 4.4, 4.17_
     - _Design: Assignment commit in one transaction, Transaction boundaries per operation, P1_
-  - [ ] 5.4 Prove the concurrency outcomes of edit and commit
+  - [x] 5.4 Prove the concurrency outcomes of edit and commit
     - Two sessions in threads with a barrier: an edit against a commit, two commits, and an edit after the freeze. The outcome is one consistent result, and the content later read under the issued reference equals the content that was evaluated at the commit.
     - Tests: an edit processed before the commit makes the older confirmation stale (E7). A commit processed first rejects the waiting edit with `ExperimentFrozen` (E6). The preview, check and reads stay available on the frozen experiment, and another experiment stays editable (E21). Reads under the reference are identical before and after later failed edits and failed commits (P4).
     - _Requirements: 4.6, 4.7, 4.8, 4.9, 4.10_

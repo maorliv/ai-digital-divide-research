@@ -1,11 +1,19 @@
 """Runtime participant flow and the public cross-module functions."""
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
 from app.core.ids import EntityId
-from app.modules.runtime.gateways import ExperimentsGateway, ParticipantsGateway
+from app.modules.runtime.gateways import (
+    ExecutionPath,
+    ExperimentsGateway,
+    LockedAssignment,
+    NoAssignment,
+    ParticipantNotFound,
+    ParticipantsGateway,
+)
 from app.modules.runtime.models import ActivityProgress, Participation
 from app.modules.runtime.schemas import EntryResponse, SessionStage, SessionState
 
@@ -13,6 +21,11 @@ _STAGE_BY_CANDIDATE_STATE: dict[str, SessionStage] = {
     "not_started": "ready_to_start",
     "in_progress": "in_progress",
 }
+
+
+class StartUnavailable(Exception):
+    """The first start could not complete and started nothing (HTTP 503). Whether the
+    assignment is locked is only guaranteed when the lock was acknowledged."""
 
 
 class RuntimeService:
@@ -76,3 +89,76 @@ class RuntimeService:
             total=total,
             activity_state=candidate.state,
         )
+
+    def first_start(self, participant_id: EntityId) -> Participation:
+        """Start sequence steps 1 to 2: lock, load the path, create the rows.
+
+        Returns the existing participation when there is one, without calling the lock again.
+        The lock is called with no local row lock held, and every value stored comes from its
+        result, never from the entry result. `NoAssignment` propagates.
+        """
+        existing = self._participation(participant_id)
+        if existing is not None:
+            return existing
+        try:
+            locked = self.participants.lock_assignment(participant_id)
+        except (NoAssignment, ParticipantNotFound):
+            raise
+        except Exception as exc:
+            # The outcome is unknown: the lock may or may not have committed.
+            raise StartUnavailable from exc
+        path = self._load_path(locked)
+        try:
+            return self._create_rows(participant_id, locked, path)
+        except IntegrityError:
+            # A concurrent first call won the unique participant index.
+            self.db.rollback()
+            existing = self._participation(participant_id)
+            if existing is None:
+                raise
+            return existing
+
+    def _participation(self, participant_id: EntityId) -> Participation | None:
+        return self.db.scalar(
+            select(Participation).where(Participation.participant_id == participant_id)
+        )
+
+    def _load_path(self, locked: LockedAssignment) -> ExecutionPath:
+        # The lock is acknowledged here, so any failure leaves it in place.
+        try:
+            path = self.experiments.get_execution_path(
+                self.db, locked.assigned_path_id, locked.definition_ref
+            )
+        except Exception as exc:
+            raise StartUnavailable from exc
+        if not path.activities or path.experiment_id != locked.experiment_id:
+            raise StartUnavailable
+        return path
+
+    def _create_rows(
+        self, participant_id: EntityId, locked: LockedAssignment, path: ExecutionPath
+    ) -> Participation:
+        participation = Participation(
+            participant_id=participant_id,
+            experiment_id=locked.experiment_id,
+            path_id=locked.assigned_path_id,
+            definition_ref=locked.definition_ref,
+            locked_at=locked.locked_at,
+        )
+        self.db.add(participation)
+        self.db.flush()
+        for activity in path.activities:
+            self.db.add(
+                ActivityProgress(
+                    participation_id=participation.id,
+                    activity_id=activity.activity_id,
+                    position=activity.position,
+                    task_id=activity.task_id,
+                    task_variant_id=activity.task_variant_id,
+                    condition_id=activity.condition_id,
+                    ai_access_allowed=activity.ai_access_allowed,
+                    state="not_started",
+                )
+            )
+        self.db.commit()
+        return participation

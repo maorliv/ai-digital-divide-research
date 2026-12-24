@@ -10,4 +10,3 @@ from app.modules.experiments import models as experiments_models  # noqa: F401
 from app.modules.participants import models as participants_models  # noqa: F401
 
 __all__ = ["Base"]
-

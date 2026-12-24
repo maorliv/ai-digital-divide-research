@@ -6,8 +6,13 @@ import { EXPERIMENT_ROUTE_ID, experimentListLoader, experimentShellLoader } from
 import { RouteError } from './RouteError.tsx';
 import { experimentTabRoutes } from './tabRoutes.tsx';
 
-/** Researcher routes of this feature, composed under the researcher area by `app/`. */
-export const experimentsRoutes: RouteObject[] = [
+/**
+ * Researcher routes of this feature, composed under the researcher area by `app/`. Tab routes of
+ * other features are passed in by `app/` so this feature imports none of them.
+ */
+export function createExperimentsRoutes(extraTabRoutes: RouteObject[] = []): RouteObject[] {
+  const tabRoutes = [...experimentTabRoutes, ...extraTabRoutes];
+  return [
   {
     path: 'experiments',
     errorElement: <RouteError />,
@@ -16,13 +21,16 @@ export const experimentsRoutes: RouteObject[] = [
       {
         id: EXPERIMENT_ROUTE_ID,
         path: ':experimentId',
-        element: <ExperimentShell />,
+        element: <ExperimentShell tabRoutes={tabRoutes} />,
         loader: experimentShellLoader,
         children: [
           { index: true, element: <Navigate to="tasks" replace /> },
-          ...experimentTabRoutes,
+          ...tabRoutes,
         ],
       },
     ],
   },
-];
+  ];
+}
+
+export const experimentsRoutes = createExperimentsRoutes();

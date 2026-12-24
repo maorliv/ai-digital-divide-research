@@ -79,18 +79,18 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
 
 ## Tasks
 
-- [ ] 1. Batch 1: Interaction record schema, constraints and migration
+- [x] 1. Batch 1: Interaction record schema, constraints and migration
   - Deliverable: the `interaction_record` table with the constraints that enforce ordering, pairing, uniqueness and exact storage, and its migration. This is the module's part of the coordinated shared-foundation initial-models batch.
   - Prerequisites: foundation items for the backend skeleton, Alembic, UUID alias and PostgreSQL fixtures. Contract approval of the pairing guarantee (JD-1).
   - Verification: raw-SQL constraint tests on real PostgreSQL, migration apply with one head.
   - Completion: each invalid raw insert is rejected by the database, and nothing in the schema states or implies that a message was received or read.
   - Stop point: report and wait for approval. Peer review is mandatory (schema, migration, research data persistence).
-  - [ ] 1.1 Define the model, constraints and migration
+  - [x] 1.1 Define the model, constraints and migration
     - Columns: `interaction_id`, `participant_id`, `activity_id`, `sequence`, `sender`, `content`, `created_at` (no database default, set from the injectable clock) and the internal `request_key`. Constraints: unique `(participant_id, activity_id, sequence)`, unique `(participant_id, activity_id, request_key, sender)`, sender in the two values, odd sequence for participant rows and even for assistant rows (dropped only if the pairing decision reverses), and non-empty content. No foreign key to another module's table, no stored condition or assigned access, no experiment id, no submission reference and no delivered, displayed or read field. Only the authorized participant id identifies a participant, with no name, contact or device data and no attribute derived from message content. No update or delete path exists. Registered in `db_models.py` with one migration head.
     - Tests on real PostgreSQL with raw SQL: a duplicate sequence, a duplicate key and sender, a wrong sender, a parity violation and empty content are each rejected. Content with Hebrew text, surrounding whitespace and line breaks round-trips unchanged. The migration applies with exactly one head.
     - _Requirements: 7.2, 7.3, 7.4, 7.5, 7.8, 13.2, 13.3, 13.4, 15.1, 15.2_
     - _Design: Data Models, Constraints, Timestamp semantics (LD-3), Not stored, LD-8, LD-9_
-  - [ ] 1.2 Provide the errors, gateways and contract-conforming fakes
+  - [x] 1.2 Provide the errors, gateways and contract-conforming fakes
     - `errors.py` with `Refusal`, `TechnicalFailure`, `RequestKeyReuse` and `InteractionStoreError`. A `ParticipantsGateway` and a `RuntimeGateway` default to the public service functions of the other modules, convert `InvalidCredential`, `NotAssigned` and `ActivityNotFound` to a Refusal and any other exception to a technical failure, and are replaced by fakes that use the contract's DTOs and error names. The module imports nothing from another module except through these gateways.
     - Tests: gateway mapping for every named error and for an unexpected exception (U-5), and a static check that no table of another module is read or written (13.1).
     - _Requirements: 13.1_

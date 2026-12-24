@@ -1,6 +1,6 @@
 # Contract: Shared Conventions
 
-**Status:** Agreed (2026-12-22, Maor and Yehli)
+**Status:** Agreed (2026-12-22, Maor and Yehli; DG-09 closed 2026-12-24: decision 10, `ChatPanel` takes only `activityId`)
 **Owner:** Joint
 **Consumers:** all modules
 

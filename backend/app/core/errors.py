@@ -133,7 +133,10 @@ class UnexpectedErrorMiddleware:
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """The single application-level registration point for shared error handling."""
+    """The single application-level registration point for shared error handling.
+
+    The validation sanitizer is registered here for every module (Spec 04 JD-8, DG-15).
+    """
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(Exception, unexpected_error_handler)
     app.add_middleware(UnexpectedErrorMiddleware)

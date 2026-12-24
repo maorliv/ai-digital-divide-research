@@ -242,7 +242,8 @@ class RuntimeService:
             total=total,
             instructions=content.instructions,
             scenario=content.scenario,
-            content=content.content,
+            # Providers return their own typed content model, so it is passed as plain data.
+            content=content.content.model_dump(exclude_none=True),  # type: ignore[arg-type]
             **condition,
         )
         self.db.commit()

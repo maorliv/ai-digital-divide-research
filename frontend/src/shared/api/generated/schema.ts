@@ -1170,6 +1170,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Replay of an earlier creation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreationOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {

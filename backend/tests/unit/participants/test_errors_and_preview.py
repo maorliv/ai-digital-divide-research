@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.errors import register_exception_handlers
 from app.core.routing import researcher_router
+from app.main import app as main_app
 from app.modules.experiments import errors as experiments_errors
 from app.modules.experiments.errors import register_experiments_error_handlers
 from app.modules.participants import errors, router  # noqa: F401  (adds routes)
@@ -186,3 +187,13 @@ def test_participants_reads_no_table_of_another_module() -> None:
         assert "__tablename__" not in text
         assert not re.search(r"\.query\(|(?<![\w.])text\(", text), source.name
         assert not re.search(r"(?<![\w.])select\((?!Participant\b)", text), source.name
+
+
+def test_creation_declares_both_success_statuses_with_the_same_schema():
+    # A replay answers 200 and a new creation 201; the typed client needs both.
+    operations = main_app.openapi()["paths"][
+        "/api/v1/researcher/experiments/{experiment_id}/participants"
+    ]
+    responses = operations["post"]["responses"]
+    schemas = [responses[s]["content"]["application/json"]["schema"] for s in ("200", "201")]
+    assert schemas == [{"$ref": "#/components/schemas/CreationOut"}] * 2

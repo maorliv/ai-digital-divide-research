@@ -607,6 +607,16 @@
               }
             }
           },
+          "200": {
+            "description": "Replay of an earlier creation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

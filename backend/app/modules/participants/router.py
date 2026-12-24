@@ -60,7 +60,10 @@ def participant_overview(
 
 
 @researcher_router.post(
-    "/experiments/{experiment_id}/participants", response_model=CreationOut, status_code=201
+    "/experiments/{experiment_id}/participants",
+    response_model=CreationOut,
+    status_code=201,
+    responses={200: {"model": CreationOut, "description": "Replay of an earlier creation"}},
 )
 def create_participant(
     experiment_id: EntityId,

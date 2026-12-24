@@ -14,7 +14,6 @@ from app.modules.runtime.gateways import (
     ExperimentsGateway,
     LockedAssignment,
     NoAssignment,
-    ParticipantNotFound,
     ParticipantsGateway,
 )
 from app.modules.runtime.idempotency import (
@@ -149,10 +148,11 @@ class RuntimeService:
             return existing
         try:
             locked = self.participants.lock_assignment(participant_id)
-        except (NoAssignment, ParticipantNotFound):
+        except NoAssignment:
             raise
         except Exception as exc:
-            # The outcome is unknown: the lock may or may not have committed.
+            # The outcome is unknown: the lock may or may not have committed. This includes
+            # `ParticipantNotFound`, which the design maps to 503 like any other lock failure.
             raise StartUnavailable from exc
         path = self._load_path(locked)
         try:

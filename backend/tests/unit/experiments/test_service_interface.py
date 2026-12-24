@@ -9,3 +9,8 @@ def test_service_reexports_assignment_interface() -> None:
 
 def test_service_exports_the_read_functions() -> None:
     assert service.get_execution_path is reads.get_execution_path
+
+
+def test_service_exports_the_content_and_label_reads() -> None:
+    assert service.get_task_variant_content is reads.get_task_variant_content
+    assert service.get_definition_labels is reads.get_definition_labels

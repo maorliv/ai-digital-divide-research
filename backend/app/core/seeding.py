@@ -124,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=PROFILES, default=None)
     args = parser.parse_args(argv)
 
+    # Importing a module's seed file registers its seeder (one line per module with a seed).
+    import app.modules.experiments.seed  # noqa: F401
     from app.core.database import get_session
 
     session = next(get_session())

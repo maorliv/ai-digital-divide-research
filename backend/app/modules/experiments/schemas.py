@@ -249,3 +249,18 @@ class ExecutionPathOut(BaseModel):
 
     experiment_id: EntityId
     activities: list[PathActivityOut]
+
+
+class TaskVariantContentOut(BaseModel):
+    """Cross-module DTO: variant content as stored. It carries no description, condition,
+    answer type, time limit or model setting."""
+
+    instructions: str
+    scenario: str | None = None
+    content: PlainTextContent
+
+
+class DefinitionLabelsOut(BaseModel):
+    """Cross-module DTO: display names keyed by id only."""
+
+    labels: dict[EntityId, str]

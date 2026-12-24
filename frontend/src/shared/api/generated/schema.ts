@@ -194,6 +194,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runtime/entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter */
+        post: operations["enter_api_v1_runtime_entry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session State */
+        get: operations["get_session_state_api_v1_runtime_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -278,6 +312,17 @@ export interface components {
             display_name: string;
             /** Ai Access Allowed */
             ai_access_allowed: boolean;
+        };
+        /** EntryRequest */
+        EntryRequest: {
+            /** Participant Code */
+            participant_code: string;
+        };
+        /** EntryResponse */
+        EntryResponse: {
+            /** Credential */
+            credential: string;
+            session: components["schemas"]["SessionState"];
         };
         /** ExperimentCreate */
         ExperimentCreate: {
@@ -474,6 +519,22 @@ export interface components {
             assignable: boolean;
             /** Issues */
             issues: components["schemas"]["PreviewIssueOut"][];
+        };
+        /** SessionState */
+        SessionState: {
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "ready_to_start" | "in_progress" | "finished" | "blocked";
+            /** Current Activity Id */
+            current_activity_id?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Total */
+            total?: number | null;
+            /** Activity State */
+            activity_state?: ("not_started" | "in_progress" | "completed" | "timed_out" | "incomplete" | "failed") | null;
         };
         /** TaskCreate */
         TaskCreate: {
@@ -1090,6 +1151,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_api_v1_runtime_entry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_state_api_v1_runtime_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionState"];
                 };
             };
         };

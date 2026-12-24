@@ -677,6 +677,73 @@
           }
         }
       }
+    },
+    "/api/v1/runtime/entry": {
+      "post": {
+        "tags": [
+          "runtime"
+        ],
+        "summary": "Enter",
+        "operationId": "enter_api_v1_runtime_entry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runtime/session": {
+      "get": {
+        "tags": [
+          "runtime"
+        ],
+        "summary": "Get Session State",
+        "operationId": "get_session_state_api_v1_runtime_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -892,6 +959,37 @@
           "ai_access_allowed"
         ],
         "title": "ConditionOut"
+      },
+      "EntryRequest": {
+        "properties": {
+          "participant_code": {
+            "type": "string",
+            "title": "Participant Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "participant_code"
+        ],
+        "title": "EntryRequest"
+      },
+      "EntryResponse": {
+        "properties": {
+          "credential": {
+            "type": "string",
+            "title": "Credential"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionState"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credential",
+          "session"
+        ],
+        "title": "EntryResponse"
       },
       "ExperimentCreate": {
         "properties": {
@@ -1366,6 +1464,79 @@
         ],
         "title": "PreviewPathOut"
       },
+      "SessionState": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "ready_to_start",
+              "in_progress",
+              "finished",
+              "blocked"
+            ],
+            "title": "Stage"
+          },
+          "current_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "UUID identifier"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Activity Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "activity_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_started",
+                  "in_progress",
+                  "completed",
+                  "timed_out",
+                  "incomplete",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "SessionState"
+      },
       "TaskCreate": {
         "properties": {
           "name": {
@@ -1676,6 +1847,12 @@
         "additionalProperties": false,
         "type": "object",
         "title": "VariantUpdate"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

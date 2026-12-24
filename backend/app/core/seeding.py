@@ -124,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=PROFILES, default=None)
     args = parser.parse_args(argv)
 
+    # Importing a module's seed file registers its seeder (one line per module with a seed).
+    import app.modules.experiments.seed  # noqa: F401
     from app.core.database import get_session
 
     session = next(get_session())
@@ -143,4 +145,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # `python -m` loads this file as `__main__`, a second copy with its own empty registry, while
+    # the module seeds register in `app.core.seeding`. Run the copy that has them.
+    from app.core.seeding import main as registered_main
+
+    raise SystemExit(registered_main())

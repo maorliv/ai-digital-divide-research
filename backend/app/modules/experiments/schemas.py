@@ -231,3 +231,36 @@ class AssignabilityResult(BaseModel):
 class AssignmentCommitResult(BaseModel):
     experiment_id: EntityId
     definition_ref: EntityId
+
+
+class PathActivityOut(BaseModel):
+    """Cross-module DTO: one activity of a path under a definition reference."""
+
+    activity_id: EntityId
+    position: int
+    task_id: EntityId
+    task_variant_id: EntityId
+    condition_id: EntityId
+    ai_access_allowed: bool
+
+
+class ExecutionPathOut(BaseModel):
+    """Cross-module DTO: activities are ordered by ascending `position`."""
+
+    experiment_id: EntityId
+    activities: list[PathActivityOut]
+
+
+class TaskVariantContentOut(BaseModel):
+    """Cross-module DTO: variant content as stored. It carries no description, condition,
+    answer type, time limit or model setting."""
+
+    instructions: str
+    scenario: str | None = None
+    content: PlainTextContent
+
+
+class DefinitionLabelsOut(BaseModel):
+    """Cross-module DTO: display names keyed by id only."""
+
+    labels: dict[EntityId, str]

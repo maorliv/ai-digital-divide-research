@@ -1,6 +1,6 @@
 # Contract: Participant Entry and Assignment
 
-**Status:** Agreed (2026-12-22, Maor and Yehli)
+**Status:** Agreed (2026-12-22, Maor and Yehli; DG-05 closed 2026-12-24 for synthetic V1 only: signed identity-only credential, bearer header)
 **Owner:** `participants`
 **Consumers:** `runtime` (entry, assignment, lock), `ai_interaction` (participant identification), `monitoring` (participant listing)
 **V1 scope:** Minimum V1 and Full V1. Researcher cancellation is deferred and not built in V1 (Spec 02, DD-4). Every cancellation clause below is a seam that applies only if a later joint decision puts cancellation in the release through a change of `docs/release-scope.md`.

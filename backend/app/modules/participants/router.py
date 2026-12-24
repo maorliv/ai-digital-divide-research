@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import Body, Depends
+from fastapi import Body, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, get_clock
@@ -14,7 +14,10 @@ from app.modules.participants.experiments_seam import ExperimentsService, get_ex
 from app.modules.participants.schemas import (
     AssignmentPreviewOut,
     AssignmentRequest,
+    AssignmentStepOut,
     AssignmentWriteOut,
+    CreationOut,
+    CreationRequest,
     ParticipantOverviewOut,
     ParticipantStateOut,
     PreviewPathOut,
@@ -53,6 +56,38 @@ def participant_overview(
         frozen=preview.frozen,
         paths=[PreviewPathOut.model_validate(path) for path in preview.paths],
         participants=[ParticipantStateOut.model_validate(row) for row in roster],
+    )
+
+
+@researcher_router.post(
+    "/experiments/{experiment_id}/participants", response_model=CreationOut, status_code=201
+)
+def create_participant(
+    experiment_id: EntityId,
+    body: CreationRequest,
+    response: Response,
+    db: DbSession,
+    experiments: ExperimentsDep,
+    clock: ClockDep,
+) -> CreationOut:
+    result = service.create_participant(
+        db, experiments, clock, experiment_id, body.request_id, body.path_id, body.confirmation
+    )
+    if result.replayed:
+        response.status_code = 200
+    return CreationOut(
+        creation="replayed" if result.replayed else "created",
+        replayed=result.replayed,
+        participant_id=result.participant_id,
+        code=result.code,
+        assignment=(
+            None
+            if result.assignment is None
+            else AssignmentStepOut.model_validate(result.assignment, from_attributes=True)
+        ),
+        observed_state=(
+            None if result.state is None else ParticipantStateOut.model_validate(result.state)
+        ),
     )
 
 

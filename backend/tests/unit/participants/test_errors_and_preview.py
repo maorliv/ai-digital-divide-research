@@ -1,4 +1,4 @@
-import ast
+﻿import ast
 import re
 from pathlib import Path
 from uuid import uuid4
@@ -62,6 +62,9 @@ def test_codes_are_unique_upper_snake_case() -> None:
         errors.ASSIGNMENT_CHANGED,
         errors.ASSIGNMENT_NOT_SAVED,
         errors.ASSIGNMENT_NOT_CONFIRMED,
+        errors.REQUEST_ID_MISMATCH,
+        errors.CREATION_NOT_SAVED,
+        errors.CREATION_NOT_CONFIRMED,
         errors.PATH_NOT_ASSIGNABLE,
         errors.PATH_NOT_IN_EXPERIMENT,
         errors.CONFIRMATION_REQUIRED,

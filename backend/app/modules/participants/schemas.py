@@ -75,6 +75,39 @@ class AssignmentWriteOut(BaseModel):
     observed_state: ParticipantStateOut
 
 
+class CreationRequest(BaseModel):
+    """One logical submission. `request_id` and `path_id` (null allowed) stay the same on every
+    retry. The confirmation is not part of the identity of the request.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: EntityId
+    path_id: EntityId | None = None
+    confirmation: str | None = Field(default=None, min_length=1, max_length=512)
+
+
+class AssignmentStepOut(BaseModel):
+    outcome: Literal["none", "assigned", "refused", "unknown"]
+    code: str | None = None
+    reason_code: str | None = None
+
+
+class CreationOut(BaseModel):
+    """The creation outcome, apart from the assignment outcome.
+
+    `assignment` is null for a replay. `observed_state` is what is stored now, not proof of which
+    request wrote it, and is null only when it could not be read after a refused or unknown step.
+    """
+
+    creation: Literal["created", "replayed"]
+    replayed: bool
+    participant_id: EntityId
+    code: str
+    assignment: AssignmentStepOut | None
+    observed_state: ParticipantStateOut | None
+
+
 class ParticipantOverviewOut(BaseModel):
     """The roster and per-path facts of one experiment. Carries no confirmation."""
 

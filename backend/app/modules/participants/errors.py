@@ -41,6 +41,18 @@ class AssignmentNotConfirmed(ParticipantsError):
     """The commit was lost or unanswered, so the outcome is unknown."""
 
 
+class RequestIdMismatch(ParticipantsError):
+    """A creation request reuses an identifier of this experiment with another requested path."""
+
+
+class CreationNotSaved(ParticipantsError):
+    """Confirmed rollback of the creation transaction. Nothing was stored."""
+
+
+class CreationNotConfirmed(ParticipantsError):
+    """The creation commit was lost or unanswered. No record or code may be asserted."""
+
+
 @dataclass(frozen=True)
 class HttpMapping:
     status: HTTPStatus
@@ -52,6 +64,9 @@ ASSIGNMENT_LOCKED = "ASSIGNMENT_LOCKED"
 ASSIGNMENT_CHANGED = "ASSIGNMENT_CHANGED"
 ASSIGNMENT_NOT_SAVED = "ASSIGNMENT_NOT_SAVED"
 ASSIGNMENT_NOT_CONFIRMED = "ASSIGNMENT_NOT_CONFIRMED"
+REQUEST_ID_MISMATCH = "REQUEST_ID_MISMATCH"
+CREATION_NOT_SAVED = "CREATION_NOT_SAVED"
+CREATION_NOT_CONFIRMED = "CREATION_NOT_CONFIRMED"
 PATH_NOT_ASSIGNABLE = "PATH_NOT_ASSIGNABLE"
 PATH_NOT_IN_EXPERIMENT = "PATH_NOT_IN_EXPERIMENT"
 CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED"
@@ -64,6 +79,9 @@ HTTP_MAPPING: dict[type[ParticipantsError], HttpMapping] = {
     AssignmentChanged: HttpMapping(HTTPStatus.CONFLICT, ASSIGNMENT_CHANGED),
     AssignmentNotSaved: HttpMapping(HTTPStatus.INTERNAL_SERVER_ERROR, ASSIGNMENT_NOT_SAVED),
     AssignmentNotConfirmed: HttpMapping(HTTPStatus.SERVICE_UNAVAILABLE, ASSIGNMENT_NOT_CONFIRMED),
+    RequestIdMismatch: HttpMapping(HTTPStatus.CONFLICT, REQUEST_ID_MISMATCH),
+    CreationNotSaved: HttpMapping(HTTPStatus.INTERNAL_SERVER_ERROR, CREATION_NOT_SAVED),
+    CreationNotConfirmed: HttpMapping(HTTPStatus.SERVICE_UNAVAILABLE, CREATION_NOT_CONFIRMED),
 }
 
 # Experiments exceptions that the Experiments module leaves unmapped and that this module
@@ -78,6 +96,18 @@ RELAYED_MAPPING: dict[type[experiments_errors.ExperimentsError], HttpMapping] = 
         HTTPStatus.UNPROCESSABLE_ENTITY, PATH_NOT_IN_EXPERIMENT
     ),
 }
+
+
+def refusal_code(error: Exception) -> str | None:
+    """The stable code of an assignment failure, for the `refused` outcome of a combined creation.
+
+    None when the exception has no code, so the caller propagates it instead of inventing one.
+    """
+    mapping = HTTP_MAPPING.get(type(error)) or RELAYED_MAPPING.get(type(error))
+    if mapping is None:
+        experiments_mapping = experiments_errors.HTTP_MAPPING.get(type(error))
+        return experiments_mapping.code if experiments_mapping is not None else None
+    return mapping.code
 
 
 def _make_handler(mapping: HttpMapping):

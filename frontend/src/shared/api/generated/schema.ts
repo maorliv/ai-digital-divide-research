@@ -142,6 +142,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/assignment-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assignment Preview */
+        get: operations["assignment_preview_api_v1_researcher_experiments__experiment_id__assignment_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/researcher/experiments/{experiment_id}/participant-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Participant Overview */
+        get: operations["participant_overview_api_v1_researcher_experiments__experiment_id__participant_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/researcher/participants/{participant_id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign Path */
+        put: operations["assign_path_api_v1_researcher_participants__participant_id__assignment_put"];
+        post?: never;
+        /** Unassign Path */
+        delete: operations["unassign_path_api_v1_researcher_participants__participant_id__assignment_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -168,6 +220,50 @@ export interface components {
             task_variant_id: string | null;
             /** Condition Id */
             condition_id: string | null;
+        };
+        /**
+         * AssignmentPreviewOut
+         * @description The Experiments preview relayed unchanged. `confirmation` is opaque and never stored.
+         */
+        AssignmentPreviewOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Frozen */
+            frozen: boolean;
+            /** Confirmation */
+            confirmation: string;
+            /** Paths */
+            paths: components["schemas"]["PreviewPathOut"][];
+        };
+        /**
+         * AssignmentRequest
+         * @description `expected_path_id` has three states: omitted, explicit null, or a path identifier.
+         *
+         *     Presence is read from `model_fields_set`, never from the value, because the default `None`
+         *     would make an omitted field and an explicit null indistinguishable.
+         */
+        AssignmentRequest: {
+            /**
+             * Path Id
+             * Format: uuid
+             */
+            path_id: string;
+            /** Expected Path Id */
+            expected_path_id?: string | null;
+            /** Confirmation */
+            confirmation?: string | null;
+        };
+        /** AssignmentWriteOut */
+        AssignmentWriteOut: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "assigned" | "unassigned";
+            observed_state: components["schemas"]["ParticipantStateOut"];
         };
         /** ConditionOut */
         ConditionOut: {
@@ -238,6 +334,50 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ParticipantOverviewOut
+         * @description The roster and per-path facts of one experiment. Carries no confirmation.
+         */
+        ParticipantOverviewOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Frozen */
+            frozen: boolean;
+            /** Paths */
+            paths: components["schemas"]["PreviewPathOut"][];
+            /** Participants */
+            participants: components["schemas"]["ParticipantStateOut"][];
+        };
+        /**
+         * ParticipantStateOut
+         * @description What is stored now. It is an observation and does not show which request wrote it.
+         */
+        ParticipantStateOut: {
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /** Code */
+            code: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassigned" | "assigned" | "locked";
+            /** Assigned Path Id */
+            assigned_path_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Assigned At */
+            assigned_at: string | null;
         };
         /** PathCreate */
         PathCreate: {
@@ -311,6 +451,29 @@ export interface components {
             schema_version: 1;
             /** Source Materials */
             source_materials?: string | null;
+        };
+        /** PreviewIssueOut */
+        PreviewIssueOut: {
+            /** Code */
+            code: string;
+            /** Activity Id */
+            activity_id?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** PreviewPathOut */
+        PreviewPathOut: {
+            /**
+             * Path Id
+             * Format: uuid
+             */
+            path_id: string;
+            /** Path Name */
+            path_name: string;
+            /** Assignable */
+            assignable: boolean;
+            /** Issues */
+            issues: components["schemas"]["PreviewIssueOut"][];
         };
         /** TaskCreate */
         TaskCreate: {
@@ -387,6 +550,11 @@ export interface components {
             updated_at: string;
             /** Variants */
             variants: components["schemas"]["VariantOut"][];
+        };
+        /** UnassignRequest */
+        UnassignRequest: {
+            /** Expected Path Id */
+            expected_path_id?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -781,6 +949,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PathOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assignment_preview_api_v1_researcher_experiments__experiment_id__assignment_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    participant_overview_api_v1_researcher_experiments__experiment_id__participant_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_path_api_v1_researcher_participants__participant_id__assignment_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentWriteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unassign_path_api_v1_researcher_participants__participant_id__assignment_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UnassignRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentWriteOut"];
                 };
             };
             /** @description Validation Error */

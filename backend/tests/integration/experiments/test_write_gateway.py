@@ -28,6 +28,8 @@ def _mutating_routes() -> set[tuple[str, str]]:
         (method, route.path)
         for route in researcher_router.routes
         if isinstance(route, APIRoute)
+        # Participants routes write assignments, not the definition this gateway protects.
+        and route.endpoint.__module__.startswith("app.modules.experiments")
         for method in route.methods
         if method in MUTATING_METHODS
     }

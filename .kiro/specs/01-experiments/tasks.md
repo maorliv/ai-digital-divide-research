@@ -202,32 +202,32 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 4.6, 4.7, 4.8, 4.9, 4.10_
     - _Design: Freeze and concurrency, P3, P4, P5, P17_
 
-- [ ] 6. Batch 6: Reads under a definition reference, labels, module boundary and first seed
+- [x] 6. Batch 6: Reads under a definition reference, labels, module boundary and first seed
   - Deliverable: the read functions that Runtime and Monitoring use for a frozen definition, the display labels, tests that fix the module boundary, and the first idempotent synthetic seed.
   - Prerequisites: Batch 5 merged. The shared seed command for the hook-up of the seed.
   - Verification: contract-shape tests, boundary tests and the seed run twice.
   - Completion: a consumer can read the ordered path and the variant content under a reference, nothing returns an ORM object, and the seed leaves one valid experiment on two runs.
   - Stop point: report and wait for approval. Peer review is mandatory (shared service interface).
-  - [ ] 6.1 Implement `get_execution_path`
+  - [x] 6.1 Implement `get_execution_path`
     - Input `path_id` and `definition_ref`. Output `experiment_id` and the activities in ascending position, each with `activity_id`, an explicit `position`, `task_id`, `task_variant_id`, `condition_id` and `ai_access_allowed`, derived only from the activity's condition. Reads take no lock and write nothing. An unknown path raises `PathNotFound`. A reference that does not match the path raises `DefinitionRefNotFound`, and a reference of another experiment never returns an empty success.
     - Tests: order and fields. The same result before and after later failed edits (P4, P23). The flag follows the condition and nothing else. Unknown, mismatched and cross-experiment references raise the named errors (E12, P18). A confirmation string passed as `definition_ref` is rejected, and no returned reference is accepted as a confirmation. `monitoring` is an allowed caller under the Agreed contract and the function behaves the same for it.
     - _Requirements: 4.8, 7.2, 11.2, 11.3, 11.4, 11.5, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
     - _Design: Cross-module service interface, Reading under a reference, P4, P15, P18_
-  - [ ] 6.2 Implement `get_task_variant_content`
+  - [x] 6.2 Implement `get_task_variant_content`
     - Output is the typed `TaskVariantContent` (`instructions`, optional `scenario`, and `content` keyed by `task_type` with `schema_version`) as stored under the reference. For `plain_text` it returns `source_materials` when present. It never returns a Task Description, condition information, an answer type, a time limit or a model setting. `TaskVariantNotFound` and `DefinitionRefNotFound` are raised as named. `StoredContentInvalid` is raised, logged by id only and never returned as partial data. The Agreed contract does not list it, so it crosses the module boundary as an unlisted technical failure of the read, on which consumers do not branch (`shared-conventions.md`, decision 3).
     - Tests: round trip of text exactly as entered. The DTO has no condition or description key (P15). A variant of another experiment or one outside the referenced definition raises the named error. Content that no longer validates raises `StoredContentInvalid` and logs no content.
     - _Requirements: 5.4, 13.1, 13.2, 13.3, 13.4, 13.5_
     - _Design: Task content DTO, P15_
-  - [ ] 6.3 Implement `get_definition_labels`
+  - [x] 6.3 Implement `get_definition_labels`
     - Input: optional id lists per kind (experiment, task, variant, condition, path) and an optional `definition_ref`. Output: display names keyed by id only. Unknown ids are omitted without error, and a request with no known id returns an empty result. With a reference, labels are those of that reference.
     - Tests: a mix of known and unknown ids returns only the known (E13). Only names are returned. Labels under a reference equal labels before a later failed edit.
     - _Requirements: 14.1, 14.2, 14.3, 14.4_
     - _Design: Cross-module service interface_
-  - [ ] 6.4 Fix the module boundary with tests
+  - [x] 6.4 Fix the module boundary with tests
     - Static check that `experiments` imports no other module and touches only its own tables (P19). Contract tests that every service function returns DTOs and no ORM object. The only cross-module write is `commit_assignment` (a test lists the write functions). Preview, check and reads leave `revision` and `updated_at` unchanged. The module stores no mock chat response, prepared prompt or model parameter and does not call `ai_interaction`.
     - _Requirements: 7.3, 7.4, 15.1, 15.2, 15.3, 15.4_
     - _Design: Backend layout, P19_
-  - [ ] 6.5 Provide the first idempotent synthetic seed for the module
+  - [x] 6.5 Provide the first idempotent synthetic seed for the module
     - `seed.py` creates one experiment through the normal creation path, one `plain_text` task with two fictional variants and two counterbalanced paths that use both conditions. It is the deterministic Minimum V1 seed profile (a fixed experiment label and fixed identifiers), registered with the shared seed command, idempotent on a second run, and separate from the reset. Assigning a participant freezes an experiment definition, so this experiment is never extended with `mobile_plan` content after participants are assigned. The Full V1 content is a separate deterministic profile (Task 9.4). Contains no real company, offer or participant data.
     - Test: running the seed twice leaves one experiment and an assignable path in each path, with the same identifiers and the same `revision` on both runs.
     - _Requirements: 17.6_

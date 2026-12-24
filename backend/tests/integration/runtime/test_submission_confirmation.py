@@ -11,7 +11,12 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.ids import new_id
 from app.modules.runtime.idempotency import content_sha256
-from app.modules.runtime.models import ActivityProgress, Participation, Submission
+from app.modules.runtime.models import (
+    ActivityProgress,
+    Participation,
+    Submission,
+    SubmissionInterruption,
+)
 from app.modules.runtime.service import RuntimeService
 from tests.integration.runtime.test_start_activity import (
     ENTRY,
@@ -34,6 +39,10 @@ def _submissions(db) -> list[Submission]:
 def _finished_at(db):
     db.expire_all()
     return db.scalar(select(Participation.session_finished_at))
+
+
+def _interruptions(db) -> int:
+    return db.scalar(select(func.count()).select_from(SubmissionInterruption))
 
 
 def _mismatched_submissions(db) -> int:
@@ -78,14 +87,49 @@ def test_confirmation_stores_text_timing_and_experienced_configuration(
         expected.condition_id,
         1,
     )
+    # The record links to the experienced configuration stored at the lock and at the start.
+    assert (stored.activity_progress_id, stored.participant_id, stored.activity_id) == (
+        first.id,
+        flow.participant_id,
+        flow.id(1),
+    )
+    participation = session.get_one(Participation, first.participation_id)
+    assert (
+        participation.experiment_id,
+        participation.path_id,
+        participation.definition_ref,
+    ) == (flow.experiment_id, flow.path_id, flow.ref)
     # The next activity is not started automatically.
     assert (second.state, second.started_at) == ("not_started", None)
     assert _finished_at(session) is None
 
 
-def test_duration_includes_an_earlier_failed_attempt_interval(client, session, flow, clock):  # noqa: F811
-    from app.modules.runtime.models import SubmissionInterruption
+def test_receipt_time_is_captured_before_identification(
+    client,
+    session,
+    flow,
+    clock,
+    participants,
+    monkeypatch,  # noqa: F811
+):
+    _start(client, flow)
+    clock.set(clock.now() + timedelta(seconds=3))
+    received_at = clock.now()
+    identify = participants.identify_participant
 
+    def slow_identify(credential):
+        # Time spent identifying must not move the end boundary (PA-8).
+        clock.set(clock.now() + timedelta(seconds=7))
+        return identify(credential)
+
+    monkeypatch.setattr(participants, "identify_participant", slow_identify)
+    assert _submit(client, flow, flow.id(1)).status_code == 200
+    row = _rows(session)[0]
+    assert _submissions(session)[0].submitted_at == row.ended_at == received_at
+    assert row.duration_ms == 3000
+
+
+def test_duration_includes_an_earlier_failed_attempt_interval(client, session, flow, clock):  # noqa: F811
     _start(client, flow)
     started_at = _rows(session)[0].started_at
     clock.set(clock.now() + timedelta(seconds=30))
@@ -208,6 +252,8 @@ def test_commit_failure_is_unknown_never_not_confirmed_and_a_retry_confirms_once
     assert response.json()["detail"] == {"code": "submission_outcome_unknown"}
     assert "not_confirmed" not in response.text
     assert _rows(session)[0].state == "in_progress"
+    # An unknown outcome is not an observed interruption, so nothing records one (4.3).
+    assert _interruptions(session) == 0
     retry = _submit(client, flow, flow.id(1))
     assert retry.status_code == 200
     assert len(_submissions(session)) == 1
@@ -226,6 +272,7 @@ def test_lost_acknowledgement_retry_returns_the_original_and_writes_nothing(
     lost = _submit(client, flow, flow.id(1))
     assert lost.status_code == 503
     assert lost.json()["detail"] == {"code": "submission_outcome_unknown"}
+    assert _interruptions(session) == 0
     original = _submissions(session)[0]
     before = (_rows(session)[0].ended_at, _rows(session)[0].duration_ms, original.submitted_at)
     clock.set(clock.now() + timedelta(minutes=10))

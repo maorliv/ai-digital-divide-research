@@ -790,6 +790,74 @@
           }
         ]
       }
+    },
+    "/api/v1/runtime/activities/{activity_id}/submission": {
+      "post": {
+        "tags": [
+          "runtime"
+        ],
+        "summary": "Submit Activity",
+        "operationId": "submit_activity_api_v1_runtime_activities__activity_id__submission_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionConfirmation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1658,6 +1726,42 @@
         "additionalProperties": false,
         "type": "object",
         "title": "StartRequest"
+      },
+      "SubmissionConfirmation": {
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "UUID identifier"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id",
+            "description": "UUID identifier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "submission_id",
+          "activity_id"
+        ],
+        "title": "SubmissionConfirmation"
+      },
+      "SubmissionRequest": {
+        "properties": {
+          "raw_output": {
+            "type": "string",
+            "title": "Raw Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw_output"
+        ],
+        "title": "SubmissionRequest"
       },
       "TaskContent": {
         "properties": {

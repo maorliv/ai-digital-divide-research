@@ -38,6 +38,7 @@ from app.modules.runtime.service import (
     IdempotencyKeyReuse,
     RuntimeService,
     StartUnavailable,
+    SubmissionOutcomeUnknown,
 )
 
 UNKNOWN_CODE = "unknown_code"
@@ -49,6 +50,7 @@ ALREADY_SUBMITTED = "already_submitted"
 IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
 SESSION_UNAVAILABLE = "session_unavailable"
 CONTENT_UNAVAILABLE = "content_unavailable"
+SUBMISSION_OUTCOME_UNKNOWN = "submission_outcome_unknown"
 
 
 def get_participants_gateway() -> ParticipantsGateway:
@@ -193,6 +195,8 @@ def submit_activity(
         raise _error(HTTPStatus.CONFLICT, ALREADY_SUBMITTED) from None
     except IdempotencyKeyReuse:
         raise _error(HTTPStatus.CONFLICT, IDEMPOTENCY_KEY_REUSE) from None
+    except SubmissionOutcomeUnknown:
+        raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SUBMISSION_OUTCOME_UNKNOWN) from None
     except ActivityChanged as changed:
         raise HTTPException(
             status_code=HTTPStatus.CONFLICT,

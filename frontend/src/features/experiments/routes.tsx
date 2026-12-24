@@ -13,23 +13,20 @@ import { experimentTabRoutes } from './tabRoutes.tsx';
 export function createExperimentsRoutes(extraTabRoutes: RouteObject[] = []): RouteObject[] {
   const tabRoutes = [...experimentTabRoutes, ...extraTabRoutes];
   return [
-  {
-    path: 'experiments',
-    errorElement: <RouteError />,
-    children: [
-      { index: true, element: <ExperimentListPage />, loader: experimentListLoader },
-      {
-        id: EXPERIMENT_ROUTE_ID,
-        path: ':experimentId',
-        element: <ExperimentShell tabRoutes={tabRoutes} />,
-        loader: experimentShellLoader,
-        children: [
-          { index: true, element: <Navigate to="tasks" replace /> },
-          ...tabRoutes,
-        ],
-      },
-    ],
-  },
+    {
+      path: 'experiments',
+      errorElement: <RouteError />,
+      children: [
+        { index: true, element: <ExperimentListPage />, loader: experimentListLoader },
+        {
+          id: EXPERIMENT_ROUTE_ID,
+          path: ':experimentId',
+          element: <ExperimentShell tabRoutes={tabRoutes} />,
+          loader: experimentShellLoader,
+          children: [{ index: true, element: <Navigate to="tasks" replace /> }, ...tabRoutes],
+        },
+      ],
+    },
   ];
 }
 

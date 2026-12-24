@@ -9,7 +9,6 @@ import type { ExperimentDetail } from './api.ts';
 import { EditabilityChip } from './EditabilityChip.tsx';
 import { isTabHandle } from './tabRoutes.tsx';
 
-
 /** The header renders from loader data, so a revalidation by any child updates it. */
 export function ExperimentShell({ tabRoutes }: { tabRoutes: RouteObject[] }) {
   const tabs = tabRoutes.flatMap((route) =>

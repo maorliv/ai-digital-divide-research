@@ -307,10 +307,12 @@ class RuntimeService:
         raw_output: str,
         received_at: datetime,
     ) -> SubmissionConfirmation:
-        """Submit sequence steps 2 to 4: check the path, lock the activity and classify.
+        """Submit sequence steps 2 to 4 and 8: check the path, lock the activity and classify.
+
         `received_at` is the end-boundary candidate captured by the route before anything
-        else. The confirmation write is Task 4.2, so a request that would confirm is refused
-        and nothing is written.
+        else (PA-8). A request that classifies as a confirmation is confirmed by `_confirm` in
+        one transaction under the row lock, and a failure there is reported as an unknown
+        outcome. A replay returns the original confirmation. Every other outcome writes nothing.
         """
         request_hash = content_sha256(raw_output)
         participation = self._participation(participant_id)

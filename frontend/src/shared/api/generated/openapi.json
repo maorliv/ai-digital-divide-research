@@ -744,6 +744,52 @@
           }
         ]
       }
+    },
+    "/api/v1/runtime/activities/current/start": {
+      "post": {
+        "tags": [
+          "runtime"
+        ],
+        "summary": "Start Current Activity",
+        "operationId": "start_current_activity_api_v1_runtime_activities_current_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPayload"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -835,6 +881,62 @@
           "condition_id"
         ],
         "title": "ActivityOut"
+      },
+      "ActivityPayload": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id",
+            "description": "UUID identifier"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "instructions": {
+            "type": "string",
+            "title": "Instructions"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
+          },
+          "content": {
+            "$ref": "#/components/schemas/TaskContent"
+          },
+          "ai_access_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Access Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "position",
+          "total",
+          "instructions",
+          "content"
+        ],
+        "title": "ActivityPayload"
       },
       "AssignmentPreviewOut": {
         "properties": {
@@ -1536,6 +1638,46 @@
           "stage"
         ],
         "title": "SessionState"
+      },
+      "StartRequest": {
+        "properties": {
+          "expected_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "description": "UUID identifier"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Activity Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "StartRequest"
+      },
+      "TaskContent": {
+        "properties": {
+          "task_type": {
+            "type": "string",
+            "title": "Task Type"
+          },
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "task_type",
+          "schema_version"
+        ],
+        "title": "TaskContent",
+        "description": "Typed content keyed by `task_type`. The field-level schema belongs to Spec 01, so the\nremaining fields pass through unchanged."
       },
       "TaskCreate": {
         "properties": {

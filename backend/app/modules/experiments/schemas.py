@@ -231,3 +231,21 @@ class AssignabilityResult(BaseModel):
 class AssignmentCommitResult(BaseModel):
     experiment_id: EntityId
     definition_ref: EntityId
+
+
+class PathActivityOut(BaseModel):
+    """Cross-module DTO: one activity of a path under a definition reference."""
+
+    activity_id: EntityId
+    position: int
+    task_id: EntityId
+    task_variant_id: EntityId
+    condition_id: EntityId
+    ai_access_allowed: bool
+
+
+class ExecutionPathOut(BaseModel):
+    """Cross-module DTO: activities are ordered by ascending `position`."""
+
+    experiment_id: EntityId
+    activities: list[PathActivityOut]

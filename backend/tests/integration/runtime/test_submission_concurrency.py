@@ -1,12 +1,14 @@
 """Concurrency outcomes of the submission confirmation on real PostgreSQL (Spec 03 task 4.4;
-Requirements 6.6, 6.11, 6.12, 8.9). Threads share a barrier and use separate connections on a
-scratch database."""
+Requirements 6.6, 6.11, 6.12, 8.9). Threads share a barrier, or events where the ordering must
+be forced, and use separate connections on a scratch database."""
 
 import threading
+import time
 from datetime import timedelta
 
+import psycopg
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -118,23 +120,77 @@ def test_different_keys_in_parallel_give_one_confirmation_and_rejections(
     _assert_consistent(scratch)
 
 
+def _lock_waiters(scratch) -> int:
+    with scratch.engine.connect() as conn:
+        return conn.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity"
+                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            )
+        )
+
+
+def _wait_for(predicate, timeout_s: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while not predicate():
+        assert time.monotonic() < deadline, "condition not reached in time"
+        time.sleep(0.02)
+
+
 def test_a_failing_request_never_undoes_another_confirmation(
     scratch, clock, participants, experiments
 ):
+    """The ordering is forced, so the injected failure always runs: the failing request holds
+    the row lock with its insert and state update flushed, and fails only once both healthy
+    requests are verified to be waiting on that lock."""
     flow, _ = _started_flow(scratch, clock, participants, experiments)
-    classes = [_FailingService, RuntimeService, _FailingService, RuntimeService]
-    jobs = [(cls, flow.participant_id, flow.id(1), new_id(), "answer") for cls in classes]
-    outcomes = _run(scratch, clock, participants, experiments, jobs)
-    kinds = [kind for kind, _ in outcomes]
-    # Technical failures are reported as unknown outcomes, and the healthy request that gets
-    # the lock first confirms. The later healthy request is rejected, never confirmed twice.
-    assert set(kinds) <= {"ok", SubmissionOutcomeUnknown, AlreadySubmitted}
-    assert kinds.count("ok") == 1
-    assert _submission_count(scratch) == 1
+    holding, release = threading.Event(), threading.Event()
+    injected: list[str] = []
+
+    class HoldThenFail(RuntimeService):
+        def _complete_activity(self, row, received_at):
+            super()._complete_activity(row, received_at)
+            holding.set()
+            assert release.wait(10)
+            injected.append("failed")
+            raise RuntimeError("injected technical failure")
+
+    outcomes: dict[str, tuple] = {}
+
+    def worker(name, cls):
+        with Session(scratch.engine) as db:
+            service = cls(db, clock, participants, experiments)
+            try:
+                result = service.submit(
+                    flow.participant_id, flow.id(1), new_id(), name, clock.now()
+                )
+                outcomes[name] = ("ok", result)
+            except Exception as exc:  # noqa: BLE001 - classified by the assertions
+                outcomes[name] = (type(exc), exc)
+
+    failing = threading.Thread(target=worker, args=("failing", HoldThenFail))
+    failing.start()
+    assert holding.wait(10)
+    # The held insert is not visible to anyone else.
+    assert _submission_count(scratch) == 0
+    healthy = [threading.Thread(target=worker, args=(n, RuntimeService)) for n in ("h1", "h2")]
+    for t in healthy:
+        t.start()
+    _wait_for(lambda: _lock_waiters(scratch) == 2)
+    release.set()
+    for t in (failing, *healthy):
+        t.join(30)
+        assert not t.is_alive()
+
+    assert injected == ["failed"]
+    assert outcomes["failing"][0] is SubmissionOutcomeUnknown
+    assert {outcomes["h1"][0], outcomes["h2"][0]} == {"ok", AlreadySubmitted}
+    winner = next(n for n in ("h1", "h2") if outcomes[n][0] == "ok")
     with Session(scratch.engine) as db:
-        stored = db.scalar(select(Submission))
-        confirmed = next(result for kind, result in outcomes if kind == "ok")
-        assert stored.submission_id == confirmed.submission_id
+        stored = db.scalars(select(Submission)).all()
+        assert [(s.submission_id, s.raw_output) for s in stored] == [
+            (outcomes[winner][1].submission_id, winner)
+        ]
     _assert_consistent(scratch)
 
 
@@ -153,33 +209,50 @@ def test_every_concurrent_request_failing_leaves_zero_confirmations(
     _assert_consistent(scratch)
 
 
-def test_the_database_rejects_a_second_submission_for_one_participant_and_activity(
-    scratch, clock, participants, experiments
+@pytest.mark.parametrize(
+    ("duplicate", "constraint"),
+    [
+        ("participant_and_activity", "uq_submission_participant_activity"),
+        ("activity_row", "uq_submission_activity_progress_id"),
+    ],
+)
+def test_the_database_rejects_a_second_submission_by_its_unique_constraint(
+    scratch, clock, participants, experiments, duplicate, constraint
 ):
+    """The second insert references an existing activity row, so no foreign key can fail and
+    only the named unique constraint can reject it."""
     flow, _ = _started_flow(scratch, clock, participants, experiments)
-    key = new_id()
     _run(
         scratch,
         clock,
         participants,
         experiments,
-        [(RuntimeService, flow.participant_id, flow.id(1), key, "a")],
+        [(RuntimeService, flow.participant_id, flow.id(1), new_id(), "a")],
     )
     with Session(scratch.engine) as db:
         first = db.scalar(select(Submission))
+        rows = db.scalars(select(ActivityProgress).order_by(ActivityProgress.position)).all()
+        second_row = rows[1]
+        if duplicate == "participant_and_activity":
+            progress_id, activity_id = second_row.id, first.activity_id
+        else:
+            progress_id, activity_id = first.activity_progress_id, second_row.activity_id
         db.add(
             Submission(
-                activity_progress_id=new_id(),
+                activity_progress_id=progress_id,
                 participant_id=first.participant_id,
-                activity_id=first.activity_id,
+                activity_id=activity_id,
                 raw_output="b",
                 submitted_at=first.submitted_at + timedelta(seconds=1),
                 idempotency_key=new_id(),
                 content_sha256=content_sha256("b"),
             )
         )
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError) as caught:
             db.flush()
+    assert isinstance(caught.value.orig, psycopg.errors.UniqueViolation)
+    assert caught.value.orig.diag.constraint_name == constraint
+    assert _submission_count(scratch) == 1
 
 
 def test_two_participants_submitting_concurrently_are_attributed_to_their_own_rows(

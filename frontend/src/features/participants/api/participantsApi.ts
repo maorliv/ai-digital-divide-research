@@ -15,3 +15,16 @@ export function readParticipantOverview(
     signal,
   });
 }
+export type AssignmentRequest = Schemas['AssignmentRequest'];
+export type AssignmentWrite = Schemas['AssignmentWriteOut'];
+
+export function assignPath(
+  participantId: string,
+  body: AssignmentRequest,
+): Promise<AssignmentWrite> {
+  return apiRequest('PUT', `/researcher/participants/${participantId}/assignment`, { body });
+}
+
+export function unassignPath(participantId: string): Promise<AssignmentWrite> {
+  return apiRequest('DELETE', `/researcher/participants/${participantId}/assignment`);
+}

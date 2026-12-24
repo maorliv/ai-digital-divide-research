@@ -12,3 +12,18 @@ Status values: `Not verified` means nobody ran the check in a browser. Automated
 | Keyboard reachability and focus | Tab through the tabs, task form, variant form and buttons. Every control is reachable and shows a visible focus indicator. | Not verified |
 | Contrast of the status chip | Measure the text and icon of the "ניתן לעריכה" and "נעול לעריכה (קריאה בלבד)" chips against the page background. Target 4.5:1 for text and 3:1 for the icon. | Not verified |
 | 200 percent zoom | At 200 percent zoom the list, shell, task editor and variant editor show all content and keep all functions without horizontal scrolling. | Not verified |
+
+## Spec 02, Participants: roster tab (Batch 5)
+
+Same status values as above. None of these checks was run in a browser.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| RTL layout of the tab | Open the "משתתפים" tab of an experiment. Filter, table, chips and the lock note are right-to-left. | Not verified |
+| Keyboard-only pass over the roster | Tab through the status filter and the row actions. Every control is reachable, operable with the keyboard and shows a visible focus indicator. | Not verified |
+| Screen-reader pass over the status chips | Each chip is announced with its text (not only its color or icon). | Not verified |
+| 200 percent zoom | At 200 percent zoom the roster shows all columns and actions without loss of content. | Not verified |
+| Contrast of the status chips | Measure text and icon of each chip against its background. Target 4.5:1 for text and 3:1 for the icon. | Not verified |
+| No locked participant described as started | Read every text of a locked row, the filter and the lock note. None says the participant started or is in progress. | Not verified |
+
+No accessibility compliance is claimed.

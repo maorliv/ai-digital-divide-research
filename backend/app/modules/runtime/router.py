@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, get_clock
+from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.ids import EntityId
 from app.core.routing import API_PREFIX
@@ -19,12 +20,28 @@ from app.modules.runtime.gateways import (
     ParticipantsGateway,
     UnknownParticipantCode,
 )
-from app.modules.runtime.schemas import EntryRequest, EntryResponse, SessionState
-from app.modules.runtime.service import RuntimeService
+from app.modules.runtime.schemas import (
+    ActivityPayload,
+    EntryRequest,
+    EntryResponse,
+    SessionState,
+    StartRequest,
+)
+from app.modules.runtime.service import (
+    ActivityChanged,
+    ActivityNotOnPath,
+    ContentUnavailable,
+    RuntimeService,
+    StartUnavailable,
+)
 
 UNKNOWN_CODE = "unknown_code"
 NO_PATH_ASSIGNED = "no_path_assigned"
 INVALID_CREDENTIAL = "invalid_credential"
+ACTIVITY_NOT_ON_PATH = "activity_not_on_path"
+ACTIVITY_CHANGED = "activity_changed"
+SESSION_UNAVAILABLE = "session_unavailable"
+CONTENT_UNAVAILABLE = "content_unavailable"
 
 
 def get_participants_gateway() -> ParticipantsGateway:
@@ -71,10 +88,21 @@ def identified_participant(
 ParticipantId = Annotated[EntityId, Depends(identified_participant)]
 
 
+def get_release_scope() -> str:
+    return get_settings().release_scope
+
+
+ReleaseScopeDep = Annotated[str, Depends(get_release_scope)]
+
+
 def get_runtime_service(
-    db: DbSession, clock: ClockDep, participants: ParticipantsDep, experiments: ExperimentsDep
+    db: DbSession,
+    clock: ClockDep,
+    participants: ParticipantsDep,
+    experiments: ExperimentsDep,
+    release_scope: ReleaseScopeDep,
 ) -> RuntimeService:
-    return RuntimeService(db, clock, participants, experiments)
+    return RuntimeService(db, clock, participants, experiments, release_scope)
 
 
 ServiceDep = Annotated[RuntimeService, Depends(get_runtime_service)]
@@ -97,6 +125,32 @@ def enter(body: EntryRequest, service: ServiceDep) -> EntryResponse:
 @protected_router.get("/session", response_model=SessionState)
 def get_session_state(participant_id: ParticipantId, service: ServiceDep) -> SessionState:
     return service.session_state(participant_id)
+
+
+@protected_router.post(
+    "/activities/current/start", response_model=ActivityPayload, response_model_exclude_unset=True
+)
+def start_current_activity(
+    body: StartRequest, participant_id: ParticipantId, service: ServiceDep
+) -> ActivityPayload:
+    try:
+        return service.start_current(participant_id, body.expected_activity_id)
+    except ActivityNotOnPath:
+        raise _error(HTTPStatus.FORBIDDEN, ACTIVITY_NOT_ON_PATH) from None
+    except ActivityChanged as changed:
+        raise HTTPException(
+            status_code=HTTPStatus.CONFLICT,
+            detail={
+                "code": ACTIVITY_CHANGED,
+                "session": changed.session.model_dump(mode="json"),
+            },
+        ) from None
+    except NoAssignment:
+        raise _error(HTTPStatus.CONFLICT, NO_PATH_ASSIGNED) from None
+    except StartUnavailable:
+        raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SESSION_UNAVAILABLE) from None
+    except ContentUnavailable:
+        raise _error(HTTPStatus.SERVICE_UNAVAILABLE, CONTENT_UNAVAILABLE) from None
 
 
 router.include_router(protected_router)

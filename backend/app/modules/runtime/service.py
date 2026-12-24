@@ -1,18 +1,61 @@
 """Runtime participant flow and the public cross-module functions."""
 
+import logging
+
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
 from app.core.ids import EntityId
-from app.modules.runtime.gateways import ExperimentsGateway, ParticipantsGateway
+from app.modules.runtime.gateways import (
+    ExecutionPath,
+    ExperimentsGateway,
+    LockedAssignment,
+    NoAssignment,
+    ParticipantNotFound,
+    ParticipantsGateway,
+)
 from app.modules.runtime.models import ActivityProgress, Participation
-from app.modules.runtime.schemas import EntryResponse, SessionStage, SessionState
+from app.modules.runtime.schemas import (
+    ActivityPayload,
+    EntryResponse,
+    SessionStage,
+    SessionState,
+)
+
+logger = logging.getLogger(__name__)
 
 _STAGE_BY_CANDIDATE_STATE: dict[str, SessionStage] = {
     "not_started": "ready_to_start",
     "in_progress": "in_progress",
 }
+
+
+class StartUnavailable(Exception):
+    """The first start could not complete and started nothing (HTTP 503). Whether the
+    assignment is locked is only guaranteed when the lock was acknowledged."""
+
+
+class ActivityChanged(Exception):
+    """The request addressed an activity that is not the current one, or nothing can be
+    started (HTTP 409). Carries the session state to return, and no content."""
+
+    def __init__(self, session: SessionState) -> None:
+        super().__init__("activity_changed")
+        self.session = session
+
+
+class ActivityNotOnPath(Exception):
+    """`expected_activity_id` is not an activity of the participant's path (HTTP 403)."""
+
+
+class ContentUnavailable(Exception):
+    """The task content could not be delivered. Nothing was started or changed (HTTP 503)."""
+
+
+# Runtime's own presentation mapping: a capability check, not business validation.
+SUPPORTED_CONTENT = frozenset({("plain_text", 1), ("mobile_plan", 1)})
 
 
 class RuntimeService:
@@ -29,7 +72,9 @@ class RuntimeService:
         clock: Clock,
         participants: ParticipantsGateway,
         experiments: ExperimentsGateway,
+        release_scope: str = "minimum",
     ) -> None:
+        self.release_scope = release_scope
         self.db = db
         self.clock = clock
         self.participants = participants
@@ -76,3 +121,159 @@ class RuntimeService:
             total=total,
             activity_state=candidate.state,
         )
+
+    def first_start(self, participant_id: EntityId) -> Participation:
+        """Start sequence steps 1 to 2: lock, load the path, create the rows.
+
+        Returns the existing participation when there is one, without calling the lock again.
+        The lock is called with no local row lock held, and every value stored comes from its
+        result, never from the entry result. `NoAssignment` propagates.
+        """
+        existing = self._participation(participant_id)
+        if existing is not None:
+            return existing
+        try:
+            locked = self.participants.lock_assignment(participant_id)
+        except (NoAssignment, ParticipantNotFound):
+            raise
+        except Exception as exc:
+            # The outcome is unknown: the lock may or may not have committed.
+            raise StartUnavailable from exc
+        path = self._load_path(locked)
+        try:
+            return self._create_rows(participant_id, locked, path)
+        except IntegrityError:
+            # A concurrent first call won the unique participant index.
+            self.db.rollback()
+            existing = self._participation(participant_id)
+            if existing is None:
+                raise
+            return existing
+
+    def start_current(
+        self, participant_id: EntityId, expected_activity_id: EntityId | None
+    ) -> ActivityPayload:
+        """Start sequence steps 3 to 6: start the current activity or resume it.
+
+        The candidate comes from persisted state only, and `expected_activity_id` is validated
+        and never trusted. Content is fetched under the activity row lock and before the
+        transition, so a content failure starts nothing.
+        """
+        participation = self._participation(participant_id)
+        if participation is None:
+            if expected_activity_id is not None:
+                # No id could have been issued before the first start.
+                raise ActivityChanged(self.session_state(participant_id))
+            participation = self.first_start(participant_id)
+        activities = list(
+            self.db.scalars(
+                select(ActivityProgress)
+                .where(ActivityProgress.participation_id == participation.id)
+                .order_by(ActivityProgress.position)
+            )
+        )
+        candidate = next((a for a in activities if a.state != "completed"), None)
+        if (
+            participation.session_finished_at is not None
+            or candidate is None
+            or candidate.state not in ("not_started", "in_progress")
+        ):
+            raise ActivityChanged(self.session_state(participant_id))
+        if expected_activity_id is None:
+            if candidate.position != 1:
+                raise ActivityChanged(self.session_state(participant_id))
+        elif expected_activity_id != candidate.activity_id:
+            if all(a.activity_id != expected_activity_id for a in activities):
+                raise ActivityNotOnPath
+            raise ActivityChanged(self.session_state(participant_id))
+        total = len(activities)
+        candidate_id = candidate.id
+        definition_ref = participation.definition_ref
+        # End the read snapshot before waiting on the row lock.
+        self.db.commit()
+        row = self.db.scalar(
+            select(ActivityProgress)
+            .where(ActivityProgress.id == candidate_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        assert row is not None
+        if row.state not in ("not_started", "in_progress"):
+            # Completed while this request waited. It was addressed to that activity, so it
+            # must not start the next one.
+            self.db.rollback()
+            raise ActivityChanged(self.session_state(participant_id))
+        try:
+            content = self.experiments.get_task_variant_content(
+                self.db, row.task_variant_id, definition_ref
+            )
+            if (content.content.task_type, content.content.schema_version) not in SUPPORTED_CONTENT:
+                raise ContentUnavailable
+        except Exception as exc:
+            self.db.rollback()
+            # Logged by class only: the failure text may carry research content.
+            logger.error("task content unavailable: %s", type(exc).__name__)
+            raise ContentUnavailable from None
+        if row.state == "not_started":
+            row.state = "in_progress"
+            row.started_at = self.clock.now()
+        # The stored row decides. Minimum V1 leaves the field unset, so it is not serialized.
+        condition = (
+            {"ai_access_allowed": row.ai_access_allowed} if self.release_scope == "full" else {}
+        )
+        payload = ActivityPayload(
+            activity_id=row.activity_id,
+            position=row.position,
+            total=total,
+            instructions=content.instructions,
+            scenario=content.scenario,
+            content=content.content,
+            **condition,
+        )
+        self.db.commit()
+        return payload
+
+    def _participation(self, participant_id: EntityId) -> Participation | None:
+        return self.db.scalar(
+            select(Participation).where(Participation.participant_id == participant_id)
+        )
+
+    def _load_path(self, locked: LockedAssignment) -> ExecutionPath:
+        # The lock is acknowledged here, so any failure leaves it in place.
+        try:
+            path = self.experiments.get_execution_path(
+                self.db, locked.assigned_path_id, locked.definition_ref
+            )
+        except Exception as exc:
+            raise StartUnavailable from exc
+        if not path.activities or path.experiment_id != locked.experiment_id:
+            raise StartUnavailable
+        return path
+
+    def _create_rows(
+        self, participant_id: EntityId, locked: LockedAssignment, path: ExecutionPath
+    ) -> Participation:
+        participation = Participation(
+            participant_id=participant_id,
+            experiment_id=locked.experiment_id,
+            path_id=locked.assigned_path_id,
+            definition_ref=locked.definition_ref,
+            locked_at=locked.locked_at,
+        )
+        self.db.add(participation)
+        self.db.flush()
+        for activity in path.activities:
+            self.db.add(
+                ActivityProgress(
+                    participation_id=participation.id,
+                    activity_id=activity.activity_id,
+                    position=activity.position,
+                    task_id=activity.task_id,
+                    task_variant_id=activity.task_variant_id,
+                    condition_id=activity.condition_id,
+                    ai_access_allowed=activity.ai_access_allowed,
+                    state="not_started",
+                )
+            )
+        self.db.commit()
+        return participation

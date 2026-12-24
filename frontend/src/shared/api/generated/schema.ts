@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runtime/activities/current/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Current Activity */
+        post: operations["start_current_activity_api_v1_runtime_activities_current_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -254,6 +271,26 @@ export interface components {
             task_variant_id: string | null;
             /** Condition Id */
             condition_id: string | null;
+        };
+        /** ActivityPayload */
+        ActivityPayload: {
+            /**
+             * Activity Id
+             * Format: uuid
+             * @description UUID identifier
+             */
+            activity_id: string;
+            /** Position */
+            position: number;
+            /** Total */
+            total: number;
+            /** Instructions */
+            instructions: string;
+            /** Scenario */
+            scenario?: string | null;
+            content: components["schemas"]["TaskContent"];
+            /** Ai Access Allowed */
+            ai_access_allowed?: boolean | null;
         };
         /**
          * AssignmentPreviewOut
@@ -535,6 +572,24 @@ export interface components {
             total?: number | null;
             /** Activity State */
             activity_state?: ("not_started" | "in_progress" | "completed" | "timed_out" | "incomplete" | "failed") | null;
+        };
+        /** StartRequest */
+        StartRequest: {
+            /** Expected Activity Id */
+            expected_activity_id?: string | null;
+        };
+        /**
+         * TaskContent
+         * @description Typed content keyed by `task_type`. The field-level schema belongs to Spec 01, so the
+         *     remaining fields pass through unchanged.
+         */
+        TaskContent: {
+            /** Task Type */
+            task_type: string;
+            /** Schema Version */
+            schema_version: number;
+        } & {
+            [key: string]: unknown;
         };
         /** TaskCreate */
         TaskCreate: {
@@ -1204,6 +1259,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionState"];
+                };
+            };
+        };
+    };
+    start_current_activity_api_v1_runtime_activities_current_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

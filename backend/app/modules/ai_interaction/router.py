@@ -4,24 +4,62 @@
 """
 
 from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.ids import EntityId
 from app.core.routing import API_PREFIX
-
-router = APIRouter(prefix=f"{API_PREFIX}/ai-interaction", tags=["ai-interaction"])
+from app.modules.ai_interaction.authorization import ActivityAuthorizer, AuthorizedActivity
+from app.modules.ai_interaction.errors import FailClosedRoute
+from app.modules.ai_interaction.gateways import ParticipantsGateway, RuntimeGateway
+from app.modules.ai_interaction.schemas import SendMessageRequest
 
 MESSAGES = "/activities/{activity_id}/messages"
 
 
-# The chat turn (Batch 3) and the history (Batch 4) are not implemented yet, so both
-# routes fail closed and serve nothing.
+def get_participants_gateway() -> ParticipantsGateway:
+    return ParticipantsGateway()
+
+
+def get_runtime_gateway() -> RuntimeGateway:
+    return RuntimeGateway()
+
+
+# auto_error=False: a missing or non-bearer header is a Refusal with the module's own code.
+_bearer = HTTPBearer(auto_error=False)
+
+
+def authorized_activity(
+    activity_id: EntityId,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    participants: Annotated[ParticipantsGateway, Depends(get_participants_gateway)],
+    runtime: Annotated[RuntimeGateway, Depends(get_runtime_gateway)],
+) -> AuthorizedActivity:
+    """Runs on every request before the body is validated (LD-5).
+
+    FastAPI resolves route dependencies before body fields, so a Refusal wins over a body
+    validation error (I-3). The credential is passed on as received and never logged.
+    """
+    credential = credentials.credentials if credentials is not None else None
+    return ActivityAuthorizer(participants, runtime).authorize(credential, activity_id)
+
+
+Authorized = Annotated[AuthorizedActivity, Depends(authorized_activity)]
+
+router = APIRouter(
+    prefix=f"{API_PREFIX}/ai-interaction", tags=["ai-interaction"], route_class=FailClosedRoute
+)
+
+
+# The chat turn (Batch 3) and the history (Batch 4) are not implemented yet, so an
+# authorized request still fails closed and serves nothing.
 @router.post(MESSAGES)
-def send_message(activity_id: EntityId) -> None:
+def send_message(auth: Authorized, body: SendMessageRequest) -> None:
     raise HTTPException(status_code=HTTPStatus.NOT_IMPLEMENTED)
 
 
 @router.get(MESSAGES)
-def get_history(activity_id: EntityId) -> None:
+def get_history(auth: Authorized) -> None:
     raise HTTPException(status_code=HTTPStatus.NOT_IMPLEMENTED)

@@ -645,6 +645,16 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["PreviewIssueOut"][];
         };
+        /** SendMessageRequest */
+        SendMessageRequest: {
+            /**
+             * Request Key
+             * Format: uuid
+             */
+            request_key: string;
+            /** Content */
+            content: string;
+        };
         /** SessionState */
         SessionState: {
             /**
@@ -1468,7 +1478,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

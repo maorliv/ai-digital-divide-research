@@ -96,23 +96,23 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
     - _Requirements: 13.1_
     - _Design: Interfaces consumed, Domain exceptions, U-5_
 
-- [ ] 2. Batch 2: Release-scoped composition and per-request enforcement
+- [x] 2. Batch 2: Release-scoped composition and per-request enforcement
   - Deliverable: the router composition that exists only in Full V1, and the authorizer that identifies the participant and obtains a fresh activity context for every request before anything else happens.
   - Prerequisites: Batch 1 merged. Contract approval of `runtime-activity-context` and the credential assumption before the batch is authorized.
   - Verification: the authorization matrix and the end-to-end refusal tests on real PostgreSQL with fakes.
   - Completion: a request is served only when identification and a fresh context both succeed and show access allowed and the activity active, and every other outcome serves nothing and writes nothing.
   - Stop point: report and wait for approval. Peer review is mandatory (AI condition enforcement).
-  - [ ] 2.1 Compose the router by release scope
+  - [x] 2.1 Compose the router by release scope
     - `main.py` includes this module's router only when the shared `release_scope` equals `full`, read once at composition. Under `minimum` no path of this module exists in the routes or in OpenAPI and a request returns 404, no record can be created, and the API type generation and its drift check use the `full` schema.
     - Tests: an application built with `minimum` has no `/ai-interaction` path and returns 404 (U-8, I-12). Under `full` the two routes exist. No chat endpoint exists in Minimum V1 regardless of assigned access.
     - _Requirements: 1.1, 1.2_
     - _Design: Release scope composition (C2), JD-4, U-8, I-12_
-  - [ ] 2.2 Implement `ActivityAuthorizer` as a route dependency
+  - [x] 2.2 Implement `ActivityAuthorizer` as a route dependency
     - Order: read the bearer credential, call `identify_participant` through the gateway, then call `get_activity_context` for the identified participant and the requested activity, fresh on every request, and serve only when `ai_access_allowed` and `activity_active` are both true. Authorization runs before body validation. A missing or invalid credential, `ai_access_allowed` false, `activity_active` false, `NotAssigned` and `ActivityNotFound` are Refusals. A technical failure of either step serves nothing and is reported as a technical failure that the client can tell from a Refusal. No client-supplied participant id, permission or state is used, and no cached or earlier result, and no retry-recognition result replaces the fresh context. An unserved request calls no mock source, returns no conversation content, writes no record and exposes no internal id or research content, and a Refusal differs from a validation error and from a technical failure.
     - Tests: the full matrix of identification outcomes crossed with the four context combinations and each error, each giving a served request, a Refusal or a technical failure with no source call and no write, and exactly one context fetch per request (U-1). A request with an invalid credential and an invalid body gets 401, not 422, and a refusal carries no activity data even when the body also has validation errors (I-3). A client-supplied participant id in the body is rejected.
     - _Requirements: 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 5.5_
     - _Design: Per-request enforcement, LD-5, U-1, I-3_
-  - [ ] 2.3 Implement error mapping, the technical-failure response and operational logging
+  - [x] 2.3 Implement error mapping, the technical-failure response and operational logging
     - One mapping from each exception to a status and a stable `code` with no internal identifiers, stack traces or other participants' content. A technical failure writes one operational log entry holding a reason code, an exception class name and a correlation id only. Message content, credentials and personal data never reach a log. The validation sanitizer, registered at application level in `main.py` or through a `route_class` on this module's router as chosen with the shared API owner (JD-8, never assumed on `APIRouter`), keeps the standard 422 shape, replaces `msg` with a fixed text per type, drops `input` and `ctx`, rebuilds `loc` so that an untrusted field name becomes a fixed placeholder, and logs only the sanitized `loc`, `type` and correlation id.
     - Tests: every exception maps to its status and code with no internals (U-4). A log entry for each technical failure contains no content, credential, identifier or exception text (U-6). Sentinel strings placed in the content, a malformed key, a malformed activity id, an unknown field name and the credential appear in no body and no log line, through the application composed by the real `main.py` so that the chosen registration mechanism is exercised, with no row created and no source call (U-9, U-10, I-16). I-16 is a core privacy gate and fails if the sanitizer is not active on this module's routes.
     - _Requirements: 3.10, 5.3, 8.4, 8.5, 8.6, 15.3_

@@ -225,7 +225,7 @@ Signatures are logical. Code and OpenAPI become authoritative once they exist. E
 | Function | Kind | Result and errors |
 | --- | --- | --- |
 | `resolve_entry(db, participant_code)` | read | `EntryResult`: `participant_id`, `credential`, `experiment_id`, `assigned_path_id`, `definition_ref`, `locked`. `UnknownParticipantCode`. `NoAssignment`, with no credential, for an unassigned participant |
-| `identify_participant(credential)` | pure | `ParticipantIdentity`: `participant_id`. `InvalidCredential` |
+| `identify_participant(credential)` | pure | `participant_id` (`EntityId`). `InvalidCredential` |
 | `get_assignment(db, participant_id)` | read | `AssignmentView`: `experiment_id`, `assigned_path_id`, `definition_ref`, `locked`. `ParticipantNotFound`, `NoAssignment` |
 | `lock_assignment(participant_id)` | **write, own transaction** | `LockedAssignment`: `experiment_id`, `assigned_path_id`, `definition_ref`, `locked_at` (the stored first-lock time, never regenerated). `ParticipantNotFound`, `NoAssignment`. Idempotent |
 | `list_participants(db, experiment_id)` | read | List of `ParticipantListItem`: `participant_id`, `participant_code`, and for an assigned participant `assigned_path_id` together with the stored `definition_ref`. Ordered by `created_at`, then `participant_id`. `ExperimentNotFound`, and `ExperimentBusy` when the existence check could not establish a snapshot (retryable) |

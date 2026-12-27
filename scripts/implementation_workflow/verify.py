@@ -30,6 +30,9 @@ NEVER_EDIT = [
     ".markdownlint-cli2.jsonc", ".kiro/hooks/*",
 ]
 WORKFLOW_FILES_NODES = {"FND-3A", "FND-3B"}
+# Changes that can affect scripts/tests.
+SCRIPT_TEST_PATHS = ("scripts/", "contracts/", ".github/", ".kiro/workflows/", ".kiro/hooks/",
+                     ".kiro/skills/", ".kiro/steering/")
 RECORD_LINES = ("Node:", "Owner:", "Authorization:", "Handoff:")
 
 
@@ -231,9 +234,17 @@ def check_scripts_and_contracts(root, files):
         return [result("contract_sync", "not_applicable")]
     code, out = sh([sys.executable, "scripts/contract_sync.py", "check"], root)
     status = "pass" if code in (0, 1) else "fail"   # 1 = valid but unsynchronized (Section 4.5)
-    return [result("contract_sync", status, "python scripts/contract_sync.py check", code, out),
-            run_check("scripts.unittest", [sys.executable, "-m", "unittest", "discover",
-                                           "-s", "scripts/tests"], root)]
+    res = [result("contract_sync", status, "python scripts/contract_sync.py check", code, out)]
+    # These tests cover the scripts, not the product. CI runs them on every pull request, so a
+    # node that changes none of these paths does not repeat them locally.
+    if any(f.startswith(SCRIPT_TEST_PATHS) for f in files):
+        res.append(run_check("scripts.unittest", [sys.executable, "-m", "unittest", "discover",
+                                                  "-s", "scripts/tests"], root))
+    else:
+        r = result("scripts.unittest", "not_applicable")
+        r["note"] = "no script, workflow or contract file changed; CI runs these tests"
+        res.append(r)
+    return res
 
 
 def run_all(root, plan, node_id, state, base="origin/main"):

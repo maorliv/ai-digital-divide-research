@@ -207,28 +207,28 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 8.4, 8.6, 8.7, 8.10, 8.11, 8.12, 11.5_
     - _Design: Known-participant check, Measurement indicator, Planned versus experienced configuration_
 
-- [ ] 7. Batch 7: Participant interface
+- [x] 7. Batch 7: Participant interface
   - Deliverable: the Hebrew right-to-left participant screens: entry, activity with a common free-text answer editor, submission handling with a safe retry key, stale-response protection, the finished and blocked pages, with no AI element in Minimum V1.
   - Prerequisites: Batches 2, 3 and 4 merged. Shared API layer, theme and `app/` routing. Joint approval of the credential storage policy (PA-4) before the batch is authorized.
   - Verification: Vitest and React Testing Library for the key helper, the stale-response guard and the message mapping, plus the manual end-to-end checks named below.
   - Completion: a participant can enter, complete every activity in order, and always sees an accurate message about whether a submission was saved.
   - Stop point: report and wait for approval.
-  - [ ] 7.1 Build the entry page, the credential storage and the session hook
+  - [x] 7.1 Build the entry page, the credential storage and the session hook
     - The entry page sends the code only in the request body. The credential is kept in the participant tab's `sessionStorage` in one module owned by Runtime and the shared API layer, and sent as a bearer header. `useRuntimeSession` keeps the expected activity id, a generation counter and a mode, applies a start response only when it is the latest generation and matches the expected id, and applies the bootstrap exception only for the first start with position 1 while still in bootstrap mode. Only one start request is in flight. After a confirmation it discards older pending responses, reads the session and never infers the next id. On `activity_changed` it replaces its state with the response and does not retry with the old id.
     - Tests: a late start response for activity N after its confirmation does not replace the current view. An older generation is ignored. Every bootstrap case (applied, and discarded for an older generation, for a position other than 1, after leaving bootstrap mode, for a finished session with a null id, and when the request carried an id). A double click sends one request. The credential never appears in a URL or in `localStorage`.
     - _Requirements: 1.1, 1.2, 1.3, 2.2, 2.9_
     - _Design: Client key retention and session restoration, Frontend stale-response protection (DA-1), PA-4_
-  - [ ] 7.2 Build the activity page, answer editor and submission handling
+  - [x] 7.2 Build the activity page, answer editor and submission handling
     - One multiline plain-text answer editor for every variant, identical in all conditions and never disabled by any chat state. Task text is rendered as plain text with line breaks preserved and no HTML or Markdown, instructions at 18px and body at 16px. A visible loading state shows while content is fetched and the activity is not shown ready until it is retrieved. The idempotency key is a random UUID created at the first press of submit, kept per activity in `sessionStorage`, removed after confirmation and after `already_submitted`, `idempotency_key_reuse` or `activity_changed`, kept after `submission_not_confirmed` and `submission_outcome_unknown`, and no answer text is ever stored in the browser. The button is disabled and a progress indicator shows during a request. Messages: saved (shown before the next activity), not confirmed with retry, not known whether saved with retry, and no message claims a state it does not know. No message contains an internal id or research content. A continue button, never an automatic start, begins the next activity. Another activity's output or content never appears. The Hebrew messages come from one central map by error code.
     - Tests: key helper behavior (one key per activity, reuse after a reload, removal and retention cases, no answer text in storage), mapping of `submission_not_confirmed` and `submission_outcome_unknown` to different messages, retry stays available after both, no response message exposes internal data, the editor and the layout are identical in every condition, and no AI element renders in Minimum V1.
     - _Requirements: 5.2, 5.4, 10.1, 10.2, 10.3, 10.4, 10.7, 10.8, 10.9, 10.14, 10.15, 10.17, 10.18, 10.19, 10.20, 10.26_
     - _Design: Frontend, Client key retention, Interface decisions I-4_
-  - [ ] 7.3 Build the finished and blocked pages and the completion message
+  - [x] 7.3 Build the finished and blocked pages and the completion message
     - After the server confirms the last submission, a Hebrew message states that all assigned activities are complete. The blocked page shows a neutral Hebrew message for a stopped path with no content and no advance. The finished state comes from the persisted finish value.
     - Tests: the finished stage appears only when the finish value is set, and the blocked stage shows no content.
     - _Requirements: 2.6, 10.10, 10.19_
     - _Design: Participant flow step 6_
-  - [ ] 7.4 Record the manual checks for this batch
+  - [x] 7.4 Record the manual checks for this batch
     - Manual: keyboard-only pass over entry, activity and submission with a visible focus indicator, screen-reader pass, 200 percent zoom without loss of content, contrast of text and essential indicators, and the refresh, retry, double-click and stale second-tab cases. Add the results to the Spec 03 part of the demo checklist and state anything not verified. Do not claim accessibility compliance.
     - _Requirements: 10.11, 10.12, 10.13_
     - _Design: Testing Strategy, Frontend_

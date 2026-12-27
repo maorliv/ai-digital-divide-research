@@ -190,18 +190,18 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 6.9, 7.6, 7.7, 7.9, 7.12, 7.13, 7.17, 7.18, 7.19_
     - _Design: Persistence obligations, partial output, A5, A6, PA-10_
 
-- [ ] 6. Batch 6: Results interface for Monitoring
+- [x] 6. Batch 6: Results interface for Monitoring
   - Deliverable: `list_submissions` and `get_progress` as read-only cross-module functions that return DTOs, with the provisional completeness, known-participant and measurement-indicator behavior.
   - Prerequisites: Batch 4 merged. Contract approval of `runtime-results-access` (XD-4) before Spec 05 depends on the provisional shape. Spec 02, Batch 4 or its fake for the known-participant check.
   - Verification: contract-shape tests, the known-participant outcomes, and consistency scans on real PostgreSQL.
   - Completion: Monitoring can read every confirmed submission and every started activity, and a failed read is never an empty result.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract).
-  - [ ] 6.1 Implement `list_submissions`
+  - [x] 6.1 Implement `list_submissions`
     - Optional filters `experiment_id` and `participant_id`. Each result carries the experienced-configuration ids, `participant_id`, `activity_id`, `submission_id`, `submitted_at`, `duration_ms` and raw output, ordered by `submitted_at` and then `submission_id`. An empty list is valid and also stands for ids Runtime does not hold. Confirmed submissions only, including those of participants who have not finished, and never partial output. The function takes the caller's `Session` first, never commits, rolls back or closes it, and returns only DTOs.
     - Tests: DTO shape against the contract, empty results, a mixed participant returns only the confirmed activities, no non-confirmed state appears, no modification of any data, and no ORM object leaves the module.
     - _Requirements: 8.1, 8.2, 8.3, 8.5, 8.8_
     - _Design: Cross-module service functions_
-  - [ ] 6.2 Implement `get_progress` with the known-participant check and the measurement indicator
+  - [x] 6.2 Implement `get_progress` with the known-participant check and the measurement indicator
     - Calls `get_assignment` first. An assignment or `NoAssignment` means known, `ParticipantNotFound` raises, and any technical failure propagates and is never an empty result. Returns one row per started activity with the experienced-configuration ids, `state`, `started_at`, `ended_at`, `duration_ms` when recorded, the indicator (`measured`, `in_progress` or `unavailable` with its documented cause), `partial_output` when present, and `session_finished_at` only after the finish. Unstarted activities and a plan copy are never returned and no experienced configuration is invented. A stored zero duration is a value, and a stored value is never recomputed. `pre_start_failures` is absent and the interruption record is never returned or counted. Partial output is returned separately and never counted as a submission. The unstarted-row omission and the known-participant check live in one test module because they follow provisional decisions.
     - Tests: each `get_assignment` outcome, empty results for a known participant with no rows and no finish, the three indicator values, a zero duration returned as a value, absent end values for an unreliable event, the finish value only after the last confirmation, no interruption record in any result, and a repeated read that differs by a confirmation between the reads is read skew while a persistent contradiction fails the test.
     - _Requirements: 8.4, 8.6, 8.7, 8.10, 8.11, 8.12, 11.5_

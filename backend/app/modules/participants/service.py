@@ -7,6 +7,7 @@ not at all. Success is returned only after the commit.
 """
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -14,13 +15,16 @@ from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.clock import Clock
+from app.core.clock import Clock, get_clock
+from app.core.config import get_settings
+from app.core.database import make_engine
 from app.core.ids import EntityId, new_id
 from app.modules.experiments import errors as experiments_errors
 from app.modules.experiments.errors import ExperimentNotFound
 from app.modules.participants.codes import insert_with_code
+from app.modules.participants.credentials import issue_credential, verify_credential
 from app.modules.participants.errors import (
     ASSIGNMENT_NOT_CONFIRMED,
     AssignmentChanged,
@@ -29,13 +33,23 @@ from app.modules.participants.errors import (
     AssignmentNotSaved,
     CreationNotConfirmed,
     CreationNotSaved,
+    LockNotConfirmed,
+    LockNotSaved,
+    NoAssignment,
     ParticipantNotFound,
     RequestIdMismatch,
+    UnknownParticipantCode,
     refusal_code,
 )
-from app.modules.participants.experiments_seam import ExperimentsService
+from app.modules.participants.experiments_seam import ExperimentsService, get_experiments_service
 from app.modules.participants.models import Participant
 from app.modules.participants.outcomes import is_confirmed_rollback
+from app.modules.participants.schemas import (
+    AssignmentView,
+    EntryResult,
+    LockedAssignment,
+    ParticipantListItem,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -362,3 +376,165 @@ def list_roster(db: Session, experiment_id: EntityId) -> list[ParticipantState]:
         .order_by(Participant.created_at, Participant.id)
     )
     return [_state(row) for row in rows]
+
+
+# ---------------------------------------------------------------------------------------------
+# Cross-module service interface (contract `participant-entry-and-assignment.md`).
+# Every function returns DTOs from `schemas.py`, never an ORM object, and none of them logs a
+# participant code, a credential or the secret.
+# ---------------------------------------------------------------------------------------------
+
+_CODE_PATTERN = re.compile(r"[0-9]{6}")
+_lock_sessions: sessionmaker[Session] | None = None
+
+
+def _normalize_code(raw: object) -> str:
+    # ASCII digits only: `str.isdigit` would accept other scripts. Malformed and unknown codes
+    # raise the same exception, so the caller cannot tell them apart.
+    candidate = raw.strip() if isinstance(raw, str) else ""
+    if _CODE_PATTERN.fullmatch(candidate) is None:
+        raise UnknownParticipantCode
+    return candidate
+
+
+def _read_participant(db: Session, participant_id: EntityId) -> Participant | None:
+    # populate_existing: a read reflects the stored row, not a copy cached in the identity map.
+    return db.execute(
+        select(Participant)
+        .where(Participant.id == participant_id)
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+
+
+def resolve_entry(
+    db: Session,
+    participant_code: str,
+    *,
+    clock: Clock | None = None,
+    secret: str | None = None,
+) -> EntryResult:
+    """Entry by code. Changes nothing: the credential is computed and no row is written."""
+    code = _normalize_code(participant_code)
+    participant = db.execute(
+        select(Participant)
+        .where(Participant.code == code)
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if participant is None:
+        raise UnknownParticipantCode
+    if participant.assigned_path_id is None or participant.definition_ref is None:
+        raise NoAssignment
+    credential = issue_credential(
+        get_settings().participant_credential_secret if secret is None else secret,
+        clock or get_clock(),
+        participant.id,
+    )
+    return EntryResult(
+        participant_id=participant.id,
+        credential=credential,
+        experiment_id=participant.experiment_id,
+        assigned_path_id=participant.assigned_path_id,
+        definition_ref=participant.definition_ref,
+        locked=participant.locked_at is not None,
+    )
+
+
+def identify_participant(
+    credential: str, *, clock: Clock | None = None, secret: str | None = None
+) -> EntityId:
+    """The participant id itself, as Runtime and AI Interaction expect. No session, no query."""
+    return verify_credential(
+        get_settings().participant_credential_secret if secret is None else secret,
+        clock or get_clock(),
+        credential,
+    )
+
+
+def get_assignment(db: Session, participant_id: EntityId) -> AssignmentView:
+    participant = _read_participant(db, participant_id)
+    if participant is None:
+        raise ParticipantNotFound
+    if participant.assigned_path_id is None or participant.definition_ref is None:
+        raise NoAssignment
+    return AssignmentView(
+        experiment_id=participant.experiment_id,
+        assigned_path_id=participant.assigned_path_id,
+        definition_ref=participant.definition_ref,
+        locked=participant.locked_at is not None,
+    )
+
+
+def _lock_session_factory() -> sessionmaker[Session]:
+    global _lock_sessions
+    if _lock_sessions is None:
+        _lock_sessions = sessionmaker(bind=make_engine(), expire_on_commit=False)
+    return _lock_sessions
+
+
+def lock_assignment(
+    participant_id: EntityId,
+    *,
+    session_factory: Callable[[], Session] | None = None,
+    clock: Clock | None = None,
+) -> LockedAssignment:
+    """Lock the assignment in a short transaction of its own and commit before returning.
+
+    The caller's transaction is never involved, so nothing the caller does afterwards can undo
+    the lock. A repeat returns the stored values and the stored first-lock time without a write.
+    The values returned are those current at the moment of the lock, after any competing
+    researcher write that held the row first. If the commit outcome is unknown no values are
+    returned (`LockNotConfirmed`); a retry then returns the committed lock or locks now.
+    """
+    factory = session_factory or _lock_session_factory()
+    with factory() as session:
+        try:
+            participant = _lock_participant(session, participant_id)
+            if participant.assigned_path_id is None or participant.definition_ref is None:
+                raise NoAssignment
+            if participant.locked_at is None:
+                now = (clock or get_clock()).now()
+                participant.locked_at = now
+                participant.updated_at = now
+            # Plain values, read before the commit, so the result needs no further database access.
+            result = LockedAssignment(
+                experiment_id=participant.experiment_id,
+                assigned_path_id=participant.assigned_path_id,
+                definition_ref=participant.definition_ref,
+                locked_at=participant.locked_at,
+            )
+            session.commit()
+            return result
+        except DBAPIError as error:
+            _rollback_quietly(session)
+            logger.info("lock write failed: %s", type(error.orig).__name__)
+            if is_confirmed_rollback(error):
+                raise LockNotSaved from error
+            raise LockNotConfirmed from error
+        except OSError as error:
+            _rollback_quietly(session)
+            logger.info("lock write interrupted: %s", type(error).__name__)
+            raise LockNotConfirmed from error
+
+
+def list_participants(
+    db: Session, experiment_id: EntityId, *, experiments: ExperimentsService | None = None
+) -> list[ParticipantListItem]:
+    """Roster for Monitoring. An unknown experiment raises `ExperimentNotFound` and a busy
+    snapshot raises `ExperimentBusy`; both come from the Experiments preview and neither is
+    ever turned into an empty list."""
+    (experiments or get_experiments_service()).get_assignment_preview(db, experiment_id)
+    rows = db.scalars(
+        select(Participant)
+        .where(Participant.experiment_id == experiment_id)
+        .order_by(Participant.created_at, Participant.id)
+        .execution_options(populate_existing=True)
+    )
+    return [
+        ParticipantListItem(
+            participant_id=row.id,
+            participant_code=row.code,
+            assigned_path_id=row.assigned_path_id,
+            definition_ref=row.definition_ref,
+        )
+        for row in rows
+    ]

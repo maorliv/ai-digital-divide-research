@@ -143,32 +143,32 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 1.2, 1.8, 1.9, 1.11_
     - _Design: Assign or reassign, DD-12, P3, P19, P20, P21_
 
-- [ ] 4. Batch 4: Entry, credential, identification, lock and listing (cross-module service interface)
+- [x] 4. Batch 4: Entry, credential, identification, lock and listing (cross-module service interface)
   - Deliverable: the service functions that Runtime, AI Interaction and Monitoring call: entry by code, identification by credential, assignment read, the idempotent lock in its own transaction, and the roster listing.
   - Prerequisites: Batches 1 and 2 merged. The three contracts are Agreed. The signed credential form (DD-3, XD-2) is reviewed in this batch (contract open decision 1). The configured credential secret.
   - Verification: contract-shape tests, credential tampering tests, lock and concurrency tests on real PostgreSQL with a stub Runtime caller.
   - Completion: each entry case is told apart, the lock survives a later caller failure, and nothing here reports a locked participant as started.
   - Stop point: report and wait for approval. Peer review is mandatory (participant identification, shared contracts, the lock).
-  - [ ] 4.1 Implement the credential
+  - [x] 4.1 Implement the credential
     - `credentials.py`: HMAC-SHA256 token with version, participant id, issue and expiry from the injectable clock, valid for 24 hours, constant-time comparison, secret of at least 32 bytes and a refusal to start without it outside tests. The credential carries identity only. Any failed check raises `InvalidCredential` without saying which. It is never logged.
     - Tests: round trip, tampering at each of the three parts, truncation, wrong version, expiry at the boundary on the injectable clock, a signature from another secret, a short secret rejected at startup. A reassignment or unassignment does not invalidate a credential, and a later entry does not invalidate an earlier one.
     - _Requirements: 10.6, 10.7, 10.13, 10.15, 10.18, 15.4_
     - _Design: Credential, P12, P23_
-  - [ ] 4.2 Implement `resolve_entry`, `identify_participant` and `get_assignment`
+  - [x] 4.2 Implement `resolve_entry`, `identify_participant` and `get_assignment`
     - `resolve_entry` normalizes the code (trim, six ASCII digits) and returns the participant id, a credential and the current assignment with `locked`, only for an assigned participant. A malformed or unknown code raises `UnknownParticipantCode` with no hint of which. An unassigned participant raises `NoAssignment` with no credential and is never reported as ready. An assigned unlocked participant is valid with `locked` false. A locked participant gets the locked values unchanged on re-entry. `identify_participant` returns only the participant id and takes no session. `get_assignment` returns the current values, raises `ParticipantNotFound` for an unknown id and `NoAssignment` for an unassigned one. None of them changes assignment or lock state, none returns personal data, progress or timing, and an unassigned participant cannot start.
     - Tests: each entry outcome (P10), repeated reads return the same values for unchanged state (P11), a removed assignment is never returned, a reassignment is reflected at once, contract tests that every function returns DTOs and no ORM object and leaves `updated_at` unchanged, and no field in any result expresses progress or completion.
     - _Requirements: 1.10, 2.7, 7.3, 7.6, 10.1, 10.2, 10.3, 10.4, 10.8, 10.9, 10.10, 10.11, 10.12, 10.14, 10.16, 10.17, 12.7, 16.1, 16.4_
     - _Design: Cross-module service interface, Entry and lock, P10, P11, P12_
-  - [ ] 4.3 Implement `lock_assignment` in its own transaction
+  - [x] 4.3 Implement `lock_assignment` in its own transaction
     - The function takes no session. It opens its own short `Session`, locks the participant row, stores `locked_at` once and commits before returning `experiment_id`, `assigned_path_id` and `definition_ref` as current at that moment. A repeat returns the same values and the same stored lock time without a write. An unknown participant raises `ParticipantNotFound`, an unassigned one raises `NoAssignment` and locks nothing. No operation releases a lock. The lock is never reported as an activity that started.
     - Tests (P6, P7, P9): a stub Runtime caller that holds no local row lock calls the lock, then raises. A new session sees the lock and the original time, and a retry returns the same values. A forced failure in `get_execution_path` after the lock leaves the lock. When the commit is lost before the server processes it, nothing is stored and a retry locks. When the commit ran and the reply is lost, a retry returns the same values.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.8, 11.9, 11.10, 11.11, 11.12, 12.6_
     - _Design: Entry and lock, Transaction ownership, DD-1, P6, P7, P9_
-  - [ ] 4.4 Prove the lock against competing researcher actions
+  - [x] 4.4 Prove the lock against competing researcher actions
     - Threads with a barrier: lock against reassignment (the reassignment first gives the lock the reassigned values), lock against unassignment (the unassignment first makes the lock raise `NoAssignment` and blocks the start), and the lock first (the competing change fails with `AssignmentLocked` and the locked assignment is unchanged). The unassignment-then-lock and reassignment-then-lock orders return what the final state holds, and no acknowledged result contradicts it.
     - _Requirements: 11.4, 11.5, 11.12, 12.1, 12.2, 12.3, 12.4, 12.6_
     - _Design: Concurrency and the lock, P8_
-  - [ ] 4.5 Implement `list_participants`
+  - [x] 4.5 Implement `list_participants`
     - Returns for each participant the id, code and, only for an assigned participant, the assigned path id together with the stored `definition_ref`, ordered by creation time and then id. It has no lock field, no status field and no cancellation indicator. An experiment with no participants returns an empty list. An unknown experiment raises `ExperimentNotFound` (established through the Experiments preview), and `ExperimentBusy` is propagated and never turned into an empty list. Monitoring may not call any other operation of this module.
     - Tests: order is stable, path and reference are present together or absent together, the DTO has no lock or status field (P13), unknown differs from empty, a busy preview propagates, and no operation other than the listing is permitted for `monitoring` (documented allowed callers).
     - _Requirements: 13.1, 13.3, 13.4, 13.5, 13.6, 13.10, 13.11, 13.12_

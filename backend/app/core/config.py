@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     participant_credential_secret: str = ""
     # Release profile chosen at composition time; "minimum" is the safe default.
     release_scope: Literal["minimum", "full"] = "minimum"
+    # Upper bound on the wait for the activity row lock when an uncertain submission outcome
+    # is verified; a lock not granted in time is reported as an unknown outcome.
+    submission_verification_lock_timeout_ms: int = 2000
     # No default on purpose: the reset command fails closed unless APP_ENV is set
     # explicitly to "development" or "test". Normal startup does not need it.
     app_env: Literal["development", "test", "ci", "demo", "research"] | None = None

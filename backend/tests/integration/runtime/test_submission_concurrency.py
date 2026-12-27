@@ -18,7 +18,7 @@ from app.modules.runtime.models import ActivityProgress, Participation, Submissi
 from app.modules.runtime.service import (
     AlreadySubmitted,
     RuntimeService,
-    SubmissionOutcomeUnknown,
+    SubmissionNotConfirmed,
 )
 from tests.integration.runtime.test_start_activity import Flow, _ScratchDb
 from tests.integration.runtime.test_submission_confirmation import _mismatched_submissions
@@ -183,7 +183,8 @@ def test_a_failing_request_never_undoes_another_confirmation(
         assert not t.is_alive()
 
     assert injected == ["failed"]
-    assert outcomes["failing"][0] is SubmissionOutcomeUnknown
+    # The failure came before the commit and its rollback succeeded.
+    assert outcomes["failing"][0] is SubmissionNotConfirmed
     assert {outcomes["h1"][0], outcomes["h2"][0]} == {"ok", AlreadySubmitted}
     winner = next(n for n in ("h1", "h2") if outcomes[n][0] == "ok")
     with Session(scratch.engine) as db:
@@ -200,7 +201,7 @@ def test_every_concurrent_request_failing_leaves_zero_confirmations(
     flow, _ = _started_flow(scratch, clock, participants, experiments)
     jobs = [(_FailingService, flow.participant_id, flow.id(1), new_id(), "x")] * 4
     outcomes = _run(scratch, clock, participants, experiments, jobs)
-    assert [kind for kind, _ in outcomes] == [SubmissionOutcomeUnknown] * 4
+    assert [kind for kind, _ in outcomes] == [SubmissionNotConfirmed] * 4
     assert _submission_count(scratch) == 0
     with Session(scratch.engine) as db:
         assert db.scalar(select(ActivityProgress.state).order_by(ActivityProgress.position)) == (

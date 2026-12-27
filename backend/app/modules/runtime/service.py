@@ -3,8 +3,8 @@
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
@@ -21,7 +21,12 @@ from app.modules.runtime.idempotency import (
     classify_submission,
     content_sha256,
 )
-from app.modules.runtime.models import ActivityProgress, Participation, Submission
+from app.modules.runtime.models import (
+    ActivityProgress,
+    Participation,
+    Submission,
+    SubmissionInterruption,
+)
 from app.modules.runtime.schemas import (
     ActivityPayload,
     EntryResponse,
@@ -69,8 +74,14 @@ class AlreadySubmitted(Exception):
 
 
 class SubmissionOutcomeUnknown(Exception):
-    """The confirmation failed before or at its commit. Whether it persisted is not claimed
-    (HTTP 503); a retry with the same key and text is classified under the row lock."""
+    """The confirmation failed and the verification could not resolve it. Whether it persisted
+    is not claimed (HTTP 503); a retry with the same key and text is classified under the row
+    lock."""
+
+
+class SubmissionNotConfirmed(Exception):
+    """Definitively not confirmed: after a successful rollback, or after a verification that
+    held the activity row lock and found nothing (HTTP 503, retry allowed)."""
 
 
 # Runtime's own presentation mapping: a capability check, not business validation.
@@ -92,8 +103,10 @@ class RuntimeService:
         participants: ParticipantsGateway,
         experiments: ExperimentsGateway,
         release_scope: str = "minimum",
+        verification_lock_timeout_ms: int = 2000,
     ) -> None:
         self.release_scope = release_scope
+        self.verification_lock_timeout_ms = verification_lock_timeout_ms
         self.db = db
         self.clock = clock
         self.participants = participants
@@ -311,8 +324,8 @@ class RuntimeService:
 
         `received_at` is the end-boundary candidate captured by the route before anything
         else (PA-8). A request that classifies as a confirmation is confirmed by `_confirm` in
-        one transaction under the row lock, and a failure there is reported as an unknown
-        outcome. A replay returns the original confirmation. Every other outcome writes nothing.
+        one transaction under the row lock, and a failure there is resolved by step 7. A
+        replay returns the original confirmation. Every other outcome writes nothing.
         """
         request_hash = content_sha256(raw_output)
         participation = self._participation(participant_id)
@@ -344,7 +357,9 @@ class RuntimeService:
             request_hash,
         )
         if outcome is SubmissionOutcome.CONFIRM:
-            return self._confirm(row, idempotency_key, request_hash, raw_output, received_at)
+            return self._confirm(
+                participant_id, row, idempotency_key, request_hash, raw_output, received_at
+            )
         confirmation = None
         if outcome is SubmissionOutcome.REPLAY:
             assert stored is not None
@@ -365,6 +380,7 @@ class RuntimeService:
 
     def _confirm(
         self,
+        participant_id: EntityId,
         row: ActivityProgress,
         idempotency_key: EntityId,
         request_hash: str,
@@ -373,11 +389,12 @@ class RuntimeService:
     ) -> SubmissionConfirmation:
         """Submit sequence step 4: one transaction under the activity row lock, committed once.
 
-        Any failure up to and including the commit rolls back and is reported as unknown. The
-        verified `submission_not_confirmed` result is added by Task 5.1, so until then no
-        message claims that nothing was saved.
+        A failure before the commit call followed by a successful rollback is a known
+        non-confirmation. A lost connection, a commit that raised or a rollback that could not
+        be confirmed is resolved by `_verify_outcome` (step 7).
         """
         submission_id = new_id()
+        row_id = row.id
         activity_id = row.activity_id
         try:
             # The participant identity comes from this locked row, never from the request.
@@ -399,16 +416,114 @@ class RuntimeService:
             )
             self._complete_activity(row, received_at)
             self._finish_session_if_last(participation, row)
-            self.db.commit()
         except Exception as exc:
             # Logged by class only: the failure text may carry research content.
             logger.error("submission confirmation failed: %s", type(exc).__name__)
-            try:
-                self.db.rollback()
-            except Exception:
-                logger.error("rollback after failed confirmation also failed")
-            raise SubmissionOutcomeUnknown from None
+            connection_lost = isinstance(exc, DBAPIError) and exc.connection_invalidated
+            if connection_lost or not self._rolled_back():
+                return self._verify_outcome(
+                    participant_id, row_id, activity_id, idempotency_key, request_hash, received_at
+                )
+            self._record_interruption(self.db, row_id, received_at)
+            raise SubmissionNotConfirmed from None
+        try:
+            self.db.commit()
+        except Exception as exc:
+            logger.error("submission commit failed: %s", type(exc).__name__)
+            # The commit may have taken effect, so the rollback result decides nothing.
+            self._rolled_back()
+            return self._verify_outcome(
+                participant_id, row_id, activity_id, idempotency_key, request_hash, received_at
+            )
         return SubmissionConfirmation(submission_id=submission_id, activity_id=activity_id)
+
+    def _rolled_back(self) -> bool:
+        try:
+            self.db.rollback()
+        except Exception as exc:
+            logger.error("rollback after failed confirmation failed: %s", type(exc).__name__)
+            return False
+        return True
+
+    def _verify_outcome(
+        self,
+        participant_id: EntityId,
+        row_id: EntityId,
+        activity_id: EntityId,
+        idempotency_key: EntityId,
+        request_hash: str,
+        received_at: datetime,
+    ) -> SubmissionConfirmation:
+        """Submit sequence step 7 (DA-2): resolve an uncertain confirmation under the row lock.
+
+        The original transaction keeps the row lock until it resolves, so the lock is granted
+        only after its outcome is final. A plain read could miss a submission that commits
+        later, so nothing is concluded without the lock. An ungranted lock or any failure is
+        an unknown outcome and records nothing.
+        """
+        try:
+            with Session(bind=self.db.get_bind().engine) as db:
+                db.execute(
+                    text("SELECT set_config('lock_timeout', :timeout, true)"),
+                    {"timeout": f"{self.verification_lock_timeout_ms}ms"},
+                )
+                state = db.scalar(
+                    select(ActivityProgress.state)
+                    .where(ActivityProgress.id == row_id)
+                    .with_for_update()
+                )
+                # A separate statement under the held lock sees everything committed so far.
+                stored = db.execute(
+                    select(
+                        Submission.submission_id,
+                        Submission.idempotency_key,
+                        Submission.content_sha256,
+                    ).where(
+                        Submission.activity_progress_id == row_id,
+                        Submission.participant_id == participant_id,
+                        Submission.activity_id == activity_id,
+                    )
+                ).one_or_none()
+                # Releases the lock; the lookup is all it was held for.
+                db.rollback()
+                if stored is None and state == "in_progress":
+                    self._record_interruption(db, row_id, received_at)
+                    raise SubmissionNotConfirmed
+        except SubmissionNotConfirmed:
+            raise
+        except Exception as exc:
+            logger.error("submission verification failed: %s", type(exc).__name__)
+            raise SubmissionOutcomeUnknown from None
+        if stored is None or state != "completed":
+            raise SubmissionOutcomeUnknown
+        outcome = classify_submission(
+            state, stored.idempotency_key, stored.content_sha256, idempotency_key, request_hash
+        )
+        if outcome is SubmissionOutcome.REPLAY:
+            return SubmissionConfirmation(
+                submission_id=stored.submission_id, activity_id=activity_id
+            )
+        if outcome is SubmissionOutcome.KEY_REUSE:
+            raise IdempotencyKeyReuse
+        raise AlreadySubmitted
+
+    def _record_interruption(self, db: Session, row_id: EntityId, received_at: datetime) -> None:
+        """Best effort, in its own transaction, and never with answer content (3.23, PA-9)."""
+        try:
+            db.add(
+                SubmissionInterruption(
+                    activity_progress_id=row_id,
+                    attempt_received_at=received_at,
+                    created_at=self.clock.now(),
+                )
+            )
+            db.commit()
+        except Exception as exc:
+            logger.error("interruption record not written: %s", type(exc).__name__)
+            try:
+                db.rollback()
+            except Exception:
+                logger.error("rollback after failed interruption record failed")
 
     def _insert_submission(
         self,

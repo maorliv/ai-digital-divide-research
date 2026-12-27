@@ -38,6 +38,7 @@ from app.modules.runtime.service import (
     IdempotencyKeyReuse,
     RuntimeService,
     StartUnavailable,
+    SubmissionNotConfirmed,
     SubmissionOutcomeUnknown,
 )
 
@@ -51,6 +52,7 @@ IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
 SESSION_UNAVAILABLE = "session_unavailable"
 CONTENT_UNAVAILABLE = "content_unavailable"
 SUBMISSION_OUTCOME_UNKNOWN = "submission_outcome_unknown"
+SUBMISSION_NOT_CONFIRMED = "submission_not_confirmed"
 
 
 def get_participants_gateway() -> ParticipantsGateway:
@@ -121,7 +123,14 @@ def get_runtime_service(
     experiments: ExperimentsDep,
     release_scope: ReleaseScopeDep,
 ) -> RuntimeService:
-    return RuntimeService(db, clock, participants, experiments, release_scope)
+    return RuntimeService(
+        db,
+        clock,
+        participants,
+        experiments,
+        release_scope,
+        get_settings().submission_verification_lock_timeout_ms,
+    )
 
 
 ServiceDep = Annotated[RuntimeService, Depends(get_runtime_service)]
@@ -195,6 +204,8 @@ def submit_activity(
         raise _error(HTTPStatus.CONFLICT, ALREADY_SUBMITTED) from None
     except IdempotencyKeyReuse:
         raise _error(HTTPStatus.CONFLICT, IDEMPOTENCY_KEY_REUSE) from None
+    except SubmissionNotConfirmed:
+        raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SUBMISSION_NOT_CONFIRMED) from None
     except SubmissionOutcomeUnknown:
         raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SUBMISSION_OUTCOME_UNKNOWN) from None
     except ActivityChanged as changed:

@@ -1,7 +1,7 @@
 """Runtime participant flow and the public cross-module functions."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -21,6 +21,7 @@ from app.modules.runtime.idempotency import (
     classify_submission,
     content_sha256,
 )
+from app.modules.runtime.lifecycle import transition
 from app.modules.runtime.models import (
     ActivityProgress,
     Participation,
@@ -248,8 +249,7 @@ class RuntimeService:
             logger.error("task content unavailable: %s", type(exc).__name__)
             raise ContentUnavailable from None
         if row.state == "not_started":
-            row.state = "in_progress"
-            row.started_at = self.clock.now()
+            transition(row, "in_progress", self.clock.now())
         # The stored row decides. Minimum V1 leaves the field unset, so it is not serialized.
         condition = (
             {"ai_access_allowed": row.ai_access_allowed} if self.release_scope == "full" else {}
@@ -550,12 +550,8 @@ class RuntimeService:
         self.db.flush()
 
     def _complete_activity(self, row: ActivityProgress, received_at: datetime) -> None:
-        assert row.started_at is not None
-        row.state = "completed"
-        row.ended_at = received_at
-        # Whole milliseconds from the first start, so AI waiting time and any earlier failed
-        # interval are included.
-        row.duration_ms = (received_at - row.started_at) // timedelta(milliseconds=1)
+        # The duration runs from the first start, so any earlier failed interval is included.
+        transition(row, "completed", received_at)
         self.db.flush()
 
     def _finish_session_if_last(self, participation: Participation, row: ActivityProgress) -> None:

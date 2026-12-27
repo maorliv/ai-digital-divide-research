@@ -15,6 +15,18 @@ export function readParticipantOverview(
     signal,
   });
 }
+export type AssignmentPreview = Schemas['AssignmentPreviewOut'];
+
+/** The only source of the freeze warning, the path names, their eligibility and the confirmation. */
+export function readAssignmentPreview(
+  experimentId: string,
+  signal?: AbortSignal,
+): Promise<AssignmentPreview> {
+  return apiRequest('GET', `/researcher/experiments/${experimentId}/assignment-preview`, {
+    signal,
+  });
+}
+
 export type AssignmentRequest = Schemas['AssignmentRequest'];
 export type AssignmentWrite = Schemas['AssignmentWriteOut'];
 

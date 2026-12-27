@@ -2,10 +2,10 @@
 
 Design section: Injected collaborators.
 
-The DTOs and named errors mirror the Agreed contracts `participant-entry-and-assignment.md` and
-`experiment-definition-access.md`. They stand in for the providers' own `schemas.py` and
-errors until those modules exist. The Minimum V1 integration checkpoint (Batch 8) replaces them
-with the providers' definitions, and the contract tests then run against the real modules.
+The `participants` errors are the provider's own classes, so the handlers of this module match
+what the real service raises. The DTOs and the `experiments` errors mirror the Agreed contracts
+`participant-entry-and-assignment.md` and `experiment-definition-access.md` until the Minimum V1
+integration checkpoint (Batch 8) replaces them with the providers' definitions.
 """
 
 from typing import Protocol, runtime_checkable
@@ -14,6 +14,12 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.core.ids import EntityId, EntityIdField
+from app.modules.participants.errors import (  # noqa: F401
+    InvalidCredential,
+    NoAssignment,
+    ParticipantNotFound,
+    UnknownParticipantCode,
+)
 
 
 class _ProviderDto(BaseModel):
@@ -44,22 +50,6 @@ class LockedAssignment(_ProviderDto):
     assigned_path_id: EntityIdField
     definition_ref: EntityIdField
     locked_at: AwareDatetime
-
-
-class UnknownParticipantCode(Exception):
-    """No participant has this code, or the code is malformed."""
-
-
-class NoAssignment(Exception):
-    """The participant exists and has no assigned path."""
-
-
-class InvalidCredential(Exception):
-    """The credential is not recognized."""
-
-
-class ParticipantNotFound(Exception):
-    """Unknown `participant_id`."""
 
 
 @runtime_checkable

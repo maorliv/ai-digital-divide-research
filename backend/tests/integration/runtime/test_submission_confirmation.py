@@ -181,24 +181,33 @@ def _fail(*_args, **_kwargs):
 
 
 @pytest.mark.parametrize("step", ["_insert_submission", "_complete_activity"])
-def test_failure_between_statements_persists_neither_and_a_retry_confirms_once(
+def test_failure_between_statements_is_not_confirmed_records_once_and_a_retry_confirms(
     client,
     session,
     flow,
+    clock,
     monkeypatch,
     step,  # noqa: F811
 ):
     _start(client, flow)
+    received_at = clock.now()
     with monkeypatch.context() as patch:
         patch.setattr(RuntimeService, step, _fail)
-        response = _submit(client, flow, flow.id(1))
+        # A failure before the commit with a successful rollback needs no verification.
+        patch.setattr(RuntimeService, "_verify_outcome", _fail)
+        response = _submit(client, flow, flow.id(1), text="secret answer")
     assert response.status_code == 503
-    assert response.json()["detail"] == {"code": "submission_outcome_unknown"}
+    assert response.json()["detail"] == {"code": "submission_not_confirmed"}
     assert _submissions(session) == []
     row = _rows(session)[0]
     assert (row.state, row.ended_at, row.duration_ms) == ("in_progress", None, None)
+    records = list(session.scalars(select(SubmissionInterruption)))
+    assert [(r.activity_progress_id, r.attempt_received_at) for r in records] == [
+        (row.id, received_at)
+    ]
     assert _submit(client, flow, flow.id(1)).status_code == 200
     assert len(_submissions(session)) == 1
+    assert _interruptions(session) == 1
 
 
 def test_failure_between_the_last_confirmation_and_the_finish_value_persists_neither(

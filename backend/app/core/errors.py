@@ -1,4 +1,5 @@
 import logging
+import uuid
 from http import HTTPStatus
 from typing import Any
 
@@ -81,11 +82,30 @@ def sanitize_validation_errors(
     return sanitized
 
 
+def correlation_id(request: Request) -> str:
+    """A server-generated id shared by the log lines of one request (Spec 04 LD-14, LD-15).
+
+    It is never taken from a client header, so no client text reaches a log through it.
+    """
+    value = getattr(request.state, "correlation_id", None)
+    if value is None:
+        value = uuid.uuid4().hex
+        request.state.correlation_id = value
+    return value
+
+
+def _route_path(request: Request) -> str | None:
+    # The path template, never the concrete path, which holds identifiers.
+    return getattr(request.scope.get("route"), "path", None)
+
+
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     detail = sanitize_validation_errors(list(exc.errors()), known_schema_names(request.app))
     logger.info(
-        "request validation failed: %s",
+        "request validation failed: route=%s correlation_id=%s errors=%s",
+        _route_path(request),
+        correlation_id(request),
         [{"type": d["type"], "loc": d["loc"]} for d in detail],
     )
     return JSONResponse(status_code=HTTPStatus.UNPROCESSABLE_ENTITY, content={"detail": detail})

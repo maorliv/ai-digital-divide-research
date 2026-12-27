@@ -1,10 +1,11 @@
 """Participant HTTP routes of the runtime module (design, Participant HTTP API; sync endpoints)."""
 
 import importlib
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -26,13 +27,18 @@ from app.modules.runtime.schemas import (
     EntryResponse,
     SessionState,
     StartRequest,
+    SubmissionConfirmation,
+    SubmissionRequest,
 )
 from app.modules.runtime.service import (
     ActivityChanged,
     ActivityNotOnPath,
+    AlreadySubmitted,
     ContentUnavailable,
+    IdempotencyKeyReuse,
     RuntimeService,
     StartUnavailable,
+    SubmissionOutcomeUnknown,
 )
 
 UNKNOWN_CODE = "unknown_code"
@@ -40,8 +46,11 @@ NO_PATH_ASSIGNED = "no_path_assigned"
 INVALID_CREDENTIAL = "invalid_credential"
 ACTIVITY_NOT_ON_PATH = "activity_not_on_path"
 ACTIVITY_CHANGED = "activity_changed"
+ALREADY_SUBMITTED = "already_submitted"
+IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
 SESSION_UNAVAILABLE = "session_unavailable"
 CONTENT_UNAVAILABLE = "content_unavailable"
+SUBMISSION_OUTCOME_UNKNOWN = "submission_outcome_unknown"
 
 
 def get_participants_gateway() -> ParticipantsGateway:
@@ -58,6 +67,16 @@ DbSession = Annotated[Session, Depends(get_session)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 ParticipantsDep = Annotated[ParticipantsGateway, Depends(get_participants_gateway)]
 ExperimentsDep = Annotated[ExperimentsGateway, Depends(get_experiments_gateway)]
+
+
+def capture_received_at(clock: ClockDep) -> datetime:
+    """The submit end-boundary candidate, taken before identification or any other work
+    (design, Submit sequence step 1). Resolved first on the protected router; the cache
+    gives the submit route the same value."""
+    return clock.now()
+
+
+ReceivedAt = Annotated[datetime, Depends(capture_received_at)]
 
 # auto_error=False: a missing or non-bearer header is denied with the same code as an
 # unrecognized credential.
@@ -109,7 +128,9 @@ ServiceDep = Annotated[RuntimeService, Depends(get_runtime_service)]
 
 router = APIRouter(prefix=f"{API_PREFIX}/runtime", tags=["runtime"])
 # Every route on this router is protected by identification.
-protected_router = APIRouter(dependencies=[Depends(identified_participant)])
+protected_router = APIRouter(
+    dependencies=[Depends(capture_received_at), Depends(identified_participant)]
+)
 
 
 @router.post("/entry", response_model=EntryResponse)
@@ -151,6 +172,39 @@ def start_current_activity(
         raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SESSION_UNAVAILABLE) from None
     except ContentUnavailable:
         raise _error(HTTPStatus.SERVICE_UNAVAILABLE, CONTENT_UNAVAILABLE) from None
+
+
+@protected_router.post(
+    "/activities/{activity_id}/submission", response_model=SubmissionConfirmation
+)
+def submit_activity(
+    activity_id: EntityId,
+    body: SubmissionRequest,
+    received_at: ReceivedAt,
+    participant_id: ParticipantId,
+    service: ServiceDep,
+    idempotency_key: Annotated[EntityId, Header(alias="Idempotency-Key")],
+) -> SubmissionConfirmation:
+    try:
+        return service.submit(
+            participant_id, activity_id, idempotency_key, body.raw_output, received_at
+        )
+    except ActivityNotOnPath:
+        raise _error(HTTPStatus.FORBIDDEN, ACTIVITY_NOT_ON_PATH) from None
+    except AlreadySubmitted:
+        raise _error(HTTPStatus.CONFLICT, ALREADY_SUBMITTED) from None
+    except IdempotencyKeyReuse:
+        raise _error(HTTPStatus.CONFLICT, IDEMPOTENCY_KEY_REUSE) from None
+    except SubmissionOutcomeUnknown:
+        raise _error(HTTPStatus.SERVICE_UNAVAILABLE, SUBMISSION_OUTCOME_UNKNOWN) from None
+    except ActivityChanged as changed:
+        raise HTTPException(
+            status_code=HTTPStatus.CONFLICT,
+            detail={
+                "code": ACTIVITY_CHANGED,
+                "session": changed.session.model_dump(mode="json"),
+            },
+        ) from None
 
 
 router.include_router(protected_router)

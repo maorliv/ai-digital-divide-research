@@ -18,12 +18,14 @@ from app.main import app
 from app.modules.runtime.gateways import (
     DefinitionRefNotFound,
     ExecutionPath,
+    NoAssignment,
+    ParticipantNotFound,
     PathActivity,
     TaskContent,
     TaskVariantContent,
     TaskVariantNotFound,
 )
-from app.modules.runtime.models import ActivityProgress
+from app.modules.runtime.models import ActivityProgress, Participation
 from app.modules.runtime.router import get_release_scope
 from app.modules.runtime.service import RuntimeService
 from tests.fakes.experiments import FakeExperiments
@@ -209,6 +211,30 @@ def test_content_failure_starts_nothing_and_retry_starts_normally(
     del experiments.raise_on["get_task_variant_content"]
     assert _start(client, flow).status_code == 200
     assert _states(session) == ["in_progress", "not_started", "not_started"]
+
+
+def test_participant_not_found_at_the_lock_is_session_unavailable(
+    client, session, flow, participants
+):
+    secret = f"participant {flow.participant_id} missing in participants table"
+    participants.raise_on["lock_assignment"] = ParticipantNotFound(secret)
+    response = _start(client, flow)
+    assert response.status_code == 503
+    assert response.json() == {"detail": {"code": "session_unavailable"}}
+    assert secret not in response.text
+    assert "ParticipantNotFound" not in response.text
+    assert str(flow.participant_id) not in response.text
+    assert _rows(session) == []
+    assert session.scalar(select(func.count()).select_from(Participation)) == 0
+
+
+def test_no_assignment_at_the_lock_stays_no_path_assigned(client, session, flow, participants):
+    participants.raise_on["lock_assignment"] = NoAssignment()
+    response = _start(client, flow)
+    assert response.status_code == 409
+    assert response.json() == {"detail": {"code": "no_path_assigned"}}
+    assert _rows(session) == []
+    assert session.scalar(select(func.count()).select_from(Participation)) == 0
 
 
 @pytest.mark.parametrize(

@@ -1,27 +1,33 @@
 """Runtime participant flow and the public cross-module functions."""
 
 import logging
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
-from app.core.ids import EntityId
+from app.core.ids import EntityId, new_id
 from app.modules.runtime.gateways import (
     ExecutionPath,
     ExperimentsGateway,
     LockedAssignment,
     NoAssignment,
-    ParticipantNotFound,
     ParticipantsGateway,
 )
-from app.modules.runtime.models import ActivityProgress, Participation
+from app.modules.runtime.idempotency import (
+    SubmissionOutcome,
+    classify_submission,
+    content_sha256,
+)
+from app.modules.runtime.models import ActivityProgress, Participation, Submission
 from app.modules.runtime.schemas import (
     ActivityPayload,
     EntryResponse,
     SessionStage,
     SessionState,
+    SubmissionConfirmation,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,6 +58,19 @@ class ActivityNotOnPath(Exception):
 
 class ContentUnavailable(Exception):
     """The task content could not be delivered. Nothing was started or changed (HTTP 503)."""
+
+
+class IdempotencyKeyReuse(Exception):
+    """The key of the confirmed submission was reused with different text (HTTP 409)."""
+
+
+class AlreadySubmitted(Exception):
+    """The activity already has a confirmed submission under another key (HTTP 409)."""
+
+
+class SubmissionOutcomeUnknown(Exception):
+    """The confirmation failed before or at its commit. Whether it persisted is not claimed
+    (HTTP 503); a retry with the same key and text is classified under the row lock."""
 
 
 # Runtime's own presentation mapping: a capability check, not business validation.
@@ -134,10 +153,11 @@ class RuntimeService:
             return existing
         try:
             locked = self.participants.lock_assignment(participant_id)
-        except (NoAssignment, ParticipantNotFound):
+        except NoAssignment:
             raise
         except Exception as exc:
-            # The outcome is unknown: the lock may or may not have committed.
+            # The outcome is unknown: the lock may or may not have committed. This includes
+            # `ParticipantNotFound`, which the design maps to 503 like any other lock failure.
             raise StartUnavailable from exc
         path = self._load_path(locked)
         try:
@@ -227,7 +247,8 @@ class RuntimeService:
             total=total,
             instructions=content.instructions,
             scenario=content.scenario,
-            content=content.content,
+            # Providers return their own typed content model, so it is passed as plain data.
+            content=content.content.model_dump(exclude_none=True),  # type: ignore[arg-type]
             **condition,
         )
         self.db.commit()
@@ -277,3 +298,160 @@ class RuntimeService:
             )
         self.db.commit()
         return participation
+
+    def submit(
+        self,
+        participant_id: EntityId,
+        activity_id: EntityId,
+        idempotency_key: EntityId,
+        raw_output: str,
+        received_at: datetime,
+    ) -> SubmissionConfirmation:
+        """Submit sequence steps 2 to 4 and 8: check the path, lock the activity and classify.
+
+        `received_at` is the end-boundary candidate captured by the route before anything
+        else (PA-8). A request that classifies as a confirmation is confirmed by `_confirm` in
+        one transaction under the row lock, and a failure there is reported as an unknown
+        outcome. A replay returns the original confirmation. Every other outcome writes nothing.
+        """
+        request_hash = content_sha256(raw_output)
+        participation = self._participation(participant_id)
+        row_id = None
+        if participation is not None:
+            row_id = self.db.scalar(
+                select(ActivityProgress.id).where(
+                    ActivityProgress.participation_id == participation.id,
+                    ActivityProgress.activity_id == activity_id,
+                )
+            )
+        if row_id is None:
+            raise ActivityNotOnPath
+        # End the read snapshot before waiting on the row lock (step 3).
+        self.db.commit()
+        row = self.db.scalar(
+            select(ActivityProgress)
+            .where(ActivityProgress.id == row_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        assert row is not None
+        stored = self.db.scalar(select(Submission).where(Submission.activity_progress_id == row.id))
+        outcome = classify_submission(
+            row.state,
+            stored.idempotency_key if stored else None,
+            stored.content_sha256 if stored else None,
+            idempotency_key,
+            request_hash,
+        )
+        if outcome is SubmissionOutcome.CONFIRM:
+            return self._confirm(row, idempotency_key, request_hash, raw_output, received_at)
+        confirmation = None
+        if outcome is SubmissionOutcome.REPLAY:
+            assert stored is not None
+            confirmation = SubmissionConfirmation(
+                submission_id=stored.submission_id, activity_id=row.activity_id
+            )
+        # Nothing is written, so the lock is released at once.
+        self.db.rollback()
+        if confirmation is not None:
+            return confirmation
+        if outcome is SubmissionOutcome.KEY_REUSE:
+            raise IdempotencyKeyReuse
+        if outcome is SubmissionOutcome.ALREADY_SUBMITTED:
+            raise AlreadySubmitted
+        if outcome in (SubmissionOutcome.NOT_CURRENT, SubmissionOutcome.CLOSED):
+            raise ActivityChanged(self.session_state(participant_id))
+        raise AssertionError(f"unhandled submission outcome {outcome}")
+
+    def _confirm(
+        self,
+        row: ActivityProgress,
+        idempotency_key: EntityId,
+        request_hash: str,
+        raw_output: str,
+        received_at: datetime,
+    ) -> SubmissionConfirmation:
+        """Submit sequence step 4: one transaction under the activity row lock, committed once.
+
+        Any failure up to and including the commit rolls back and is reported as unknown. The
+        verified `submission_not_confirmed` result is added by Task 5.1, so until then no
+        message claims that nothing was saved.
+        """
+        submission_id = new_id()
+        activity_id = row.activity_id
+        try:
+            # The participant identity comes from this locked row, never from the request.
+            participation = self.db.scalar(
+                select(Participation)
+                .where(Participation.id == row.participation_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            assert participation is not None
+            self._insert_submission(
+                submission_id,
+                participation,
+                row,
+                idempotency_key,
+                request_hash,
+                raw_output,
+                received_at,
+            )
+            self._complete_activity(row, received_at)
+            self._finish_session_if_last(participation, row)
+            self.db.commit()
+        except Exception as exc:
+            # Logged by class only: the failure text may carry research content.
+            logger.error("submission confirmation failed: %s", type(exc).__name__)
+            try:
+                self.db.rollback()
+            except Exception:
+                logger.error("rollback after failed confirmation also failed")
+            raise SubmissionOutcomeUnknown from None
+        return SubmissionConfirmation(submission_id=submission_id, activity_id=activity_id)
+
+    def _insert_submission(
+        self,
+        submission_id: EntityId,
+        participation: Participation,
+        row: ActivityProgress,
+        idempotency_key: EntityId,
+        request_hash: str,
+        raw_output: str,
+        received_at: datetime,
+    ) -> None:
+        self.db.add(
+            Submission(
+                submission_id=submission_id,
+                activity_progress_id=row.id,
+                participant_id=participation.participant_id,
+                activity_id=row.activity_id,
+                raw_output=raw_output,
+                submitted_at=received_at,
+                idempotency_key=idempotency_key,
+                content_sha256=request_hash,
+            )
+        )
+        self.db.flush()
+
+    def _complete_activity(self, row: ActivityProgress, received_at: datetime) -> None:
+        assert row.started_at is not None
+        row.state = "completed"
+        row.ended_at = received_at
+        # Whole milliseconds from the first start, so AI waiting time and any earlier failed
+        # interval are included.
+        row.duration_ms = (received_at - row.started_at) // timedelta(milliseconds=1)
+        self.db.flush()
+
+    def _finish_session_if_last(self, participation: Participation, row: ActivityProgress) -> None:
+        remaining = self.db.scalar(
+            select(func.count())
+            .select_from(ActivityProgress)
+            .where(
+                ActivityProgress.participation_id == participation.id,
+                ActivityProgress.id != row.id,
+                ActivityProgress.state != "completed",
+            )
+        )
+        if remaining == 0:
+            participation.session_finished_at = self.clock.now()

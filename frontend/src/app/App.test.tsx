@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -10,8 +11,8 @@ function renderAt(path: string): string {
 }
 
 describe('App role routing', () => {
-  it('renders the participant area', () => {
-    expect(renderAt('/participant')).toContain('אזור המשתתף');
+  it('renders the participant entry page in the participant area', () => {
+    expect(renderAt('/participant')).toContain('כניסה למחקר');
   });
 
   it('renders the researcher area', () => {

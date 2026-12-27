@@ -53,6 +53,22 @@ class CreationNotConfirmed(ParticipantsError):
     """The creation commit was lost or unanswered. No record or code may be asserted."""
 
 
+class UnknownParticipantCode(Exception):
+    """No participant has this code, or the code is malformed. It never says which."""
+
+
+class NoAssignment(Exception):
+    """The participant exists and has no assigned path. Not a researcher error."""
+
+
+class LockNotSaved(Exception):
+    """Confirmed rollback of the lock transaction. Nothing was stored by this attempt."""
+
+
+class LockNotConfirmed(Exception):
+    """The lock commit was lost or unanswered. No values are returned; a retry is idempotent."""
+
+
 class InvalidCredential(Exception):
     """The credential is not valid. It never says which check failed. Not a researcher error."""
 

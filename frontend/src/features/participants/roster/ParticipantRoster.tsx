@@ -60,72 +60,72 @@ export function ParticipantRoster({
       onClose={() => setDialogParticipantId(null)}
     />
   ) : null;
-  if (participants.length === 0) {
-    return (
-      <>
+  // One return with the dialog as its last child, so it keeps its position in the tree (and its
+  // state) whether or not the filter leaves rows.
+  return (
+    <>
+      {participants.length === 0 ? (
         <Typography>
           {hasParticipants
             ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
             : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
         </Typography>
-        {dialog}
-      </>
-    );
-  }
-  return (
-    <>
-      <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="רשימת המשתתפים">
-          <TableHead>
-            <TableRow>
-              <TableCell>קוד</TableCell>
-              <TableCell>סטטוס</TableCell>
-              <TableCell>מסלול</TableCell>
-              <TableCell>נוצר ב</TableCell>
-              <TableCell>פעולות</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {participants.map((participant) => {
-              const locked = participant.status === 'locked';
-              return (
-                <TableRow key={participant.participant_id}>
-                  <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
-                    {participant.code}
-                  </TableCell>
-                  <TableCell>
-                    <StatusChip status={participant.status} />
-                  </TableCell>
-                  <TableCell>
-                    {participant.assigned_path_id
-                      ? (pathNames.get(participant.assigned_path_id) ?? 'מסלול לא ידוע')
-                      : 'ללא מסלול'}
-                  </TableCell>
-                  <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
-                  <TableCell>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      disabled={locked}
-                      onClick={() => setDialogParticipantId(participant.participant_id)}
-                    >
-                      {participant.assigned_path_id ? reassignButtonLabel : assignButtonLabel}
-                    </Button>
-                    {locked ? (
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        {lockedRowText}
-                      </Typography>
-                    ) : null}
-                  </TableCell>
+      ) : (
+        <>
+          <TableContainer component={Paper} variant="outlined">
+            <Table aria-label="רשימת המשתתפים">
+              <TableHead>
+                <TableRow>
+                  <TableCell>קוד</TableCell>
+                  <TableCell>סטטוס</TableCell>
+                  <TableCell>מסלול</TableCell>
+                  <TableCell>נוצר ב</TableCell>
+                  <TableCell>פעולות</TableCell>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <Typography variant="body2" sx={{ mt: 2 }}>
-        {lockNote}
-      </Typography>
+              </TableHead>
+              <TableBody>
+                {participants.map((participant) => {
+                  const locked = participant.status === 'locked';
+                  return (
+                    <TableRow key={participant.participant_id}>
+                      <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
+                        {participant.code}
+                      </TableCell>
+                      <TableCell>
+                        <StatusChip status={participant.status} />
+                      </TableCell>
+                      <TableCell>
+                        {participant.assigned_path_id
+                          ? (pathNames.get(participant.assigned_path_id) ?? 'מסלול לא ידוע')
+                          : 'ללא מסלול'}
+                      </TableCell>
+                      <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          disabled={locked}
+                          onClick={() => setDialogParticipantId(participant.participant_id)}
+                        >
+                          {participant.assigned_path_id ? reassignButtonLabel : assignButtonLabel}
+                        </Button>
+                        {locked ? (
+                          <Typography variant="body2" sx={{ mt: 1 }}>
+                            {lockedRowText}
+                          </Typography>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Typography variant="body2" sx={{ mt: 2 }}>
+            {lockNote}
+          </Typography>
+        </>
+      )}
       {dialog}
     </>
   );

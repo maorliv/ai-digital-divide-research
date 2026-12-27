@@ -28,6 +28,7 @@ from app.modules.runtime.schemas import (
     SessionStage,
     SessionState,
     SubmissionConfirmation,
+    SubmissionRecord,
 )
 
 logger = logging.getLogger(__name__)
@@ -455,3 +456,47 @@ class RuntimeService:
         )
         if remaining == 0:
             participation.session_finished_at = self.clock.now()
+
+
+# Public cross-module functions (design, Cross-module service functions). Each takes the
+# caller's `Session` first and never commits, rolls back or closes it.
+
+
+def list_submissions(
+    db: Session,
+    experiment_id: EntityId | None = None,
+    participant_id: EntityId | None = None,
+) -> list[SubmissionRecord]:
+    """Confirmed submissions for `monitoring` (`runtime-results-access.md`), read-only.
+
+    A `submission` row exists only for a confirmed submission, so partial output and
+    non-confirmed states never appear. An empty list also stands for ids Runtime does not
+    hold; the caller verifies existence through the owner module.
+    """
+    query = (
+        select(Submission, ActivityProgress, Participation)
+        .join(ActivityProgress, ActivityProgress.id == Submission.activity_progress_id)
+        .join(Participation, Participation.id == ActivityProgress.participation_id)
+        .order_by(Submission.submitted_at, Submission.submission_id)
+    )
+    if experiment_id is not None:
+        query = query.where(Participation.experiment_id == experiment_id)
+    if participant_id is not None:
+        query = query.where(Submission.participant_id == participant_id)
+    return [
+        SubmissionRecord(
+            experiment_id=participation.experiment_id,
+            path_id=participation.path_id,
+            definition_ref=participation.definition_ref,
+            task_variant_id=row.task_variant_id,
+            condition_id=row.condition_id,
+            participant_id=submission.participant_id,
+            activity_id=submission.activity_id,
+            submission_id=submission.submission_id,
+            submitted_at=submission.submitted_at,
+            # Stored at confirmation and never recomputed here.
+            duration_ms=row.duration_ms,
+            raw_output=submission.raw_output,
+        )
+        for submission, row, participation in db.execute(query)
+    ]

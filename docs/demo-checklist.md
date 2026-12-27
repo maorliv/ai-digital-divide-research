@@ -26,4 +26,20 @@ Same status values as above. None of these checks was run in a browser.
 | Contrast of the status chips | Measure text and icon of each chip against its background. Target 4.5:1 for text and 3:1 for the icon. | Not verified |
 | No locked participant described as started | Read every text of a locked row, the filter and the lock note. None says the participant started or is in progress. | Not verified |
 
+## Spec 03, Runtime: participant interface (Batch 7)
+
+Same status values as above. None of these checks was run in a browser. Vitest covers the key helper, the stale-response guard, the message mapping and the finished and blocked stages under jsdom only.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Keyboard-only pass | On `/participant`, enter a code, start, write an answer and submit using only the keyboard. Every control is reachable and operable and shows a visible focus indicator. | Not verified |
+| Screen-reader pass | The headings, the answer field label, the progress indicator during a request and the saved, not-confirmed and not-known messages are announced. | Not verified |
+| 200 percent zoom | At 200 percent zoom the entry, activity, finished and blocked screens show all content and keep all functions. | Not verified |
+| Contrast | Measure task text, messages, the answer field outline, the focus indicator and the buttons. Target 4.5:1 for text and 3:1 for essential indicators. | Not verified |
+| Refresh during an activity | Refresh the tab while an activity is in progress. The same activity returns with an empty editor and is resumed, not restarted. A refresh before pressing continue shows the continue button and starts nothing. | Not verified |
+| Retry after a failed submission | Stop the backend during a submit, then restart it and press submit again. The not-known message is shown, the retry stays available and the retry is confirmed once with the same key. | Not verified |
+| Double click on submit and continue | A double click sends one request and shows one result. | Not verified |
+| Stale second tab | Open the same participant in a second tab and submit there. Submitting or continuing in the first tab shows the current state and never claims the first tab's text was saved. | Not verified |
+| No AI element in Minimum V1 | No activity shows a chat, an AI label or any AI-related element in any condition. | Not verified |
+
 No accessibility compliance is claimed.

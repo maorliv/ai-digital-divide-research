@@ -91,7 +91,9 @@ class ActivityProgress(Base):
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
-    # Provisional placeholder for the latest retained text only (design PA-10).
+    # Provisional placeholder for the latest retained text only (design PA-10). It is not
+    # claimed to meet the retention obligation, which is not narrowed to the latest version;
+    # the storage form depends on A6. Written only by `RuntimeService.retain_output`.
     partial_output: Mapped[str | None] = mapped_column(Text)
     partial_output_received_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 

@@ -21,7 +21,7 @@ from app.modules.runtime.idempotency import (
     classify_submission,
     content_sha256,
 )
-from app.modules.runtime.lifecycle import transition
+from app.modules.runtime.lifecycle import NON_COMPLETED_TERMINAL_STATES, transition
 from app.modules.runtime.models import (
     ActivityProgress,
     Participation,
@@ -83,6 +83,16 @@ class SubmissionOutcomeUnknown(Exception):
 class SubmissionNotConfirmed(Exception):
     """Definitively not confirmed: after a successful rollback, or after a verification that
     held the activity row lock and found nothing (HTTP 503, retry allowed)."""
+
+
+class ActivityClosed(Exception):
+    """A submission for an activity in a non-completed terminal state (HTTP 409, A5). Nothing
+    was confirmed and the state is unchanged. `output_retained` is true only after the write
+    of the received text succeeded (7.13)."""
+
+    def __init__(self, output_retained: bool) -> None:
+        super().__init__("activity_closed")
+        self.output_retained = output_retained
 
 
 # Runtime's own presentation mapping: a capability check, not business validation.
@@ -374,9 +384,46 @@ class RuntimeService:
             raise IdempotencyKeyReuse
         if outcome is SubmissionOutcome.ALREADY_SUBMITTED:
             raise AlreadySubmitted
-        if outcome in (SubmissionOutcome.NOT_CURRENT, SubmissionOutcome.CLOSED):
+        if outcome is SubmissionOutcome.CLOSED:
+            # Rejected first; the retention attempt cannot turn into a confirmation (7.17).
+            raise ActivityClosed(self.retain_output(row_id, raw_output, received_at))
+        if outcome is SubmissionOutcome.NOT_CURRENT:
             raise ActivityChanged(self.session_state(participant_id))
         raise AssertionError(f"unhandled submission outcome {outcome}")
+
+    def retain_output(self, row_id: EntityId, raw_output: str, received_at: datetime) -> bool:
+        """Retain output received for an activity that ended `timed_out`, `incomplete` or
+        `failed` (7.6, 7.12, 7.13, 7.18, 7.19), in its own transaction under the row lock.
+
+        The text goes to the activity's `partial_output` columns, separate from confirmed
+        submissions. It never creates a submission, never changes the state and, because only
+        a non-completed terminal activity is written, never touches an activity that has a
+        confirmed submission. The columns are a provisional placeholder that keeps only the
+        latest text (PA-10). That is not claimed to satisfy the retention obligation, which
+        `runtime-results-access.md` does not narrow to the latest version (A6). Returns True
+        only after the write committed; a failure is logged without research content.
+        """
+        try:
+            row = self.db.scalar(
+                select(ActivityProgress)
+                .where(ActivityProgress.id == row_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if row is None or row.state not in NON_COMPLETED_TERMINAL_STATES:
+                self.db.rollback()
+                return False
+            row.partial_output = raw_output
+            row.partial_output_received_at = received_at
+            self.db.commit()
+        except Exception as exc:
+            logger.error("retained output not written: %s", type(exc).__name__)
+            try:
+                self.db.rollback()
+            except Exception:
+                logger.error("rollback after failed retained output write failed")
+            return False
+        return True
 
     def _confirm(
         self,

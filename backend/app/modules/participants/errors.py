@@ -53,6 +53,10 @@ class CreationNotConfirmed(ParticipantsError):
     """The creation commit was lost or unanswered. No record or code may be asserted."""
 
 
+class InvalidCredential(Exception):
+    """The credential is not valid. It never says which check failed. Not a researcher error."""
+
+
 @dataclass(frozen=True)
 class HttpMapping:
     status: HTTPStatus

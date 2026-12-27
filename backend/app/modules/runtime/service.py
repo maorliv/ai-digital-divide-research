@@ -1,5 +1,7 @@
 """Runtime participant flow and the public cross-module functions."""
 
+import contextlib
+import importlib
 import logging
 from datetime import datetime, timedelta
 
@@ -25,6 +27,9 @@ from app.modules.runtime.models import ActivityProgress, Participation, Submissi
 from app.modules.runtime.schemas import (
     ActivityPayload,
     EntryResponse,
+    Measurement,
+    Progress,
+    ProgressActivity,
     SessionStage,
     SessionState,
     SubmissionConfirmation,
@@ -500,3 +505,76 @@ def list_submissions(
         )
         for submission, row, participation in db.execute(query)
     ]
+
+
+def get_progress(
+    db: Session,
+    participant_id: EntityId,
+    participants: ParticipantsGateway | None = None,
+) -> Progress:
+    """Started activities and the finish value for `monitoring` (`runtime-results-access.md`),
+    read-only. Provisional shape of B1, B2 and B8, pending joint approval (XD-4).
+
+    The known-participant check runs before any Runtime table is read. An assignment or
+    `NoAssignment` means known, `ParticipantNotFound` and any technical failure propagate, so a
+    failed check is never an empty result. Interruption records are never read.
+    """
+    gateway = participants if participants is not None else _participants_provider()
+    with contextlib.suppress(NoAssignment):
+        gateway.get_assignment(db, participant_id)
+    participation = db.scalar(
+        select(Participation).where(Participation.participant_id == participant_id)
+    )
+    if participation is None:
+        return Progress(participant_id=participant_id, activities=())
+    # Not-started rows are a plan copy, never experienced configuration (B8).
+    rows = db.scalars(
+        select(ActivityProgress)
+        .where(
+            ActivityProgress.participation_id == participation.id,
+            ActivityProgress.state != "not_started",
+        )
+        .order_by(ActivityProgress.position)
+    )
+    return Progress(
+        participant_id=participant_id,
+        activities=tuple(_progress_activity(participation, row) for row in rows),
+        session_finished_at=participation.session_finished_at,
+    )
+
+
+def _participants_provider() -> ParticipantsGateway:
+    # Resolved at call time, like the router's dependency, because `router` imports this module.
+    return importlib.import_module("app.modules.participants.service")  # type: ignore[return-value]
+
+
+def _progress_activity(participation: Participation, row: ActivityProgress) -> ProgressActivity:
+    """One started row with the measurement indicator derived at read time (B2)."""
+    assert row.started_at is not None
+    ended_at, duration_ms = row.ended_at, row.duration_ms
+    if row.state == "in_progress":
+        measurement = Measurement(status="in_progress")
+        ended_at = duration_ms = None
+    elif ended_at is not None and duration_ms is not None:
+        # Stored values are returned as they are, so a zero duration stays a value.
+        measurement = Measurement(status="measured")
+    else:
+        # The end was not determined reliably, so neither end value is reported. V1 stores no
+        # documented cause, so none is given.
+        measurement = Measurement(status="unavailable")
+        ended_at = duration_ms = None
+    return ProgressActivity(
+        activity_id=row.activity_id,
+        position=row.position,
+        experiment_id=participation.experiment_id,
+        path_id=participation.path_id,
+        definition_ref=participation.definition_ref,
+        task_variant_id=row.task_variant_id,
+        condition_id=row.condition_id,
+        state=row.state,  # type: ignore[arg-type]
+        started_at=row.started_at,
+        ended_at=ended_at,
+        duration_ms=duration_ms,
+        measurement=measurement,
+        partial_output=row.partial_output,
+    )

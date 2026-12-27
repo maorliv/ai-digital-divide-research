@@ -51,13 +51,25 @@ export function ParticipantRoster({
   hasParticipants: boolean;
 }) {
   const [dialogParticipantId, setDialogParticipantId] = useState<string | null>(null);
+  // The dialog is rendered in every branch: a filter that hides all rows must not close it.
+  const dialog = dialogParticipantId ? (
+    <AssignmentDialog
+      experimentId={experimentId}
+      participantId={dialogParticipantId}
+      participants={allParticipants}
+      onClose={() => setDialogParticipantId(null)}
+    />
+  ) : null;
   if (participants.length === 0) {
     return (
-      <Typography>
-        {hasParticipants
-          ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
-          : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
-      </Typography>
+      <>
+        <Typography>
+          {hasParticipants
+            ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
+            : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
+        </Typography>
+        {dialog}
+      </>
     );
   }
   return (
@@ -114,14 +126,7 @@ export function ParticipantRoster({
       <Typography variant="body2" sx={{ mt: 2 }}>
         {lockNote}
       </Typography>
-      {dialogParticipantId ? (
-        <AssignmentDialog
-          experimentId={experimentId}
-          participantId={dialogParticipantId}
-          participants={allParticipants}
-          onClose={() => setDialogParticipantId(null)}
-        />
-      ) : null}
+      {dialog}
     </>
   );
 }

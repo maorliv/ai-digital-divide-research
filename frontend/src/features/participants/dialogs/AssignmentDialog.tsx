@@ -54,9 +54,18 @@ export function AssignmentDialog({
   onClose: () => void;
 }) {
   const participant = participants.find((entry) => entry.participant_id === participantId);
-  // Fixed when the dialog opens. A refreshed roster never changes it, so a retry after an
-  // unknown outcome keeps the original expected state (criterion 6.12).
-  const [expectedPathId] = useState<string | null>(participant?.assigned_path_id ?? null);
+  // Fixed when the dialog opens. A refreshed roster does not change it, so a retry after an
+  // unknown outcome keeps the original expected state (criterion 6.12). Only ASSIGNMENT_CHANGED
+  // replaces it, with the path the refreshed roster shows.
+  const [expectedPathId, setExpectedPathId] = useState<string | null>(
+    participant?.assigned_path_id ?? null,
+  );
+  // The roster the failed request was sent against. Once the prop differs, the refresh arrived.
+  const [staleRoster, setStaleRoster] = useState<readonly ParticipantState[] | null>(null);
+  if (staleRoster !== null && participants !== staleRoster) {
+    setStaleRoster(null);
+    setExpectedPathId(participant?.assigned_path_id ?? null);
+  }
   const { state, reload } = useAssignmentPreview(experimentId);
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('choose');
@@ -69,6 +78,7 @@ export function AssignmentDialog({
   const showWarning = step === 'warning' && preview !== null && !preview.frozen && !!selectedChoice;
 
   async function perform(request: () => Promise<unknown>): Promise<void> {
+    const rosterAtRequest = participants;
     setOutcomeUnknown(false);
     let failure: unknown = null;
     const ok = await action.run(async () => {
@@ -91,6 +101,12 @@ export function AssignmentDialog({
     } else if (code !== null && confirmationRejectionCodes.has(code)) {
       // The refreshed warning needs a new confirmation. A frozen preview shows no warning.
       setStep('warning');
+      reload();
+    } else if (code === 'ASSIGNMENT_CHANGED') {
+      // Another writer changed the participant. Show the observed path as current and expect it.
+      setSelected(null);
+      setStep('choose');
+      setStaleRoster(rosterAtRequest);
       reload();
     } else if (code === 'ASSIGNMENT_NOT_CONFIRMED') {
       setOutcomeUnknown(true);

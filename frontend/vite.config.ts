@@ -9,5 +9,9 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
+    // Generous limits: the suite runs slower under load (parallel workers, CI), which made
+    // async queries and whole tests time out without any behavior change.
+    testTimeout: 30_000,
+    setupFiles: ['src/test/setup.ts'],
   },
 });

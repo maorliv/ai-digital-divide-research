@@ -220,6 +220,26 @@ describe('rejections', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('adopts the observed path after ASSIGNMENT_CHANGED and retries with it as expected state', async () => {
+    vi.mocked(api.assignPath).mockRejectedValueOnce(rejection('ASSIGNMENT_CHANGED'));
+    renderDialog(person(null));
+    await choose('מסלול ראשון');
+    press(continueLabel);
+    press(freezeWarningConfirmLabel);
+    expect(await screen.findByText(participantCodeMessages.ASSIGNMENT_CHANGED!)).toBeTruthy();
+    // The roster refresh shows that another writer assigned p3.
+    act(() => hooks.setRoster([person('p3')]));
+    expect(await screen.findByRole('button', { name: unassignButtonLabel })).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: continueLabel }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    await choose('מסלול ראשון');
+    press(continueLabel);
+    press(freezeWarningConfirmLabel);
+    await waitFor(() => expect(api.assignPath).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.assignPath).mock.calls[1]![1].expected_path_id).toBe('p3');
+  });
+
   it('sends no assignment while the preview is busy', async () => {
     vi.mocked(api.readAssignmentPreview).mockRejectedValue(rejection('EXPERIMENT_BUSY'));
     renderDialog(person(null));

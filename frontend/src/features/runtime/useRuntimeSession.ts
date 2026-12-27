@@ -41,6 +41,11 @@ export interface RuntimeSession extends View {
   start: () => void;
   /** Call after a confirmed submission: discards older responses and reads the session. */
   confirmSubmission: () => void;
+  /**
+   * Call after a submission was refused because the server state moved on. Applies the session
+   * state of an `activity_changed`, handles a refused credential, and otherwise reads the session.
+   */
+  resync: (error: unknown) => void;
 }
 
 /**
@@ -202,11 +207,25 @@ export function useRuntimeSession(): RuntimeSession {
     readAndApplySession();
   }, [readAndApplySession]);
 
+  const resync = useCallback(
+    (error: unknown) => {
+      if (changedSession(error) === null && !isInvalidCredential(error)) {
+        confirmSubmission();
+        return;
+      }
+      generation.current += 1;
+      startGeneration.current = null;
+      setStarting(false);
+      applyFailure(error);
+    },
+    [applyFailure, confirmSubmission],
+  );
+
   useEffect(() => {
     if (readCredential() !== null) {
       readAndApplySession();
     }
   }, [readAndApplySession]);
 
-  return { ...view, reading, starting, applyEntry, start, confirmSubmission };
+  return { ...view, reading, starting, applyEntry, start, confirmSubmission, resync };
 }

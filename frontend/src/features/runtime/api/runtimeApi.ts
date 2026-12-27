@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 export type SessionState = Schemas['SessionState'];
 export type ActivityPayload = Schemas['ActivityPayload'];
 export type EntryResponse = Schemas['EntryResponse'];
+export type SubmissionConfirmation = Schemas['SubmissionConfirmation'];
 
 /** The code travels only in the request body. */
 export function enter(participantCode: string): Promise<EntryResponse> {
@@ -21,6 +22,19 @@ export function startCurrent(expectedActivityId: string | null): Promise<Activit
   const body: Schemas['StartRequest'] =
     expectedActivityId === null ? {} : { expected_activity_id: expectedActivityId };
   return apiRequest('POST', '/runtime/activities/current/start', { body });
+}
+
+/** The key travels only in the `Idempotency-Key` header; the answer only in the body. */
+export function submitAnswer(
+  activityId: string,
+  idempotencyKey: string,
+  rawOutput: string,
+): Promise<SubmissionConfirmation> {
+  const body: Schemas['SubmissionRequest'] = { raw_output: rawOutput };
+  return apiRequest('POST', `/runtime/activities/${encodeURIComponent(activityId)}/submission`, {
+    body,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
 }
 
 /** The session state carried by a 409 `activity_changed`, else null. */

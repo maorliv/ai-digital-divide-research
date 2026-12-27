@@ -10,6 +10,8 @@ export interface RequestOptions {
   body?: unknown;
   /** Query parameters; undefined values are left out. */
   query?: Record<string, string | number | boolean | undefined>;
+  /** Extra request headers, for example `Idempotency-Key`. The bearer header is set here. */
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }
 
@@ -23,7 +25,7 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({ ...options.headers, Accept: 'application/json' });
   if (options.body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }

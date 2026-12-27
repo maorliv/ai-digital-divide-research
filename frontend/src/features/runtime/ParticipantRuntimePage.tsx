@@ -58,6 +58,9 @@ export function ParticipantRuntimePage() {
         <EntryPage
           onEntered={(entered) => {
             setNotice(null);
+            // After a refused credential the session may still be on the left activity, which
+            // must become editable again.
+            setLeftActivityId(null);
             runtime.applyEntry(entered);
           }}
         />

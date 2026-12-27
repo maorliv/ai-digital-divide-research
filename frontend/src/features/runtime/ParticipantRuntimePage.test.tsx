@@ -110,6 +110,41 @@ describe('ParticipantRuntimePage finished and blocked stages', () => {
     expect(screen.queryByText(finishedMessage)).toBeNull();
   });
 
+  it('shows the editor of the activity again after a refused credential and re-entry', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/runtime/session')) {
+          return Promise.resolve(jsonResponse(200, lastInProgress));
+        }
+        if (url.endsWith('/runtime/activities/current/start')) {
+          return Promise.resolve(jsonResponse(200, lastPayload));
+        }
+        if (url.endsWith('/submission')) {
+          return Promise.resolve(jsonResponse(401, { detail: { code: 'invalid_credential' } }));
+        }
+        if (url.endsWith('/runtime/entry')) {
+          return Promise.resolve(
+            jsonResponse(200, { credential: 'renewed', session: lastInProgress }),
+          );
+        }
+        return Promise.reject(new TypeError('unexpected request'));
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(INSTRUCTIONS)).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'התשובה שלך' }), {
+      target: { value: 'תשובה' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'הגשה' }));
+    fireEvent.change(await screen.findByLabelText(/קוד משתתף/), { target: { value: 'P-1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'כניסה' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'המשך' }));
+    expect(await screen.findByRole('textbox', { name: 'התשובה שלך' })).toBeTruthy();
+    expect(screen.getByText(INSTRUCTIONS)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'ניסיון חוזר' })).toBeNull();
+  });
+
   it('shows a blocked path with no content, no editor and no way to advance', async () => {
     const fetchMock = stubServer([session(stageOnly('blocked'))]);
     const { container } = renderPage();

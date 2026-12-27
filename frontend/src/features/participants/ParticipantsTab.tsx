@@ -40,7 +40,9 @@ export function ParticipantsTab() {
         </ToggleButton>
       </ToggleButtonGroup>
       <ParticipantRoster
+        experimentId={overview.experiment_id}
         participants={visible}
+        allParticipants={overview.participants}
         pathNames={pathNames}
         hasParticipants={counts.all > 0}
       />

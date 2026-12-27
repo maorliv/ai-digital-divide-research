@@ -11,9 +11,16 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { ParticipantState, ParticipantStatus } from '../api/participantsApi.ts';
-import { lockedRowText, lockNote, statusLabels } from '../messages.he.ts';
+import { AssignmentDialog } from '../dialogs/AssignmentDialog.tsx';
+import {
+  assignButtonLabel,
+  lockedRowText,
+  lockNote,
+  reassignButtonLabel,
+  statusLabels,
+} from '../messages.he.ts';
 
 const statusIcons: Record<ParticipantStatus, ReactElement> = {
   unassigned: <RadioButtonUncheckedIcon />,
@@ -29,14 +36,21 @@ export function StatusChip({ status }: { status: ParticipantStatus }) {
 }
 
 export function ParticipantRoster({
+  experimentId,
   participants,
+  allParticipants,
   pathNames,
   hasParticipants,
 }: {
+  experimentId: string;
+  /** The rows to show, after filtering. */
   participants: readonly ParticipantState[];
+  /** The whole roster, which the assignment dialog uses for counts. */
+  allParticipants: readonly ParticipantState[];
   pathNames: ReadonlyMap<string, string>;
   hasParticipants: boolean;
 }) {
+  const [dialogParticipantId, setDialogParticipantId] = useState<string | null>(null);
   if (participants.length === 0) {
     return (
       <Typography>
@@ -77,9 +91,13 @@ export function ParticipantRoster({
                   </TableCell>
                   <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
                   <TableCell>
-                    {/* The assignment dialogs belong to S02-B06 and S02-B07. */}
-                    <Button variant="outlined" size="small" disabled>
-                      שינוי שיוך
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={locked}
+                      onClick={() => setDialogParticipantId(participant.participant_id)}
+                    >
+                      {participant.assigned_path_id ? reassignButtonLabel : assignButtonLabel}
                     </Button>
                     {locked ? (
                       <Typography variant="body2" sx={{ mt: 1 }}>
@@ -96,6 +114,14 @@ export function ParticipantRoster({
       <Typography variant="body2" sx={{ mt: 2 }}>
         {lockNote}
       </Typography>
+      {dialogParticipantId ? (
+        <AssignmentDialog
+          experimentId={experimentId}
+          participantId={dialogParticipantId}
+          participants={allParticipants}
+          onClose={() => setDialogParticipantId(null)}
+        />
+      ) : null}
     </>
   );
 }

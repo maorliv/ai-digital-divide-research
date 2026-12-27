@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/index.ts';
 import { reasonMessages } from '../../../shared/messages/reasonMessages.he.ts';
@@ -7,6 +8,7 @@ import * as api from '../api/participantsApi.ts';
 import type { AssignmentPreview, ParticipantState } from '../api/participantsApi.ts';
 import { busyPreviewMessage, currentPathLabel, retryLabel } from '../messages.he.ts';
 import { PathChoicePicker } from './PathChoicePicker.tsx';
+import { useAssignmentPreview } from './useAssignmentPreview.ts';
 
 vi.mock('../api/participantsApi.ts');
 
@@ -53,10 +55,32 @@ const roster = [
   participant('e', null, 'unassigned'),
 ];
 
-function renderPicker(currentPathId: string | null = null) {
-  return render(
-    <PathChoicePicker experimentId="e1" participants={roster} currentPathId={currentPathId} />,
+function Harness({
+  currentPathId,
+  onSelectionChange,
+}: {
+  currentPathId: string | null;
+  onSelectionChange?: (pathId: string | null) => void;
+}) {
+  const { state, reload } = useAssignmentPreview('e1');
+  const [selected, setSelected] = useState<string | null>(null);
+  return (
+    <PathChoicePicker
+      state={state}
+      reload={reload}
+      participants={roster}
+      currentPathId={currentPathId}
+      selectedPathId={selected}
+      onSelect={(pathId) => {
+        setSelected(pathId);
+        onSelectionChange?.(pathId);
+      }}
+    />
   );
+}
+
+function renderPicker(currentPathId: string | null = null) {
+  return render(<Harness currentPathId={currentPathId} />);
 }
 
 beforeEach(() => {
@@ -134,14 +158,7 @@ describe('PathChoicePicker', () => {
 
   it('selects an assignable path and reports it', async () => {
     const onSelectionChange = vi.fn();
-    render(
-      <PathChoicePicker
-        experimentId="e1"
-        participants={roster}
-        currentPathId={null}
-        onSelectionChange={onSelectionChange}
-      />,
-    );
+    render(<Harness currentPathId={null} onSelectionChange={onSelectionChange} />);
     fireEvent.click((await screen.findAllByRole('radio'))[0]!);
     expect((screen.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     expect(onSelectionChange).toHaveBeenCalledWith('p1');

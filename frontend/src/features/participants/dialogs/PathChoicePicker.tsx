@@ -1,6 +1,5 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import { useState } from 'react';
 import type { ParticipantState } from '../api/participantsApi.ts';
 import {
   busyPreviewMessage,
@@ -10,27 +9,27 @@ import {
 } from '../messages.he.ts';
 import { buildPathChoices } from './pathChoices.ts';
 import { PathChoiceList } from './PathChoiceList.tsx';
-import { useAssignmentPreview } from './useAssignmentPreview.ts';
+import type { PreviewState } from './useAssignmentPreview.ts';
 
 /**
- * Fetches the preview and shows the choices. While the preview is loading, busy or failed there is
+ * Shows the choices of one preview state. While the preview is loading, busy or failed there is
  * no list, no issue and no selection, so nothing can be confirmed from older data.
  */
 export function PathChoicePicker({
-  experimentId,
+  state,
+  reload,
   participants,
   currentPathId,
-  onSelectionChange,
+  selectedPathId,
+  onSelect,
 }: {
-  experimentId: string;
+  state: PreviewState;
+  reload: () => void;
   participants: readonly ParticipantState[];
   currentPathId: string | null;
-  /** Receives the selected path id, or null when nothing valid is selected. */
-  onSelectionChange?: (pathId: string | null) => void;
+  selectedPathId: string | null;
+  onSelect: (pathId: string) => void;
 }) {
-  const { state, reload } = useAssignmentPreview(experimentId);
-  const [selected, setSelected] = useState<string | null>(null);
-
   if (state.status === 'loading') {
     return <Alert severity="info">{loadingPreviewMessage}</Alert>;
   }
@@ -48,12 +47,9 @@ export function PathChoicePicker({
       </Alert>
     );
   }
-
   const choices = buildPathChoices(state.preview, participants, currentPathId);
   // A selection that the current preview no longer allows is treated as no selection.
-  const valid = choices.some((choice) => choice.pathId === selected && choice.assignable);
-  const selectedPathId = valid ? selected : null;
-
+  const valid = choices.some((choice) => choice.pathId === selectedPathId && choice.assignable);
   return (
     <>
       {choices.some((choice) => choice.assignable) ? null : (
@@ -61,11 +57,8 @@ export function PathChoicePicker({
       )}
       <PathChoiceList
         choices={choices}
-        selectedPathId={selectedPathId}
-        onSelect={(pathId) => {
-          setSelected(pathId);
-          onSelectionChange?.(pathId);
-        }}
+        selectedPathId={valid ? selectedPathId : null}
+        onSelect={onSelect}
       />
     </>
   );

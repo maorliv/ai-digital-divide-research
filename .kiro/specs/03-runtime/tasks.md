@@ -233,17 +233,17 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 10.11, 10.12, 10.13_
     - _Design: Testing Strategy, Frontend_
 
-- [ ] 8. Batch 8: Minimum V1 integration checkpoint
+- [x] 8. Batch 8: Minimum V1 integration checkpoint
   - Deliverable: the Minimum V1 end-to-end flow with the real `participants` and `experiments` modules instead of the fakes, and the evidence for the V1 verification list items that belong to Runtime.
   - Prerequisites: Batches 1 to 7 merged, including Batch 5 with Task 5.1 passed, so the complete submission flow may be accepted and shown. Spec 01, Batch 6 and Spec 02, Batch 4 merged. Shared CI jobs for tests, drift check and migration head.
   - Verification: the contract-conformance suite run against the real modules, the full backend and frontend suites, and a manual end-to-end run with synthetic data.
   - Completion: enter, lock, complete every activity with confirmed submissions, and read the results through `list_submissions` and `get_progress`, with no AI element anywhere.
   - Stop point: report and wait for approval. The developer approves this checkpoint before Full V1 starts. Peer review is mandatory (integration of shared contracts).
-  - [ ] 8.1 Replace the fakes and run the contract conformance suite
+  - [x] 8.1 Replace the fakes and run the contract conformance suite
     - Run every contract test module against the real `participants` and `experiments` and fix drift in the fakes or the contract text through the contract change process, never by bypassing a boundary. Confirm the lock-survives-path-failure and reassignment-before-lock cases against the real Spec 02 lock.
     - _Requirements: 1.4, 1.5, 1.7_
     - _Design: Testing Strategy, Contract conformance, Delivery order step 6_
-  - [ ] 8.2 Run the Minimum V1 end-to-end flow and the module checks
+  - [x] 8.2 Run the Minimum V1 end-to-end flow and the module checks
     - Run Ruff, pytest, ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check, then the written manual flow for condition enforcement, submission persistence and result visibility with the Minimum V1 setting, confirming that no chat endpoint or AI element exists. Write the Minimum V1 section of the demo checklist (enter with a code, start the first activity, refresh without resetting the start, submit with and without a simulated lost response, finish the path and read the results) and its known gaps. This task needs only Batches 1 to 7 and no Full V1 batch. Report every command and result honestly and list unrun checks as unrun.
     - _Requirements: 4.2, 10.4_
     - _Design: Minimum V1 and Full V1, Testing Strategy_

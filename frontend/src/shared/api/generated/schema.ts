@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runtime/activities/{activity_id}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Activity */
+        post: operations["submit_activity_api_v1_runtime_activities__activity_id__submission_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai-interaction/activities/{activity_id}/messages": {
         parameters: {
             query?: never;
@@ -675,6 +692,26 @@ export interface components {
         StartRequest: {
             /** Expected Activity Id */
             expected_activity_id?: string | null;
+        };
+        /** SubmissionConfirmation */
+        SubmissionConfirmation: {
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description UUID identifier
+             */
+            submission_id: string;
+            /**
+             * Activity Id
+             * Format: uuid
+             * @description UUID identifier
+             */
+            activity_id: string;
+        };
+        /** SubmissionRequest */
+        SubmissionRequest: {
+            /** Raw Output */
+            raw_output: string;
         };
         /**
          * TaskContent
@@ -1425,6 +1462,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_activity_api_v1_runtime_activities__activity_id__submission_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConfirmation"];
                 };
             };
             /** @description Validation Error */

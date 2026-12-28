@@ -66,7 +66,7 @@ These are provided once by the coordinated shared-foundation batch that the futu
 | MA-4 | One read-only `REPEATABLE READ` snapshot across providers for Monitoring's reads, with the `per_source` fallback | 1.1 | Carried by the Agreed `shared-conventions.md`, decision 9. Provider support is checked at the integration checkpoint | The fallback with its visible note |
 | XD-10, `linkage_guarantees` | Participant id, occurrence id and submission uniqueness guarantees | 2.2, 7.1 | Carried by the Agreed `ai-interaction-records-access.md` (2026-12-22) | Withholding of all records |
 | XD-9, JD-1, `pairing_guarantee` | A response directly follows its message | 7.2 | Carried by the Agreed contract. Research approval of lost failed prompts (MA-21) before real participants | No statement about a missing response |
-| MA-1 | Whether a failed progress read keeps a stale earlier state (baseline, requirement 12.7) or shows unknown with the earlier state beside it | 3.1, 4.1 | A decision by Maor before Batch 3 is authorized | The baseline behavior of 12.7 |
+| MA-1 | A failed progress read shows unknown, with the earlier state beside it (requirement 12.7) | 3.1, 4.1, 5.3 | Decided 2026-12-28 (DG-14) | - |
 | MA-3 | Reading of 12.4, 12.15, 16.8 and 16.16 for unmatched records | 2.2, 7.3 | Peer review | The provisional placement in the design |
 | MA-14, MA-15, MA-18 | Unresolved-plan inconsistency, a provider `not_started` row and permission under a differing experienced condition | 2.2, 3.1, 3.3 | Peer review | The design's conservative treatment |
 | XD-13, OD-14 | Researcher route area without login, with the synthetic notice | 4.3, 5.1 | Batch 4 is authorized | |

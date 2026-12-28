@@ -1,9 +1,13 @@
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import type { ParticipantOverview, ParticipantStatus } from './api/participantsApi.ts';
+import { CreationDialog } from './dialogs/CreationDialog.tsx';
+import { useCreationSubmission } from './dialogs/useCreationSubmission.ts';
+import { createButtonLabel } from './messages.he.ts';
 import { ParticipantRoster } from './roster/ParticipantRoster.tsx';
 import { countParticipants, filterRoster } from './rosterModel.ts';
 
@@ -12,12 +16,22 @@ type StatusFilter = ParticipantStatus | null;
 export function ParticipantsTab() {
   const overview = useLoaderData<ParticipantOverview>();
   const [status, setStatus] = useState<StatusFilter>(null);
+  const [creating, setCreating] = useState(false);
+  // Held here, above the dialog, so closing the dialog keeps a pending submission.
+  const submission = useCreationSubmission(overview.experiment_id);
   const counts = countParticipants(overview.participants);
   const pathNames = new Map(overview.paths.map((path) => [path.path_id, path.path_name]));
   const visible = filterRoster(overview.participants, { status });
 
   return (
     <Stack spacing={3}>
+      <Button
+        variant="contained"
+        onClick={() => setCreating(true)}
+        sx={{ alignSelf: 'flex-start' }}
+      >
+        {createButtonLabel}
+      </Button>
       <ToggleButtonGroup
         exclusive
         value={status ?? 'all'}
@@ -46,6 +60,15 @@ export function ParticipantsTab() {
         pathNames={pathNames}
         hasParticipants={counts.all > 0}
       />
+      {creating ? (
+        <CreationDialog
+          experimentId={overview.experiment_id}
+          participants={overview.participants}
+          pathNames={pathNames}
+          submission={submission}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
     </Stack>
   );
 }

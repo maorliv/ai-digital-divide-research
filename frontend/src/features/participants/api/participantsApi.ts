@@ -27,6 +27,17 @@ export function readAssignmentPreview(
   });
 }
 
+export type CreationRequest = Schemas['CreationRequest'];
+export type CreationResult = Schemas['CreationOut'];
+
+/** The body carries the same `request_id` and `path_id` on every send of one logical submission. */
+export function createParticipant(
+  experimentId: string,
+  body: CreationRequest,
+): Promise<CreationResult> {
+  return apiRequest('POST', `/researcher/experiments/${experimentId}/participants`, { body });
+}
+
 export type AssignmentRequest = Schemas['AssignmentRequest'];
 export type AssignmentWrite = Schemas['AssignmentWriteOut'];
 

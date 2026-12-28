@@ -57,3 +57,33 @@ Same status values as above. None of these checks was run in a browser or agains
 | Removal button color | The removal confirmation uses the destructive color of the theme and contrasts 4.5:1 with its background. | Not verified |
 
 No accessibility compliance is claimed.
+
+## Spec 03, Runtime: Minimum V1 end-to-end flow (Batch 8)
+
+Run on 2026-12-27 against the real `participants` and `experiments` modules, with the default `release_scope` (`minimum`), a scratch database seeded with `seed --profile minimum`, and one synthetic participant assigned to path "מסלול א" (activity 1 without AI access, activity 2 with AI access). The steps went through the HTTP API with `curl.exe`. Stored rows were read with `psql`. `list_submissions` and `get_progress` were called in process, because they have no HTTP route (PA-16). No browser was used, so every check that depends on the rendered page stays `Not verified`.
+
+`Verified (API)` means the server responses and the stored rows were checked. It does not cover the rendered page.
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| Enter with a code | `POST /runtime/entry` with the participant code returns a credential and stage `ready_to_start`. The participant overview still shows `assigned`, so entry does not lock. | Verified (API) |
+| Start the first activity | `POST /runtime/activities/current/start` with no reference returns activity 1 with its plain-text content. The payload has no `ai_access_allowed` field. | Verified (API) |
+| Refresh without resetting the start | `GET /runtime/session` returns the in-progress activity id without content. Three further start requests with that id return the same content, and the stored `started_at` stays unchanged. | Verified (API) |
+| Submit without a lost response | Activity 2 confirmed on the first request. The session became `finished` and `session_finished_at` was set. | Verified (API) |
+| Submit with a simulated lost response | The first activity 1 request was confirmed, and its response was then treated as lost. A retry with the same key and text returned the same `submission_id`, with one submission row and no interruption row. Same key with other text returned 409 `idempotency_key_reuse`, and a new key returned 409 `already_submitted`. | Verified (API) |
+| Stale request after confirmation | A start addressed to activity 1 after its confirmation returned 409 `activity_changed`. It wrote nothing, and activity 2 stayed `not_started`. | Verified (API) |
+| Finish the path | After the last confirmation, `GET /runtime/session` and a re-entry with the code both return `finished`. A further start returns 409 `activity_changed` with stage `finished` and no content. | Verified (API) |
+| Read the results | `list_submissions` returned both confirmed submissions with the raw output, the condition, the variant, the `definition_ref` and `duration_ms`. `get_progress` returned both activities as `completed` and `measured`, together with `session_finished_at`. | Verified (API) |
+| Condition stored, never sent | `activity_progress.ai_access_allowed` is false for activity 1 and true for activity 2. No start payload carried it. The activity 2 payload has the same fields as the activity 1 payload. | Verified (API) |
+| No chat endpoint | The live `/api/v1/openapi.json` lists 16 paths and none under `ai-interaction`. `POST` and `GET /api/v1/ai-interaction/activities/{id}/messages` return 404. No `interaction_record` row exists. | Verified (API) |
+| No AI element on the page | The runtime feature imports no `ChatPanel` and no `ai-interaction` code. The Vitest test in `ActivityPage.test.tsx` passes under jsdom. Nobody checked the page in a browser. | Not verified |
+| Same flow in the browser | Repeat the steps above on `/participant` with `npm run dev`. | Not verified |
+
+### Known gaps (Minimum V1)
+
+- No browser run of the participant flow. Rendering, messages and the Batch 7 checks above are covered only by Vitest under jsdom.
+- The lost response was simulated by repeating an identical request. Stopping the backend during a submit (the Batch 7 retry check) was not run.
+- `started_at` is not in any participant response, so the refresh check reads it from the database.
+- The committed `frontend/src/shared/api/generated/openapi.json` lists the `ai-interaction` routes, because `backend/scripts/export_openapi.py` always exports the Full V1 composition (Spec 04 JD-4). The running Minimum V1 app does not mount them.
+- An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
+- `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.

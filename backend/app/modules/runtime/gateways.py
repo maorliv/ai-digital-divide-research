@@ -2,10 +2,10 @@
 
 Design section: Injected collaborators.
 
-The `participants` errors are the provider's own classes, so the handlers of this module match
-what the real service raises. The DTOs and the `experiments` errors mirror the Agreed contracts
-`participant-entry-and-assignment.md` and `experiment-definition-access.md` until the Minimum V1
-integration checkpoint (Batch 8) replaces them with the providers' definitions.
+The named errors are the providers' own classes, so a handler or a fake matches what the real
+service raises. The DTOs mirror the Agreed contracts `participant-entry-and-assignment.md` and
+`experiment-definition-access.md`; the conformance suite checks them against the providers'
+DTOs (`tests/integration/runtime/test_contract_real_providers.py`).
 """
 
 from typing import Protocol, runtime_checkable
@@ -14,6 +14,11 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.core.ids import EntityId, EntityIdField
+from app.modules.experiments.errors import (  # noqa: F401
+    DefinitionRefNotFound,
+    PathNotFound,
+    TaskVariantNotFound,
+)
 from app.modules.participants.errors import (  # noqa: F401
     InvalidCredential,
     NoAssignment,
@@ -95,18 +100,6 @@ class TaskVariantContent(_ProviderDto):
     instructions: str
     scenario: str | None = None
     content: TaskContent
-
-
-class PathNotFound(Exception):
-    """Unknown `path_id`."""
-
-
-class DefinitionRefNotFound(Exception):
-    """`definition_ref` is not recognized for the requested path or variant."""
-
-
-class TaskVariantNotFound(Exception):
-    """`task_variant_id` is not part of the referenced definition."""
 
 
 @runtime_checkable

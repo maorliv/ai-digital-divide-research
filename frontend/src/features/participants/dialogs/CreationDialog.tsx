@@ -52,26 +52,39 @@ function AssignmentOutcome({
   pathNames: ReadonlyMap<string, string>;
 }) {
   const step = result.assignment;
-  if (step === null) return null;
-  if (step.outcome === 'none') return <Typography>{assignmentNoneText}</Typography>;
-  if (step.outcome === 'assigned') return <Typography>{assignmentAssignedText}</Typography>;
+  if (step?.outcome === 'none') return <Typography>{assignmentNoneText}</Typography>;
+  if (step?.outcome === 'assigned') return <Typography>{assignmentAssignedText}</Typography>;
   const observed = result.observed_state;
   const observedPathId = observed?.assigned_path_id ?? null;
   const observedName = observedPathId === null ? null : (pathNames.get(observedPathId) ?? null);
   const showObserved = observed !== null && (observedPathId === null || observedName !== null);
   return (
     <>
-      <Alert severity={step.outcome === 'refused' ? 'warning' : 'info'}>
-        {step.outcome === 'refused'
-          ? assignmentRefusedText(
-              (step.code ? participantCodeMessages[step.code] : undefined) ??
-                assignmentRefusedFallback,
-            )
-          : assignmentUnknownText}
-      </Alert>
+      {step ? (
+        <Alert severity={step.outcome === 'refused' ? 'warning' : 'info'}>
+          {step.outcome === 'refused'
+            ? assignmentRefusedText(
+                (step.code ? participantCodeMessages[step.code] : undefined) ??
+                  assignmentRefusedFallback,
+              )
+            : assignmentUnknownText}
+        </Alert>
+      ) : null}
       {showObserved ? <Typography>{observedStateText(observedName)}</Typography> : null}
     </>
   );
+}
+
+/**
+ * A replay carries no assignment step, so the action depends on the observed state: offered only
+ * for an unassigned participant when a path was requested. A first creation keeps the old rule.
+ */
+function canOfferAssignment(
+  result: NonNullable<CreationSubmission['result']>,
+  requestedPathId: string | null,
+): boolean {
+  if (!result.replayed) return result.assignment?.outcome !== 'assigned';
+  return result.observed_state?.status === 'unassigned' && requestedPathId !== null;
 }
 
 /**
@@ -93,7 +106,7 @@ export function CreationDialog({
   submission: CreationSubmission;
   onClose: () => void;
 }) {
-  const { phase, frozen, result, message, notice } = submission;
+  const { phase, frozen, result, message, notSaved, notice } = submission;
   const { state, reload } = useAssignmentPreview(experimentId);
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('choose');
@@ -161,9 +174,11 @@ export function CreationDialog({
             <Alert severity="error">{creationConflictText}</Alert>
           ) : phase === 'unknown' || sending ? (
             <>
-              <Typography sx={{ mb: 1 }}>
-                {sending ? creationSendingText : creationUnknownText}
-              </Typography>
+              {sending || !notSaved ? (
+                <Typography sx={{ mb: 1 }}>
+                  {sending ? creationSendingText : creationUnknownText}
+                </Typography>
+              ) : null}
               <Typography>{requestedPathText(frozen?.pathName ?? null)}</Typography>
             </>
           ) : phase === 'confirmed' && result ? (
@@ -219,7 +234,7 @@ export function CreationDialog({
             </>
           ) : phase === 'confirmed' ? (
             <>
-              {result && result.assignment?.outcome !== 'assigned' ? (
+              {result && canOfferAssignment(result, frozen?.pathId ?? null) ? (
                 <Button
                   variant="outlined"
                   disabled={!created}

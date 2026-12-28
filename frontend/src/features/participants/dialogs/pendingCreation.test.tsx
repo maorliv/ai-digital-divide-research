@@ -6,13 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/index.ts';
 import * as api from '../api/participantsApi.ts';
 import type { AssignmentPreview, CreationResult } from '../api/participantsApi.ts';
+import { participantCodeMessages } from '../errorMessages.ts';
 import {
+  assignCreatedLabel,
   closeLabel,
   createAnotherLabel,
   createSubmitLabel,
   creationAlreadyExistedText,
   creationConflictText,
   creationCreatedNowText,
+  creationUnknownText,
+  observedStateText,
   pendingDiscardedNotice,
   pendingRestoredNotice,
   retryCreationLabel,
@@ -174,6 +178,77 @@ describe('pending creation metadata (P18, P22)', () => {
     await screen.findByText(creationAlreadyExistedText);
     expect(screen.queryByText(creationCreatedNowText)).toBeNull();
     expect(stored()).toBeNull();
+  });
+
+  it.each([
+    ['unassigned with a requested path', 'unassigned', null, pending, true],
+    [
+      'unassigned without a requested path',
+      'unassigned',
+      null,
+      { ...pending, path_id: null },
+      false,
+    ],
+    ['already assigned', 'assigned', PATH_ID, pending, false],
+  ] as const)(
+    'after a 200 replay shows the observed state and offers assignment only when %s',
+    async (_label, status, assignedPathId, entry, offered) => {
+      seed(entry);
+      vi.mocked(api.createParticipant).mockResolvedValue(
+        made({
+          creation: 'replayed',
+          replayed: true,
+          assignment: null,
+          observed_state: {
+            participant_id: 'participant-record-id',
+            code: '482913',
+            status,
+            assigned_path_id: assignedPathId,
+            created_at: '2026-12-28T00:00:00Z',
+            assigned_at: assignedPathId === null ? null : '2026-12-28T00:00:00Z',
+          },
+        }),
+      );
+      mount();
+      await press(retryCreationLabel);
+      await screen.findByText(creationAlreadyExistedText);
+      expect(
+        screen.getByText(observedStateText(assignedPathId === null ? null : 'path one')),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: assignCreatedLabel }) !== null).toBe(offered);
+    },
+  );
+
+  it.each([
+    ['confirmed', () => Promise.resolve(made()), creationCreatedNowText],
+    ['rejected', () => Promise.reject(http(422)), createSubmitLabel],
+    ['a conflict', () => Promise.reject(http(409, 'REQUEST_ID_MISMATCH')), creationConflictText],
+  ])('clears the restored notice once the outcome is %s', async (_label, answer, shown) => {
+    seed(pending);
+    vi.mocked(api.createParticipant).mockImplementation(answer);
+    mount();
+    await screen.findByText(pendingRestoredNotice);
+    await press(retryCreationLabel);
+    await screen.findAllByText(shown);
+    expect(screen.queryByText(pendingRestoredNotice)).toBeNull();
+  });
+
+  it('on CREATION_NOT_SAVED says only that nothing was created and keeps the same request', async () => {
+    seed(pending);
+    vi.mocked(api.createParticipant)
+      .mockRejectedValueOnce(http(500, 'CREATION_NOT_SAVED'))
+      .mockResolvedValueOnce(made());
+    mount();
+    await press(retryCreationLabel);
+    await screen.findByText(participantCodeMessages.CREATION_NOT_SAVED!);
+    expect(screen.queryByText(creationUnknownText)).toBeNull();
+    expect(stored()).toEqual(pending);
+    await press(retryCreationLabel);
+    await screen.findByText(creationCreatedNowText);
+    for (const call of vi.mocked(api.createParticipant).mock.calls) {
+      expect(call[1]).toMatchObject({ request_id: REQUEST_ID, path_id: PATH_ID });
+    }
+    expect(randomUuid).not.toHaveBeenCalled();
   });
 
   it.each([

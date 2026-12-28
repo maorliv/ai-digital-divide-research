@@ -34,6 +34,8 @@ export interface CreationSubmission {
   result: CreationResult | null;
   /** Central Hebrew message of the last failure, else null. */
   message: string | null;
+  /** True when the last failure was CREATION_NOT_SAVED: the participant was definitely not created. */
+  notSaved: boolean;
   /** Hebrew notice about restore, a discarded entry or unavailable storage, else null. */
   notice: string | null;
   /** First send of a new logical submission. Allocates the identifier. */
@@ -96,6 +98,7 @@ export function useCreationSubmission(
   );
   const [result, setResult] = useState<CreationResult | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [notSaved, setNotSaved] = useState(false);
   const busy = useRef(false);
   const revalidator = useRevalidator();
 
@@ -107,6 +110,7 @@ export function useCreationSubmission(
     busy.current = true;
     setPhase('sending');
     setMessage(null);
+    setNotSaved(false);
     try {
       const created = await createParticipant(experimentId, {
         request_id: submission.requestId,
@@ -115,18 +119,22 @@ export function useCreationSubmission(
       });
       clearPendingCreation(experimentId);
       setResult(created);
+      setNotice(null);
       setPhase('confirmed');
       void revalidator.revalidate();
     } catch (error) {
       setMessage(getErrorMessage(error));
       if (error instanceof ApiError && error.code === 'REQUEST_ID_MISMATCH') {
         clearPendingCreation(experimentId);
+        setNotice(null);
         setPhase('conflict');
         void revalidator.revalidate();
       } else if (isDefiniteRejection(error)) {
         clearPendingCreation(experimentId);
+        setNotice(null);
         setPhase('rejected');
       } else {
+        setNotSaved(error instanceof ApiError && error.code === 'CREATION_NOT_SAVED');
         setPhase('unknown');
       }
     } finally {
@@ -139,6 +147,7 @@ export function useCreationSubmission(
     frozen,
     result,
     message,
+    notSaved,
     notice,
     send(pathId, pathName, confirmation) {
       if (phase !== 'compose' && phase !== 'rejected') return;
@@ -163,6 +172,7 @@ export function useCreationSubmission(
       setFrozen(null);
       setResult(null);
       setMessage(null);
+      setNotSaved(false);
       setNotice(null);
     },
   };

@@ -65,6 +65,17 @@ MARKER = "<!-- verbal-approval -->"
 LEGACY_VERBAL = {19: ("Yehli", "Maor"), 20: ("Yehli", "Maor"), 21: ("Yehli", "Maor")}
 _FIELDS = ("Approver", "Reported by", "Reported at", "PR", "Head", "Statement")
 
+# Retrospective exception DEC-002 (docs/decisions.md, integration plan Section 7.1).
+# The approver's GitHub review is on an earlier commit than the final head, and the
+# only later commit merges main into the branch without changing the pull request's
+# diff. Every value is pinned and checked against GitHub. It counts for node merge
+# status only, never for a decision gate.
+RETROSPECTIVE_APPROVALS = {
+    64: {"approver": "Maor",
+         "approved": "28972c14cda64b24c64debc80126eafe3959196e",
+         "head": "ac64899dddbae06e8714e02dab7dbb30be02f53c"},
+}
+
 
 def logins():
     path = Path(__file__).resolve().parent / "developers.json"
@@ -146,6 +157,26 @@ def formal_approved_at_head(pr):
     return any(r["state"] == "APPROVED" and login != author and login in configured
                and (r.get("commit") or {}).get("oid") == head
                for login, r in latest.items())
+
+
+def retrospective_approved(pr):
+    """The pinned exception of RETROSPECTIVE_APPROVALS, only if GitHub still shows exactly
+    those facts: merged at the pinned head, and the approver's latest review is an approval
+    of the pinned earlier commit."""
+    rec = RETROSPECTIVE_APPROVALS.get(pr.get("number"))
+    if not rec or pr.get("state") != "MERGED" or pr.get("headRefOid") != rec["head"]:
+        return False
+    approver = logins()[rec["approver"]]
+    if (pr.get("author") or {}).get("login", "").lower() == approver:
+        return False
+    latest = None
+    for r in pr.get("reviews") or []:
+        if r.get("state") in ("PENDING", "DISMISSED"):
+            continue
+        if (r.get("author") or {}).get("login", "").lower() == approver:
+            latest = r
+    return bool(latest) and latest["state"] == "APPROVED" \
+        and (latest.get("commit") or {}).get("oid") == rec["approved"]
 
 
 REAUTH_MARKER = "<!-- reauthorization -->"

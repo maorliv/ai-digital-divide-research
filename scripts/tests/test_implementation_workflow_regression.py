@@ -384,6 +384,38 @@ class VerbalApproval(unittest.TestCase):
         self.assertFalse(evidence.verbal_approved(vpr(number=22, state="MERGED")))
         self.assertFalse(evidence.verbal_approved(vpr(number=19, state="OPEN")))
 
+    def test_retrospective_exception_of_pr_64_needs_every_pinned_fact(self):
+        rec = evidence.RETROSPECTIVE_APPROVALS[64]
+
+        def pr64(**kw):
+            pr = {"number": 64, "state": "MERGED", "headRefOid": rec["head"],
+                  "author": {"login": "yali4343"}, "body": "", "files": [],
+                  "reviews": [{"author": {"login": "maorliv"}, "state": "APPROVED",
+                               "commit": {"oid": rec["approved"]}}]}
+            pr.update(kw)
+            return pr
+
+        def review(login, state, oid):
+            return {"author": {"login": login}, "state": state, "commit": {"oid": oid}}
+
+        self.assertTrue(evidence.retrospective_approved(pr64()))
+        self.assertFalse(evidence.approved_at_head(pr64()))       # the normal rule is unchanged
+        self.assertFalse(evidence.retrospective_approved(pr64(number=65)))
+        self.assertFalse(evidence.retrospective_approved(pr64(state="OPEN")))
+        self.assertFalse(evidence.retrospective_approved(pr64(headRefOid="b" * 40)))
+        self.assertFalse(evidence.retrospective_approved(pr64(author={"login": "maorliv"})))
+        self.assertFalse(evidence.retrospective_approved(pr64(reviews=[])))
+        self.assertFalse(evidence.retrospective_approved(pr64(
+            reviews=[review("maorliv", "APPROVED", "c" * 40)])))
+        self.assertFalse(evidence.retrospective_approved(pr64(
+            reviews=[review("yali4343", "APPROVED", rec["approved"])])))
+        self.assertFalse(evidence.retrospective_approved(pr64(
+            reviews=[review("maorliv", "APPROVED", rec["approved"]),
+                     review("maorliv", "CHANGES_REQUESTED", rec["approved"])])))
+        # A decision gate never resolves through this exception.
+        gate = pr64(body="Resolves: DG-00", files=[{"path": "docs/integration-plan.md"}])
+        self.assertIn("DG-00", evidence.resolve_decisions(["DG-00"], [gate], ALL_GC)[1])
+
     def test_legacy_prs_resolve_dg01_dg02_dg04_when_evidence_matches(self):
         p19 = dpr(19, "Resolves: DG-01\nResolves: DG-02\n",
                   ["contracts/shared-conventions.md", "contracts/experiment-definition-access.md"])

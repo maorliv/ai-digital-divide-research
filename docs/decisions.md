@@ -28,3 +28,41 @@ The missing researcher authentication and authorization is a known gap of V1 (`d
 
 - A simple shared password or login in V1. Rejected for V1: it is not production access control, it would still need an ethics-approved procedure before real use, and it adds work that the synthetic demonstration does not need.
 - Researcher endpoints spread across module prefixes without a common area. Rejected: authorization would later have to be added to every route separately.
+
+## DEC-002. Retrospective approval exception for PR #64 (S03-B08)
+
+- **Date:** 2026-12-28
+- **Status:** Proposed by Yehli. Effective only when the pull request that adds this entry merges with Maor's GitHub approving review on its final head. Applies to PR #64 only.
+- **Sources:** `docs/integration-plan.md` Section 7.1 (approval forms), Section 11 item 4 (peer review before merge) and Section 13.1 (merged status). `development-workflow.md` (mandatory peer review).
+
+### What happened
+
+PR #64, `[S03-B08] Minimum V1 integration checkpoint`, was opened by Yehli. Maor submitted a GitHub approving review on commit `28972c14cda64b24c64debc80126eafe3959196e`. PR #61 and PR #63 then merged into `main`, and `docs/demo-checklist.md` conflicted. Yehli merged `main` into the branch as commit `ac64899dddbae06e8714e02dab7dbb30be02f53c`, keeping both developers' sections. All six required checks passed on `ac64899`, and Yehli merged PR #64 into `main` as `b6f21e0352c455e8f4d5508696e6bbecc7d11d06`. No approval was recorded on `ac64899`, so the workflow does not count `S03-B08` as merged.
+
+### Verification of the unreviewed commit
+
+Commands run on 2026-12-28, with their results:
+
+- `git show --remerge-diff ac64899`: the only conflict resolution is in `docs/demo-checklist.md`. It keeps the Spec 02 Batch 6 section from `main` and the Spec 03 Batch 8 section from the branch, both verbatim.
+- `git diff 28972c1 ac64899 -- docs/demo-checklist.md`: additions only, no removed line.
+- `git diff 44d1e76 28972c1` (the approved diff) and `git diff 5a4b511 ac64899` (the final diff of PR #64) touch the same four files with 444 insertions and 19 deletions. Outside the checklist both have `git patch-id --stable` `f63d7e92710bc12826259a8b84cffa2ef627a769`, and the changed checklist lines are identical.
+- `git diff ac64899 b6f21e0`: empty, so `main` received exactly the final head.
+
+The code and tests that Maor reviewed reached `main` unchanged. Only the position of the new checklist section relative to the Spec 02 section differs.
+
+### Decision
+
+1. PR #64 counts as approved for the merged status of `S03-B08`, as if Maor's approval of `28972c1` had been given on `ac64899`.
+2. `scripts/implementation_workflow/evidence.py` pins the pull request number, the approver, the approved commit and the final head. The workflow applies the exception only while GitHub still shows those facts, and only for node merge status, never for a decision gate. Each run prints a `WARN` line saying that the exception was used.
+3. Nothing else changes. Approval on the final head remains required for every other pull request. `S03-B08` is not reimplemented, no GitHub review is created for PR #64, and its tasks stay ticked as merged in PR #64.
+
+### Rationale
+
+A pinned record checked against GitHub keeps the deviation visible in the repository and in every workflow run, and it covers no other pull request. Maor's agreement is recorded by his approving review of the pull request that adds this entry.
+
+### Alternatives considered
+
+- A GitHub approving review by Maor on `ac64899` after the merge. Rejected: the workflow could not tell it from an approval before the merge, so the deviation from Section 11 item 4 would disappear from the record.
+- A verbal approval comment in the format of `report-approval` on PR #64. Rejected: the tool refuses merged pull requests on purpose, and posting the format by hand would bypass that check.
+- Reverting PR #64 and merging it again with an approval on the final head. Rejected: it produces two extra pull requests on `main` with no change to the code and no gain in review.
+- A general rule that accepts approvals of an earlier head when the later commits only merge `main`. Rejected: it weakens the approval rule for every future pull request and needs a separate joint decision.

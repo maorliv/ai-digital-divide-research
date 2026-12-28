@@ -2,8 +2,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/index.ts';
 import * as api from '../api/participantsApi.ts';
@@ -169,7 +167,7 @@ describe('pending creation metadata (P18, P22)', () => {
   it('shows a 200 replay as already existing, without an assignment outcome, and clears', async () => {
     seed(pending);
     vi.mocked(api.createParticipant).mockResolvedValue(
-      made({ creation: 'existing', replayed: true, assignment: null }),
+      made({ creation: 'replayed', replayed: true, assignment: null }),
     );
     mount();
     await press(retryCreationLabel);
@@ -275,25 +273,23 @@ describe('pending creation metadata (P18, P22)', () => {
 });
 
 describe('static check on browser storage (P18)', () => {
-  function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) return sources(path);
-      return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
-    });
-  }
+  const files = import.meta.glob<string>('../**/*.{ts,tsx}', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
+  const production = Object.entries(files).filter(([path]) => !/\.test\.tsx?$/.test(path));
 
-  it('only the pending-creation module touches browser storage, and it writes three fields', () => {
-    const root = join(__dirname, '..');
-    const users = sources(root).filter((file) =>
-      /sessionStorage|localStorage|indexedDB|document\.cookie|history\.(push|replace)State/.test(
-        readFileSync(file, 'utf8'),
-      ),
-    );
-    expect(users.map((file) => file.replace(/\\/g, '/').split('/').pop())).toEqual([
-      'pendingCreation.ts',
-    ]);
-    const module = readFileSync(join(__dirname, 'pendingCreation.ts'), 'utf8');
-    expect(module.match(/setItem\(/g)).toHaveLength(1);
+  it('only the pending-creation module touches browser storage, and it writes once', () => {
+    const users = production
+      .filter(([, source]) =>
+        /sessionStorage|localStorage|indexedDB|document\.cookie|history\.(push|replace)State/.test(
+          source,
+        ),
+      )
+      .map(([path]) => path);
+    expect(users).toEqual(['./pendingCreation.ts']);
+    const source = files['./pendingCreation.ts']!;
+    expect(source.match(/setItem\(/g)).toHaveLength(1);
   });
 });

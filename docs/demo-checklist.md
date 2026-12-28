@@ -89,6 +89,7 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
 
 ## Spec 02, Participants: creation dialog and the request lifecycle (Batch 7)
+
 Same status values as above. None of these checks was run in a browser. The Vitest tests use a mocked API module and a fake `sessionStorage` under jsdom. The server side of replay (200 with no assignment step, `REQUEST_ID_MISMATCH`, `CREATION_NOT_CONFIRMED`) is covered by the backend integration tests of Spec 02 Batch 3, not by a frontend run against a real server. That end-to-end run from the dialog is a gap until someone performs it.
 
 | Check | What to look at | Status |

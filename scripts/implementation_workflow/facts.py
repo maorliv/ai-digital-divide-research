@@ -282,10 +282,16 @@ def gather(root, plan, developer, authorization_text, fetch_first=True):
                     continue
                 needs = node.review == "M" or node.owner == "Joint"
                 if needs and not has_peer_approval(pr):
-                    ok = False
-                    warnings.append("PR #%d for %s is merged without an approving review by a "
-                                    "developer who did not open it; the node is not counted as merged"
-                                    % (pr["number"], node_id))
+                    if evidence.retrospective_approved(pr):
+                        rec = evidence.RETROSPECTIVE_APPROVALS[pr["number"]]
+                        warnings.append(f"PR #{pr['number']} for {node_id} counts as approved only through "
+                                        f"the retrospective exception DEC-002 (approval at "
+                                        f"{rec['approved'][:7]}, final head {rec['head'][:7]})")
+                    else:
+                        ok = False
+                        warnings.append("PR #%d for %s is merged without an approving review by a "
+                                        "developer who did not open it; the node is not counted as merged"
+                                        % (pr["number"], node_id))
                 if checks_state(pr) in ("fail", "pending"):
                     ok = False
                     warnings.append("PR #%d for %s has failing or unfinished checks on its merged head; the "

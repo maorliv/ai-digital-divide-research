@@ -87,3 +87,15 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - The committed `frontend/src/shared/api/generated/openapi.json` lists the `ai-interaction` routes, because `backend/scripts/export_openapi.py` always exports the Full V1 composition (Spec 04 JD-4). The running Minimum V1 app does not mount them.
 - An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
+
+## Spec 02, Participants: creation dialog and the request lifecycle (Batch 7)
+Same status values as above. None of these checks was run in a browser. The Vitest tests use a mocked API module and a fake `sessionStorage` under jsdom. The server side of replay (200 with no assignment step, `REQUEST_ID_MISMATCH`, `CREATION_NOT_CONFIRMED`) is covered by the backend integration tests of Spec 02 Batch 3, not by a frontend run against a real server. That end-to-end run from the dialog is a gap until someone performs it.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Reload during an unresolved submission | Stop the backend, press create, then restart it and reload the tab. The dialog opens as "unknown" with the notice and sends nothing. One press of the retry action sends one request and shows either "created now" (201) or "already existed" (200). | Not verified |
+| Keyboard-only pass over the dialog | Open the creation dialog, choose a path, confirm the freeze warning, and use the retry action with the keyboard only. Focus stays in the dialog and shows a visible focus indicator. | Not verified |
+| Screen-reader pass over the outcome messages | "Created now", "already existed", the refused and unknown assignment messages and the conflict message are announced as text. | Not verified |
+| Duplicate after a closed tab | Start a creation, close the tab before the answer, open a new tab and create again. The roster may show two participants, and the second is a new submission. | Not verified |
+
+Accepted limit (DD-11, synthetic V1 only): a closed tab loses the pending metadata, so a creation started there can later appear as a visible duplicate. No accessibility compliance is claimed.

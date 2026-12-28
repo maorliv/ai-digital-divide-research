@@ -2,6 +2,16 @@ import { useRef, useState } from 'react';
 import { useRevalidator } from 'react-router';
 import { ApiError, getErrorMessage } from '../../../shared/api/index.ts';
 import { createParticipant, type CreationResult } from '../api/participantsApi.ts';
+import {
+  storageUnavailableNotice,
+  pendingDiscardedNotice,
+  pendingRestoredNotice,
+} from '../messages.he.ts';
+import {
+  clearPendingCreation,
+  readPendingCreation,
+  writePendingCreation,
+} from './pendingCreation.ts';
 
 /**
  * `confirmed`: 201 or a 200 replay. `rejected`: a definite error with nothing created.
@@ -24,6 +34,8 @@ export interface CreationSubmission {
   result: CreationResult | null;
   /** Central Hebrew message of the last failure, else null. */
   message: string | null;
+  /** Hebrew notice about restore, a discarded entry or unavailable storage, else null. */
+  notice: string | null;
   /** First send of a new logical submission. Allocates the identifier. */
   send: (pathId: string | null, pathName: string | null, confirmation?: string) => void;
   /** The explicit same-request retry. Sends the frozen identifier and path, and no confirmation. */
@@ -51,9 +63,37 @@ function isDefiniteRejection(error: unknown): boolean {
  * Holds the pending creation of one experiment. It lives above the dialog, so closing and
  * reopening the dialog neither loses the submission nor allocates a new identifier.
  */
-export function useCreationSubmission(experimentId: string): CreationSubmission {
-  const [phase, setPhase] = useState<SubmissionPhase>('compose');
-  const [frozen, setFrozen] = useState<FrozenSubmission | null>(null);
+/**
+ * A same-tab reload restores an unresolved submission from the stored metadata in the unknown
+ * state. Restoring only reads. The request is sent by the explicit retry alone.
+ */
+export function useCreationSubmission(
+  experimentId: string,
+  pathNames: ReadonlyMap<string, string> = new Map(),
+): CreationSubmission {
+  const [restored] = useState(() => readPendingCreation(experimentId));
+  const [phase, setPhase] = useState<SubmissionPhase>(
+    restored.kind === 'found' ? 'unknown' : 'compose',
+  );
+  const [frozen, setFrozen] = useState<FrozenSubmission | null>(() =>
+    restored.kind === 'found'
+      ? {
+          requestId: restored.entry.request_id,
+          pathId: restored.entry.path_id,
+          pathName:
+            restored.entry.path_id === null
+              ? null
+              : (pathNames.get(restored.entry.path_id) ?? null),
+        }
+      : null,
+  );
+  const [notice, setNotice] = useState<string | null>(
+    restored.kind === 'found'
+      ? pendingRestoredNotice
+      : restored.kind === 'discarded'
+        ? pendingDiscardedNotice
+        : null,
+  );
   const [result, setResult] = useState<CreationResult | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const busy = useRef(false);
@@ -73,16 +113,21 @@ export function useCreationSubmission(experimentId: string): CreationSubmission 
         path_id: submission.pathId,
         confirmation,
       });
+      clearPendingCreation(experimentId);
       setResult(created);
       setPhase('confirmed');
       void revalidator.revalidate();
     } catch (error) {
       setMessage(getErrorMessage(error));
       if (error instanceof ApiError && error.code === 'REQUEST_ID_MISMATCH') {
+        clearPendingCreation(experimentId);
         setPhase('conflict');
         void revalidator.revalidate();
+      } else if (isDefiniteRejection(error)) {
+        clearPendingCreation(experimentId);
+        setPhase('rejected');
       } else {
-        setPhase(isDefiniteRejection(error) ? 'rejected' : 'unknown');
+        setPhase('unknown');
       }
     } finally {
       busy.current = false;
@@ -94,10 +139,18 @@ export function useCreationSubmission(experimentId: string): CreationSubmission 
     frozen,
     result,
     message,
+    notice,
     send(pathId, pathName, confirmation) {
       if (phase !== 'compose' && phase !== 'rejected') return;
       const submission = { requestId: newRequestId(), pathId, pathName };
       setFrozen(submission);
+      // Written before the first request, so that a reload during the request finds it.
+      const stored = writePendingCreation({
+        experiment_id: experimentId,
+        request_id: submission.requestId,
+        path_id: submission.pathId,
+      });
+      setNotice(stored ? null : storageUnavailableNotice);
       void transmit(submission, confirmation);
     },
     retry() {
@@ -110,6 +163,7 @@ export function useCreationSubmission(experimentId: string): CreationSubmission 
       setFrozen(null);
       setResult(null);
       setMessage(null);
+      setNotice(null);
     },
   };
 }

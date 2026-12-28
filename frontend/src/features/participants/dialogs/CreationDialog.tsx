@@ -93,7 +93,7 @@ export function CreationDialog({
   submission: CreationSubmission;
   onClose: () => void;
 }) {
-  const { phase, frozen, result, message } = submission;
+  const { phase, frozen, result, message, notice } = submission;
   const { state, reload } = useAssignmentPreview(experimentId);
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('choose');
@@ -147,6 +147,11 @@ export function CreationDialog({
       >
         <DialogTitle id="creation-dialog-title">{creationDialogTitle}</DialogTitle>
         <DialogContent>
+          {notice ? (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              {notice}
+            </Alert>
+          ) : null}
           {message && phase !== 'conflict' ? (
             <Alert severity={phase === 'unknown' ? 'warning' : 'error'} sx={{ mb: 2 }}>
               {message}

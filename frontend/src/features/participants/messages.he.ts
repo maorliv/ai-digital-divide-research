@@ -83,3 +83,9 @@ export const assignmentUnknownText =
   'המשתתף נוצר, אבל לא ניתן לדעת אם השיוך נשמר. אפשר לבדוק את המצב ולשייך בנפרד.';
 export const assignmentRefusedFallback = 'השיוך נדחה.';
 export const creationSendingText = 'שולח את הבקשה…';
+export const pendingRestoredNotice =
+  'שליחה קודמת של יצירת משתתף לא הסתיימה. ניתן לבדוק ולחזור עם אותה בקשה.';
+export const pendingDiscardedNotice =
+  'נמצא רישום שמור לא תקין של שליחה קודמת, והוא הוסר. לא שוחזרה שליחה.';
+export const storageUnavailableNotice =
+  'אחסון הדפדפן אינו זמין, ולכן לא ניתן יהיה לשחזר שליחה שלא הסתיימה לאחר רענון הדף.';

@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -16,15 +17,17 @@ type StatusFilter = ParticipantStatus | null;
 export function ParticipantsTab() {
   const overview = useLoaderData<ParticipantOverview>();
   const [status, setStatus] = useState<StatusFilter>(null);
-  const [creating, setCreating] = useState(false);
-  // Held here, above the dialog, so closing the dialog keeps a pending submission.
-  const submission = useCreationSubmission(overview.experiment_id);
   const counts = countParticipants(overview.participants);
   const pathNames = new Map(overview.paths.map((path) => [path.path_id, path.path_name]));
+  // Held here, above the dialog, so closing the dialog keeps a pending submission. A restored one
+  // opens the dialog in the unknown state and sends nothing.
+  const submission = useCreationSubmission(overview.experiment_id, pathNames);
+  const [creating, setCreating] = useState(submission.phase === 'unknown');
   const visible = filterRoster(overview.participants, { status });
 
   return (
     <Stack spacing={3}>
+      {!creating && submission.notice ? <Alert severity="info">{submission.notice}</Alert> : null}
       <Button
         variant="contained"
         onClick={() => setCreating(true)}

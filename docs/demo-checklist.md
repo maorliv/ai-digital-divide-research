@@ -13,6 +13,22 @@ Status values: `Not verified` means nobody ran the check in a browser. Automated
 | Contrast of the status chip | Measure the text and icon of the "ניתן לעריכה" and "נעול לעריכה (קריאה בלבד)" chips against the page background. Target 4.5:1 for text and 3:1 for the icon. | Not verified |
 | 200 percent zoom | At 200 percent zoom the list, shell, task editor and variant editor show all content and keep all functions without horizontal scrolling. | Not verified |
 
+## Spec 01, Experiments: path editor and validation report (Batch 8)
+
+Status values: `Not verified` means nobody ran the check in a browser or with a screen reader. Automated tests (Vitest and React Testing Library under jsdom) cover logic only and do not replace these checks. No accessibility compliance is claimed.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Keyboard-only path build | Add rows, pick task, variant and AI toggle, move rows up and down, remove a row and save, using only the keyboard. After a move, focus stays on the moved row's button. | Not verified |
+| Screen-reader pass | The editor rows, position-aware button labels, the live region announcing the new position, the inline note after a task change, and the validation report are read in a sensible order in Hebrew. | Not verified |
+| 200 percent zoom | The path editor and the report keep all content and functions without horizontal scrolling. | Not verified |
+| Contrast of the AI toggle | Measure the selected and unselected states of the AI toggle against their background. Target 4.5:1 for text and 3:1 for the state indicator. | Not verified |
+| Report beside rows | Save a path with several issues. Each issue appears beside its row and in the summary with its position. With unsaved changes the panel says it shows the last save. | Not verified |
+
+### Known gaps (Batch 8)
+
+All checks above are unrun in this batch. No browser, keyboard-only, screen-reader, zoom or contrast result is recorded.
+
 ## Spec 02, Participants: roster tab (Batch 5)
 
 Same status values as above. None of these checks was run in a browser.

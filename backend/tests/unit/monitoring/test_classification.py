@@ -311,3 +311,30 @@ def test_in_progress_evidence_never_claims_activity():
 def test_classification_is_pure_and_repeatable():
     evidence = ev(DRAFTED, rows=[prog(A1, "completed")], subs=[sub(A1)])
     assert classify_participation(evidence) == classify_participation(evidence)
+
+
+@pytest.mark.parametrize("profile", [DRAFTED, FULL_HISTORY], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        prog(A1, "in_progress", condition_id=C2),
+        prog(A1, "in_progress", task_variant_id=V2),
+        prog(uuid4(), "in_progress"),
+    ],
+    ids=["other_condition", "other_variant", "unplanned_activity"],
+)
+def test_a_progress_row_that_does_not_match_the_plan_supports_no_state(profile, bad):
+    result = classify_participation(ev(profile, rows=[bad], subs=[]))
+    assert (result.state, result.rule) == (S.UNKNOWN, 4)
+    assert result.conflicts == ("progress_differs_from_plan",)
+
+
+def test_completion_is_not_supported_by_a_row_of_another_condition():
+    rows = [prog(A1, "completed", condition_id=C2), prog(A2, "completed")]
+    result = classify_participation(ev(DRAFTED, rows=rows, subs=[sub(A1), sub(A2)], finished=NOW))
+    assert (result.state, result.rule) == (S.UNKNOWN, 4)
+
+
+def test_a_row_is_not_compared_with_an_unavailable_plan():
+    rows = [prog(A1, "in_progress", condition_id=C2)]
+    assert classify_participation(ev(DRAFTED, rows=rows, subs=[], plan=None)).rule == 7

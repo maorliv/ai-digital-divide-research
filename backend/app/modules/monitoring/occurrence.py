@@ -89,25 +89,31 @@ class OccurrenceClassification:
 
 
 def classify_occurrence(ev: OccurrenceEvidence) -> OccurrenceClassification:
+    # A recorded failure is a separate fact, so conflicting evidence never hides it.
+    return OccurrenceClassification(
+        _occurrence_status(ev), technical_failure=any(r.state == "failed" for r in ev.rows)
+    )
+
+
+def _occurrence_status(ev: OccurrenceEvidence) -> OccurrenceStatus:
     if not ev.rows:
         if ev.submissions:  # a verified confirmed submission without a row
             # Without a complete read a missing row proves nothing: no contradiction is invented.
-            return OccurrenceClassification(
+            return (
                 OccurrenceStatus.CONFLICTING
                 if ev.progress_complete
                 else OccurrenceStatus.START_NOT_ESTABLISHED
             )
         if ev.progress_ok and ev.progress_complete and ev.submissions_ok:
-            return OccurrenceClassification(OccurrenceStatus.NOT_STARTED)
-        return OccurrenceClassification(OccurrenceStatus.START_NOT_ESTABLISHED)
+            return OccurrenceStatus.NOT_STARTED
+        return OccurrenceStatus.START_NOT_ESTABLISHED
     if len(ev.rows) > 1 or ev.rows[0].state not in RECOGNIZED_STATES:
-        return OccurrenceClassification(OccurrenceStatus.CONFLICTING)
+        return OccurrenceStatus.CONFLICTING
     state = ev.rows[0].state
-    if ev.submissions_ok:
-        # A completed row needs its confirmed submission, and a submission needs a completed row.
-        if (state == "completed") != bool(ev.submissions):
-            return OccurrenceClassification(OccurrenceStatus.CONFLICTING)
-    return OccurrenceClassification(_STATE_TO_STATUS[state], technical_failure=state == "failed")
+    # A completed row needs its confirmed submission, and a submission needs a completed row.
+    if ev.submissions_ok and (state == "completed") != bool(ev.submissions):
+        return OccurrenceStatus.CONFLICTING
+    return _STATE_TO_STATUS[state]
 
 
 TimingMarker = Literal[

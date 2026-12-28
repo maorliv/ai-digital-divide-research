@@ -159,6 +159,16 @@ def test_eight_distinct_statuses_with_no_two_merged():
     assert len({s.value for s in O}) == len(list(O)) == 8
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [dict(rows=[row("failed")], subs=[sub()]), dict(rows=[row("failed"), row()], subs=[])],
+    ids=["with_submission", "duplicate_rows"],
+)
+def test_conflicting_evidence_keeps_the_recorded_technical_failure(kwargs):
+    result = classify_occurrence(evidence(DRAFTED, **kwargs))
+    assert result.status is O.CONFLICTING and result.technical_failure
+
+
 def test_failure_of_one_occurrence_leaves_another_confirmed_submission_unchanged():
     failed = classify_occurrence(evidence(DRAFTED, rows=[row("failed")]))
     other = classify_occurrence(evidence(DRAFTED, rows=[row()], subs=[sub()]))

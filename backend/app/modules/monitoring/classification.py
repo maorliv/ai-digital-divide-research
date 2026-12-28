@@ -229,6 +229,10 @@ def _contradictions(
         not _consistent(s, row) for s in subs or ()
     ):
         found.append("path_or_reference_differs")
+    # With a resolved plan a row must match its planned occurrence in full. A row that does not is
+    # an unmatched record and supports no state.
+    if plan is not None and any(not full_match(r, row, plan.get(r.activity_id)) for r in rows):
+        found.append("progress_differs_from_plan")
     if finished and any(r.state == "in_progress" for r in rows):
         found.append("in_progress_after_session_finished")
     if subs is not None and plan_free_conflicts(rows, subs, progress_complete=complete_cap):

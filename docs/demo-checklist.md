@@ -44,6 +44,20 @@ Same status values as above. None of these checks was run in a browser. Vitest c
 
 No accessibility compliance is claimed.
 
+## Spec 02, Participants: assignment dialogs and the freeze warning (Batch 6)
+
+Same status values as above. None of these checks was run in a browser or against a running frontend. The Vitest tests use a mocked API module, so they do not show that the dialogs work against the real backend and the real Experiments service (IC-1). That end-to-end run is a gap until someone performs it.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Keyboard-only pass over both dialogs | Open the assignment dialog and the removal confirmation from the roster. Focus stays inside the dialog, every control works by keyboard with a visible focus indicator, and focus returns to the opening button on close. | Not verified |
+| Screen-reader pass over the warning and the disabled reasons | The freeze warning is announced when it appears, and each disabled path is announced together with its reasons. | Not verified |
+| 200 percent zoom | At 200 percent zoom both dialogs show all text, reasons and actions without loss of content. | Not verified |
+| Real assignment end to end (IC-1, needs Spec 01 Batch 7) | Assign the first participant of an unfrozen experiment against the real backend. The warning lists the real issues, and after confirmation the experiment header shows the experiment as read-only without a reload. | Not verified |
+| Removal button color | The removal confirmation uses the destructive color of the theme and contrasts 4.5:1 with its background. | Not verified |
+
+No accessibility compliance is claimed.
+
 ## Spec 03, Runtime: Minimum V1 end-to-end flow (Batch 8)
 
 Run on 2026-12-27 against the real `participants` and `experiments` modules, with the default `release_scope` (`minimum`), a scratch database seeded with `seed --profile minimum`, and one synthetic participant assigned to path "מסלול א" (activity 1 without AI access, activity 2 with AI access). The steps went through the HTTP API with `curl.exe`. Stored rows were read with `psql`. `list_submissions` and `get_progress` were called in process, because they have no HTTP route (PA-16). No browser was used, so every check that depends on the rendered page stays `Not verified`.

@@ -45,12 +45,18 @@ export function AssignmentDialog({
   experimentId,
   participantId,
   participants,
+  originalPathId,
   onClose,
 }: {
   experimentId: string;
   participantId: string;
   /** The whole roster. It only supplies counts and the observed state. */
   participants: readonly ParticipantState[];
+  /**
+   * The expected state of the write being recovered, when it differs from what the roster shows
+   * now. Recovery after a creation passes null, so a newer assignment is never overwritten.
+   */
+  originalPathId?: string | null;
   onClose: () => void;
 }) {
   const participant = participants.find((entry) => entry.participant_id === participantId);
@@ -58,7 +64,7 @@ export function AssignmentDialog({
   // unknown outcome keeps the original expected state (criterion 6.12). Only ASSIGNMENT_CHANGED
   // replaces it, with the path the refreshed roster shows.
   const [expectedPathId, setExpectedPathId] = useState<string | null>(
-    participant?.assigned_path_id ?? null,
+    originalPathId === undefined ? (participant?.assigned_path_id ?? null) : originalPathId,
   );
   // The roster the failed request was sent against. Once the prop differs, the refresh arrived.
   const [staleRoster, setStaleRoster] = useState<readonly ParticipantState[] | null>(null);

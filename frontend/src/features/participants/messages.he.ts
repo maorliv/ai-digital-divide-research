@@ -53,3 +53,39 @@ export function observedStateText(pathName: string | null): string {
     ? 'המצב שנקרא כעת: המשתתף ללא מסלול.'
     : `המצב שנקרא כעת: המשתתף משויך למסלול ${pathName}.`;
 }
+
+export const createButtonLabel = 'יצירת משתתף';
+export const creationDialogTitle = 'יצירת משתתף חדש';
+export const createSubmitLabel = 'יצירה';
+export const createAnotherLabel = 'יצירת משתתף נוסף';
+export const closeLabel = 'סגירה';
+export const clearPathLabel = 'יצירה ללא מסלול';
+export const noPathChosenText = 'לא נבחר מסלול. המשתתף ייווצר ללא מסלול.';
+export const retryCreationLabel = 'בדיקה וחזרה על הבקשה';
+export const assignCreatedLabel = 'שיוך המשתתף';
+export const creationCodeLabel = 'קוד המשתתף';
+export const creationCreatedNowText = 'המשתתף נוצר עכשיו.';
+export const creationAlreadyExistedText =
+  'המשתתף כבר היה קיים. מוצג מצבו הנוכחי, ולא בוצע שיוך בבקשה הזו.';
+export const creationUnknownText =
+  'לא ניתן לדעת אם המשתתף נוצר, ולכן לא מוצג קוד. אפשר רק לבדוק ולחזור על אותה בקשה, או לסגור. הבקשה נשמרת עד שתתקבל תשובה.';
+export const creationConflictText =
+  'מזהה הבקשה כבר שימש בקשה אחרת, ולכן לא נשלחה בקשה נוספת ולא נוצר משתתף. יש לבדוק את הרשימה ולהתחיל יצירה חדשה.';
+export function requestedPathText(name: string | null): string {
+  return name === null ? 'הבקשה הוגשה ללא מסלול.' : `הבקשה הוגשה עם המסלול ${name}.`;
+}
+export const assignmentNoneText = 'לא התבקש שיוך.';
+export const assignmentAssignedText = 'המשתתף שויך למסלול שנבחר.';
+export function assignmentRefusedText(reason: string): string {
+  return `המשתתף נוצר, אבל השיוך לא בוצע. ${reason}`;
+}
+export const assignmentUnknownText =
+  'המשתתף נוצר, אבל לא ניתן לדעת אם השיוך נשמר. אפשר לבדוק את המצב ולשייך בנפרד.';
+export const assignmentRefusedFallback = 'השיוך נדחה.';
+export const creationSendingText = 'שולח את הבקשה…';
+export const pendingRestoredNotice =
+  'שליחה קודמת של יצירת משתתף לא הסתיימה. ניתן לבדוק ולחזור עם אותה בקשה.';
+export const pendingDiscardedNotice =
+  'נמצא רישום שמור לא תקין של שליחה קודמת, והוא הוסר. לא שוחזרה שליחה.';
+export const storageUnavailableNotice =
+  'אחסון הדפדפן אינו זמין, ולכן לא ניתן יהיה לשחזר שליחה שלא הסתיימה לאחר רענון הדף.';

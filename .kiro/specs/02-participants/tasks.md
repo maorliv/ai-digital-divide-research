@@ -216,23 +216,23 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 14.7_
     - _Design: Manual checklist items_
 
-- [ ] 7. Batch 7: Creation dialog and the request lifecycle
+- [x] 7. Batch 7: Creation dialog and the request lifecycle
   - Deliverable: the creation dialog that creates a participant, shows the code, and recovers safely from lost replies and reloads, with creation and assignment outcomes shown separately.
   - Prerequisites: Batches 3 and 6 merged. Joint review of the three-field `sessionStorage` metadata (DD-11) before the batch is authorized. If review rejects it, the page-memory fallback is built and the storage tasks are dropped by decision.
   - Verification: Vitest and React Testing Library with a fake `sessionStorage` and a real server for the replay cases.
   - Completion: one logical submission never creates two participants, a reload never sends a request by itself, and no code or credential reaches any browser storage.
   - Stop point: report and wait for approval. Peer review is mandatory (retry safety and storage policy).
-  - [ ] 7.1 Build the creation dialog and its submission lifecycle
+  - [x] 7.1 Build the creation dialog and its submission lifecycle
     - One `request_id` per logical submission, frozen with the requested path at the first send and reused by every retry. While the outcome is `unknown`, the path choice, the confirmation step, create-another and a new creation are disabled, and the only action is the explicit same-request retry. A fresh identifier is used only after a confirmed or definitely rejected outcome. With a path and a not frozen experiment the freeze warning comes first, and cancelling creates no record. On a confirmed creation the dialog shows the new code, and a refused or unknown assignment still shows the participant and code, says why or that the outcome is unknown, shows the observed state, and offers the explicit assignment action for the same record and never a creation retry. A 201 is described as created now and a 200 as already existing, never as each other. `REQUEST_ID_MISMATCH` shows a conflict message, sends no request, allocates no identifier and creates nothing.
     - Tests (P22): identifier generation is spied, so a timeout, close, reopen and path edit allocate none. Retry sends the same identifier and path. Replay is shown as the current state with no assignment outcome. Cancelling the warning sends no creation request.
     - _Requirements: 1.2, 1.9, 1.11, 1.12, 14.2, 14.3, 14.4, 14.12_
     - _Design: Dialogs, Submission lifecycle, DD-11, DD-12, P22_
-  - [ ] 7.2 Add the pending-creation metadata and its fallback
+  - [x] 7.2 Add the pending-creation metadata and its fallback
     - Before the first send, store exactly the experiment id, `request_id` and requested path id (or null) under the per-experiment `sessionStorage` key. Restore only validates and shows the entry in the `unknown` state, never sends a request, and keeps new creation unavailable until the request returns 201, a 200 replay or a definite error. Clear after those outcomes and on `REQUEST_ID_MISMATCH`, keep after `CREATION_NOT_CONFIRMED`, a network error, a timeout and a 5xx answer. Unavailable or throwing storage falls back to page memory with a Hebrew notice and never blocks creation. Malformed, foreign or oversized values are removed with a notice. The researcher feature persists no code, credential, confirmation token, participant record or search text anywhere else, and none appears in a URL, router state or history state.
     - Tests: write precedes the first request, the value has exactly three keys, reload sends zero requests until the retry is activated, and one per activation. The retry returns 201 after a lost commit and 200 after a lost reply. After a 201 the storage holds no code or record. Storage that throws leaves creation working. A static check finds no write of a code, credential, confirmation, participant record or search text to browser storage (P18).
     - _Requirements: 15.4_
     - _Design: Pending creation metadata, Where the code and the credential may travel and rest, DD-11, P18, P22_
-  - [ ] 7.3 Record the manual checks for this batch
+  - [x] 7.3 Record the manual checks for this batch
     - Manual: reload during an unresolved submission and reconcile it, keyboard-only pass over the dialog, screen-reader pass over the outcome messages, and a check that the roster shows a duplicate if a tab was closed mid-submission. Record results, and the accepted limit that a closed tab loses the metadata.
     - _Requirements: 14.7_
     - _Design: Manual checklist items_

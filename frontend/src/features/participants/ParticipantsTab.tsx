@@ -1,9 +1,14 @@
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import type { ParticipantOverview, ParticipantStatus } from './api/participantsApi.ts';
+import { CreationDialog } from './dialogs/CreationDialog.tsx';
+import { useCreationSubmission } from './dialogs/useCreationSubmission.ts';
+import { createButtonLabel } from './messages.he.ts';
 import { ParticipantRoster } from './roster/ParticipantRoster.tsx';
 import { countParticipants, filterRoster } from './rosterModel.ts';
 
@@ -14,10 +19,22 @@ export function ParticipantsTab() {
   const [status, setStatus] = useState<StatusFilter>(null);
   const counts = countParticipants(overview.participants);
   const pathNames = new Map(overview.paths.map((path) => [path.path_id, path.path_name]));
+  // Held here, above the dialog, so closing the dialog keeps a pending submission. A restored one
+  // opens the dialog in the unknown state and sends nothing.
+  const submission = useCreationSubmission(overview.experiment_id, pathNames);
+  const [creating, setCreating] = useState(submission.phase === 'unknown');
   const visible = filterRoster(overview.participants, { status });
 
   return (
     <Stack spacing={3}>
+      {!creating && submission.notice ? <Alert severity="info">{submission.notice}</Alert> : null}
+      <Button
+        variant="contained"
+        onClick={() => setCreating(true)}
+        sx={{ alignSelf: 'flex-start' }}
+      >
+        {createButtonLabel}
+      </Button>
       <ToggleButtonGroup
         exclusive
         value={status ?? 'all'}
@@ -46,6 +63,15 @@ export function ParticipantsTab() {
         pathNames={pathNames}
         hasParticipants={counts.all > 0}
       />
+      {creating ? (
+        <CreationDialog
+          experimentId={overview.experiment_id}
+          participants={overview.participants}
+          pathNames={pathNames}
+          submission={submission}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
     </Stack>
   );
 }

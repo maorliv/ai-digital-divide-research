@@ -12,6 +12,9 @@ export const participantCodeMessages: Record<string, string> = {
   PATH_NOT_IN_EXPERIMENT: 'מסלול הביצוע אינו שייך לניסוי זה.',
   CONFIRMATION_REQUIRED: 'שינוי השיוך דורש אישור מפורש.',
   CONFIRMATION_STALE: 'מצב השיוך השתנה מאז שהאישור התבקש. המסך עודכן, ויש לאשר מחדש.',
+  CREATION_NOT_SAVED: 'המשתתף לא נוצר. אפשר לחזור על אותה בקשה.',
+  CREATION_NOT_CONFIRMED: 'לא ניתן לאשר אם המשתתף נוצר. אפשר לבדוק ולחזור על אותה בקשה.',
+  REQUEST_ID_MISMATCH: 'מזהה הבקשה כבר שימש בקשה אחרת. לא נשלחה בקשה נוספת ולא נוצר משתתף.',
 };
 
 /** Codes that show the displayed roster is out of date, so the screen must reload. */

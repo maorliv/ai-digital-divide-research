@@ -87,3 +87,24 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - The committed `frontend/src/shared/api/generated/openapi.json` lists the `ai-interaction` routes, because `backend/scripts/export_openapi.py` always exports the Full V1 composition (Spec 04 JD-4). The running Minimum V1 app does not mount them.
 - An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
+
+## Spec 02, Participants: creation dialog and the request lifecycle (Batch 7)
+
+Same status values as above, plus `Verified (manual)` for a check that was run by hand. The Vitest tests use a mocked API module and a fake `sessionStorage` under jsdom. The developer waived an automated Vitest run against the real backend for this batch. Instead, on 2026-12-28 at commit `31de8dd`, Claude ran the replay cases in Chrome against the real backend and PostgreSQL. All four passed:
+
+1. Lost reply, reload, retry: the retry gave 200 and the database held one row.
+2. A request that never arrived: the retry gave 201 and created one new row.
+3. A reload alone sent no request.
+4. A reused `request_id` with another path gave 409 and created nothing.
+
+On the same day Claude also ran the keyboard pass with scripted key presses, and a creation request that never answers: the dialog left the sending state after 30 seconds and the retry created one participant. The screen-reader pass was not run.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Reload during an unresolved submission | Stop the backend, press create, then restart it and reload the tab. The dialog opens as "unknown" with the notice and sends nothing. One press of the retry action sends one request and shows either "created now" (201) or "already existed" (200). | Verified (manual), 2026-12-28, cases 1 to 3 above |
+| Keyboard-only pass over the dialog | Open the creation dialog, choose a path, confirm the freeze warning, and use the retry action with the keyboard only. Focus stays in the dialog and shows a visible focus indicator. | Verified (manual), 2026-12-28: choice, warning, retry and close by keyboard, and focus returned to the create button. The focus indicator was not measured |
+| Screen-reader pass over the outcome messages | "Created now", "already existed", the refused and unknown assignment messages and the conflict message are announced as text. | Not verified |
+| Reused request id with another path | Send the stored `request_id` with a different path. The answer is 409 `REQUEST_ID_MISMATCH` and no participant is created. | Verified (manual), 2026-12-28, case 4 above |
+| Duplicate after a closed tab | Start a creation, close the tab before the answer, open a new tab and create again. The roster may show two participants, and the second is a new submission. | Not verified |
+
+Accepted limit (DD-11, synthetic V1 only): a closed tab loses the pending metadata, so a creation started there can later appear as a visible duplicate. No accessibility compliance is claimed.

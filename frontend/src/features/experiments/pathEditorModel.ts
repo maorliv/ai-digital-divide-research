@@ -117,10 +117,10 @@ export function draftSignature(name: string, rows: DraftActivity[]): string {
   return JSON.stringify(toPathSave(name, rows));
 }
 
-/** Issues the server reported for one activity position (1-based). */
-export function issuesAtPosition<T extends { position?: number | null }>(
+/** Issues the server reported for one saved activity. Rows are matched by id, not by draft position. */
+export function issuesForActivity<T extends { activity_id?: string | null }>(
   issues: T[],
-  position: number,
+  activityId: string | null,
 ): T[] {
-  return issues.filter((issue) => issue.position === position);
+  return activityId === null ? [] : issues.filter((issue) => issue.activity_id === activityId);
 }

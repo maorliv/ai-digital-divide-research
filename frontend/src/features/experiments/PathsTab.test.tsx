@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App.tsx';
 import { ApiError } from '../../shared/api/index.ts';
 import * as api from './api.ts';
+import { reasonMessages } from '../../shared/messages/reasonMessages.he.ts';
 import type { ExperimentDetail } from './api.ts';
 import { experimentsRoutes } from './routes.tsx';
 
@@ -135,5 +136,84 @@ describe('path editor', () => {
     for (const name of ['שמירת המסלול', 'הוספת פעילות', 'העברת פעילות 1 למטה', 'הסרת פעילות 1']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
+  });
+
+  it('shows a row issue beside its activity after a move, matched by activity_id', async () => {
+    const experiment = detail(false);
+    experiment.paths[0].issues = [
+      { code: 'ACTIVITY_CONDITION_NOT_SELECTED', activity_id: 'a2', position: 2 },
+    ];
+    vi.mocked(api.readExperiment).mockResolvedValue(experiment);
+    renderPaths();
+    expect(await screen.findByRole('list', { name: 'בעיות בפעילות 2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'העברת פעילות 2 למעלה' }));
+    // The activity with the issue is now first, and the issue moved with it.
+    const list = await screen.findByRole('list', { name: 'בעיות בפעילות 1' });
+    expect(list.textContent).toContain(reasonMessages.ACTIVITY_CONDITION_NOT_SELECTED);
+    expect(screen.queryByRole('list', { name: 'בעיות בפעילות 2' })).toBeNull();
+  });
+
+  it('shows a Hebrew error and keeps the form when the server rejects an activity', async () => {
+    vi.mocked(api.readExperiment).mockResolvedValue(detail(false));
+    vi.mocked(api.savePath).mockRejectedValue(
+      new ApiError({
+        kind: 'http',
+        status: 422,
+        detail: [
+          { loc: ['body', 'activities', 0, 'activity_id'], msg: 'x', type: 'unknown_activity_id' },
+        ],
+      }),
+    );
+    renderPaths();
+    fireEvent.click(await screen.findByRole('button', { name: 'הסרת פעילות 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת המסלול' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('נדחתה');
+    expect(screen.queryByRole('button', { name: 'הסרת פעילות 2' })).toBeNull();
+  });
+
+  it('blocks every edit while a save is in flight', async () => {
+    vi.mocked(api.readExperiment).mockResolvedValue(detail(false));
+    vi.mocked(api.savePath).mockReturnValue(new Promise(() => undefined));
+    renderPaths();
+    fireEvent.click(await screen.findByRole('button', { name: 'שמירת המסלול' }));
+    await waitFor(() => {
+      expect(
+        (screen.getByRole('button', { name: 'הוספת פעילות' }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+    });
+    for (const name of ['הסרת פעילות 1', 'העברת פעילות 1 למטה']) {
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(
+      screen.getByRole('combobox', { name: 'משימה בפעילות 1' }).getAttribute('aria-readonly'),
+    ).toBe('true');
+    expect((screen.getByRole('textbox', { name: 'שם המסלול' }) as HTMLInputElement).readOnly).toBe(
+      true,
+    );
+  });
+
+  it('keeps the live region visually hidden inside a positioned parent', async () => {
+    vi.mocked(api.readExperiment).mockResolvedValue(detail(false));
+    renderPaths();
+    fireEvent.click(await screen.findByRole('button', { name: 'העברת פעילות 1 למטה' }));
+    const region = await screen.findByText('פעילות הועברה למקום 2 מתוך 2.');
+    const style = getComputedStyle(region);
+    expect(style.position).toBe('absolute');
+    expect(style.left).not.toBe('-9999px');
+    expect(style.width).toBe('1px');
+    expect(getComputedStyle(region.parentElement as HTMLElement).position).toBe('relative');
+  });
+
+  it('moves focus to a neighbor after removal, and to the add button when no row is left', async () => {
+    vi.mocked(api.readExperiment).mockResolvedValue(detail(false));
+    renderPaths();
+    fireEvent.click(await screen.findByRole('button', { name: 'הסרת פעילות 1' }));
+    // The former second row is now first and takes the focus.
+    const remaining = await screen.findByRole('button', { name: 'הסרת פעילות 1' });
+    await waitFor(() => expect(document.activeElement).toBe(remaining));
+    fireEvent.click(remaining);
+    const add = await screen.findByRole('button', { name: 'הוספת פעילות' });
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 });

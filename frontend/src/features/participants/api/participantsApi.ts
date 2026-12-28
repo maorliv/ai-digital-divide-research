@@ -15,6 +15,18 @@ export function readParticipantOverview(
     signal,
   });
 }
+export type AssignmentPreview = Schemas['AssignmentPreviewOut'];
+
+/** The only source of the freeze warning, the path names, their eligibility and the confirmation. */
+export function readAssignmentPreview(
+  experimentId: string,
+  signal?: AbortSignal,
+): Promise<AssignmentPreview> {
+  return apiRequest('GET', `/researcher/experiments/${experimentId}/assignment-preview`, {
+    signal,
+  });
+}
+
 export type AssignmentRequest = Schemas['AssignmentRequest'];
 export type AssignmentWrite = Schemas['AssignmentWriteOut'];
 
@@ -25,6 +37,12 @@ export function assignPath(
   return apiRequest('PUT', `/researcher/participants/${participantId}/assignment`, { body });
 }
 
-export function unassignPath(participantId: string): Promise<AssignmentWrite> {
-  return apiRequest('DELETE', `/researcher/participants/${participantId}/assignment`);
+/** `expectedPathId` is always sent, as the path shown as current or an explicit null. */
+export function unassignPath(
+  participantId: string,
+  expectedPathId: string | null,
+): Promise<AssignmentWrite> {
+  return apiRequest('DELETE', `/researcher/participants/${participantId}/assignment`, {
+    body: { expected_path_id: expectedPathId },
+  });
 }

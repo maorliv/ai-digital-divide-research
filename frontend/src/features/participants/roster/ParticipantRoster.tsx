@@ -11,9 +11,16 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { ParticipantState, ParticipantStatus } from '../api/participantsApi.ts';
-import { lockedRowText, lockNote, statusLabels } from '../messages.he.ts';
+import { AssignmentDialog } from '../dialogs/AssignmentDialog.tsx';
+import {
+  assignButtonLabel,
+  lockedRowText,
+  lockNote,
+  reassignButtonLabel,
+  statusLabels,
+} from '../messages.he.ts';
 
 const statusIcons: Record<ParticipantStatus, ReactElement> = {
   unassigned: <RadioButtonUncheckedIcon />,
@@ -29,73 +36,97 @@ export function StatusChip({ status }: { status: ParticipantStatus }) {
 }
 
 export function ParticipantRoster({
+  experimentId,
   participants,
+  allParticipants,
   pathNames,
   hasParticipants,
 }: {
+  experimentId: string;
+  /** The rows to show, after filtering. */
   participants: readonly ParticipantState[];
+  /** The whole roster, which the assignment dialog uses for counts. */
+  allParticipants: readonly ParticipantState[];
   pathNames: ReadonlyMap<string, string>;
   hasParticipants: boolean;
 }) {
-  if (participants.length === 0) {
-    return (
-      <Typography>
-        {hasParticipants
-          ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
-          : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
-      </Typography>
-    );
-  }
+  const [dialogParticipantId, setDialogParticipantId] = useState<string | null>(null);
+  // The dialog is rendered in every branch: a filter that hides all rows must not close it.
+  const dialog = dialogParticipantId ? (
+    <AssignmentDialog
+      experimentId={experimentId}
+      participantId={dialogParticipantId}
+      participants={allParticipants}
+      onClose={() => setDialogParticipantId(null)}
+    />
+  ) : null;
+  // One return with the dialog as its last child, so it keeps its position in the tree (and its
+  // state) whether or not the filter leaves rows.
   return (
     <>
-      <TableContainer component={Paper} variant="outlined">
-        <Table aria-label="רשימת המשתתפים">
-          <TableHead>
-            <TableRow>
-              <TableCell>קוד</TableCell>
-              <TableCell>סטטוס</TableCell>
-              <TableCell>מסלול</TableCell>
-              <TableCell>נוצר ב</TableCell>
-              <TableCell>פעולות</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {participants.map((participant) => {
-              const locked = participant.status === 'locked';
-              return (
-                <TableRow key={participant.participant_id}>
-                  <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
-                    {participant.code}
-                  </TableCell>
-                  <TableCell>
-                    <StatusChip status={participant.status} />
-                  </TableCell>
-                  <TableCell>
-                    {participant.assigned_path_id
-                      ? (pathNames.get(participant.assigned_path_id) ?? 'מסלול לא ידוע')
-                      : 'ללא מסלול'}
-                  </TableCell>
-                  <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
-                  <TableCell>
-                    {/* The assignment dialogs belong to S02-B06 and S02-B07. */}
-                    <Button variant="outlined" size="small" disabled>
-                      שינוי שיוך
-                    </Button>
-                    {locked ? (
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        {lockedRowText}
-                      </Typography>
-                    ) : null}
-                  </TableCell>
+      {participants.length === 0 ? (
+        <Typography>
+          {hasParticipants
+            ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
+            : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
+        </Typography>
+      ) : (
+        <>
+          <TableContainer component={Paper} variant="outlined">
+            <Table aria-label="רשימת המשתתפים">
+              <TableHead>
+                <TableRow>
+                  <TableCell>קוד</TableCell>
+                  <TableCell>סטטוס</TableCell>
+                  <TableCell>מסלול</TableCell>
+                  <TableCell>נוצר ב</TableCell>
+                  <TableCell>פעולות</TableCell>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <Typography variant="body2" sx={{ mt: 2 }}>
-        {lockNote}
-      </Typography>
+              </TableHead>
+              <TableBody>
+                {participants.map((participant) => {
+                  const locked = participant.status === 'locked';
+                  return (
+                    <TableRow key={participant.participant_id}>
+                      <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
+                        {participant.code}
+                      </TableCell>
+                      <TableCell>
+                        <StatusChip status={participant.status} />
+                      </TableCell>
+                      <TableCell>
+                        {participant.assigned_path_id
+                          ? (pathNames.get(participant.assigned_path_id) ?? 'מסלול לא ידוע')
+                          : 'ללא מסלול'}
+                      </TableCell>
+                      <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          disabled={locked}
+                          onClick={() => setDialogParticipantId(participant.participant_id)}
+                        >
+                          {participant.assigned_path_id ? reassignButtonLabel : assignButtonLabel}
+                        </Button>
+                        {locked ? (
+                          <Typography variant="body2" sx={{ mt: 1 }}>
+                            {lockedRowText}
+                          </Typography>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Typography variant="body2" sx={{ mt: 2 }}>
+            {lockNote}
+          </Typography>
+        </>
+      )}
+      {dialog}
     </>
   );
 }

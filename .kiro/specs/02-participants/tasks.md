@@ -195,23 +195,23 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 13.9, 14.7_
     - _Design: Manual checklist items_
 
-- [ ] 6. Batch 6: Assignment dialogs and the freeze warning
+- [x] 6. Batch 6: Assignment dialogs and the freeze warning
   - Deliverable: the reassign, assign and unassign dialogs, with the freeze warning built from one preview, disabled path choices with reasons, and correct handling of rejections, stale confirmations, busy previews and unknown outcomes.
   - Prerequisites: Batches 2 and 5 merged. Spec 01, Batch 5 for real integration. A shared location for the Hebrew reason messages, or a local copy (DD-8).
   - Verification: Vitest and React Testing Library for the warning flow and the path choice list, and the manual checks named below.
   - Completion: the warning, the issues, the path names, the eligibility of each choice and the confirmation always describe one state, and an assignment is never sent without a confirmation that came from the latest preview.
   - Stop point: report and wait for approval.
-  - [ ] 6.1 Build the path choice list and the preview fetch
+  - [x] 6.1 Build the path choice list and the preview fetch
     - Every path of the participant's experiment and no other. Not assignable paths are disabled with every issue written as Hebrew text under the choice. At least one assignable path stays selectable. Each choice shows its name, the number of participants on it and how many are locked, taken from the roster as information only, in the preview's order. No choice is preselected, highlighted or recommended, and the current path is marked. The eligibility rules of Spec 01 are not duplicated. A busy preview shows a retry message with no warning, no issue from older data, a disabled confirmation and no request.
     - Tests: no preselected choice and no recommended label, disabled choices carry text reasons, counts never reorder the list, a busy preview disables confirmation and sends nothing (P15, P24).
     - _Requirements: 4.1, 4.2, 4.3, 4.9_
     - _Design: Allocation, Dialogs, DD-2, DD-15, P15, P24_
-  - [ ] 6.2 Build the freeze warning and the confirmation flow
+  - [x] 6.2 Build the freeze warning and the confirmation flow
     - Before the first assignment of an experiment that is not frozen, even when every path is assignable, show a Hebrew warning that lists every path that is not assignable with every reason, states that editing the definition and adding paths become unavailable, and offers cancel or confirm. Cancel changes nothing and sends no request. Confirm passes the confirmation unchanged. A frozen preview shows no warning and sends no confirmation. A rejection (not assignable, not found, wrong experiment, missing or stale confirmation) refetches the preview, re-renders the choices with the current reasons, clears a selection that is no longer assignable and drops the old confirmation, and a changed definition shows a refreshed warning that needs a new confirmation. Identical content frozen meanwhile proceeds without a new warning. The state shown after a standalone `ASSIGNMENT_NOT_CONFIRMED` is an observation, with a retry that keeps the original expected state. Dialogs trap focus and return it, and the unassign confirmation uses the destructive color of the theme. Assignment and unassignment requests always send `expected_path_id`.
     - Tests: the warning is built from the preview response only. Stale-confirmation and not-assignable rejections trigger a new preview. A refused or unknown outcome is described as such. The request always carries `expected_path_id`, including an explicit null.
     - _Requirements: 4.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.14_
     - _Design: Dialogs, Freeze warning, One source for the warning, Refresh after a rejection, P15_
-  - [ ] 6.3 Record the manual checks for this batch
+  - [x] 6.3 Record the manual checks for this batch
     - Manual: keyboard-only pass over both dialogs, screen-reader pass over the warning and the disabled reasons, 200 percent zoom, and an end-to-end check that assignment shows the header read-only without a reload once Spec 01, Batch 7 is available. Record results and gaps.
     - _Requirements: 14.7_
     - _Design: Manual checklist items_

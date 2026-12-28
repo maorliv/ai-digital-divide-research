@@ -17,6 +17,18 @@ from app.modules.monitoring.classification import (
 )
 from app.modules.monitoring.classification import ParticipationState as S
 from app.modules.monitoring.evidence import PlannedOccurrence, RosterRow, RunRecord
+from app.modules.monitoring.occurrence import (
+    MeasurementIndicator,
+    OccurrenceEvidence,
+    OccurrenceStatus,
+    PlanEntry,
+    ProgressRowView,
+    SubmissionView,
+    build_permission,
+    build_timing,
+    classify_occurrence,
+)
+from app.modules.monitoring.summary import summarize
 from app.modules.participants import service as real_participants
 from app.modules.runtime import service as runtime
 from app.modules.runtime.service import RuntimeService
@@ -169,3 +181,67 @@ def test_a_failed_progress_read_is_unknown_under_every_profile(profile):
     row = RosterRow(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "ref")
     result = classify_participation(ParticipantEvidence(row, profile, ProgressRead("failed"), ()))
     assert (result.state, result.reason) == (S.UNKNOWN, "progress_read_failed")
+
+
+def test_real_providers_feed_summary_occurrence_timing_and_permission(
+    new_session,
+    db,
+    definition,
+    clock,  # noqa: F811
+):
+    """Spec 05 tasks 3.2 and 3.3 over the real Runtime, Participants and Experiments services."""
+    participant_id = _assigned(db, definition)
+    clock.set(datetime.now(UTC) + timedelta(hours=1))
+    service = RuntimeService(new_session(), clock, real_participants, real_experiments)
+    first = service.start_current(participant_id, None)
+    service.submit(participant_id, first.activity_id, uuid.uuid4(), "answer", clock.now())
+
+    session = new_session()
+    classified = _classify(session, definition, participant_id, DRAFTED)
+    summary = summarize([classified])
+    assert summary.counts[S.IN_PROGRESS] == 1 and sum(summary.counts.values()) == 1
+
+    item = next(
+        i
+        for i in real_participants.list_participants(session, definition.experiment_id)
+        if i.participant_id == participant_id
+    )
+    path = real_experiments.get_execution_path(session, item.assigned_path_id, item.definition_ref)
+    progress = runtime.get_progress(session, participant_id)
+    submissions = runtime.list_submissions(session, definition.experiment_id, participant_id)
+    done = progress.activities[0]
+    submitted = [s for s in submissions if s.activity_id == done.activity_id]
+    evidence = OccurrenceEvidence(
+        done.activity_id,
+        (
+            ProgressRowView(
+                done.activity_id,
+                done.state,
+                done.condition_id,
+                done.started_at,
+                done.ended_at,
+                done.duration_ms,
+                MeasurementIndicator(done.measurement.status, done.measurement.cause),
+            ),
+        ),
+        tuple(
+            SubmissionView(s.submission_id, s.condition_id, s.submitted_at, s.duration_ms)
+            for s in submitted
+        ),
+        progress_ok=True,
+        progress_complete=True,
+        submissions_ok=True,
+    )
+    result = classify_occurrence(evidence)
+    assert result.status is OccurrenceStatus.COMPLETED
+    timing = build_timing(evidence, result.status)
+    recorded = {(v.field, v.source): v.value for v in timing.values}
+    # The values are exactly what the providers recorded.
+    assert recorded[("duration_ms", "get_progress")] == done.duration_ms
+    assert recorded[("submitted_at", "list_submissions")] == submitted[0].submitted_at
+    entry = next(a for a in path.activities if a.activity_id == done.activity_id)
+    permission = build_permission(
+        PlanEntry(entry.condition_id, entry.ai_access_allowed), done.condition_id
+    )
+    assert permission.experienced_condition_established is True
+    assert permission.status == ("allowed" if entry.ai_access_allowed else "not_allowed")

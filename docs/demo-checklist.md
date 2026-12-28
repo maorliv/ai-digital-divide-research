@@ -97,12 +97,12 @@ Same status values as above, plus `Verified (manual)` for a check that was run b
 3. A reload alone sent no request.
 4. A reused `request_id` with another path gave 409 and created nothing.
 
-The keyboard and screen-reader checks below were not run.
+On the same day Claude also ran the keyboard pass with scripted key presses, and a creation request that never answers: the dialog left the sending state after 30 seconds and the retry created one participant. The screen-reader pass was not run.
 
 | Check | What to look at | Status |
 | --- | --- | --- |
 | Reload during an unresolved submission | Stop the backend, press create, then restart it and reload the tab. The dialog opens as "unknown" with the notice and sends nothing. One press of the retry action sends one request and shows either "created now" (201) or "already existed" (200). | Verified (manual), 2026-12-28, cases 1 to 3 above |
-| Keyboard-only pass over the dialog | Open the creation dialog, choose a path, confirm the freeze warning, and use the retry action with the keyboard only. Focus stays in the dialog and shows a visible focus indicator. | Not verified |
+| Keyboard-only pass over the dialog | Open the creation dialog, choose a path, confirm the freeze warning, and use the retry action with the keyboard only. Focus stays in the dialog and shows a visible focus indicator. | Verified (manual), 2026-12-28: choice, warning, retry and close by keyboard, and focus returned to the create button. The focus indicator was not measured |
 | Screen-reader pass over the outcome messages | "Created now", "already existed", the refused and unknown assignment messages and the conflict message are announced as text. | Not verified |
 | Reused request id with another path | Send the stored `request_id` with a different path. The answer is 409 `REQUEST_ID_MISMATCH` and no participant is created. | Verified (manual), 2026-12-28, case 4 above |
 | Duplicate after a closed tab | Start a creation, close the tab before the answer, open a new tab and create again. The roster may show two participants, and the second is a new submission. | Not verified |

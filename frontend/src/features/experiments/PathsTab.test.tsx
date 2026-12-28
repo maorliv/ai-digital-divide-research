@@ -193,6 +193,39 @@ describe('path editor', () => {
     );
   });
 
+  it('blocks a second save until the reload after a save has finished', async () => {
+    vi.mocked(api.readExperiment)
+      .mockResolvedValueOnce(detail(false))
+      .mockReturnValue(new Promise(() => undefined));
+    vi.mocked(api.savePath).mockResolvedValue({ ...detail(false).paths[0], version: 2 });
+    renderPaths();
+    const button = await screen.findByRole('button', { name: 'שמירת המסלול' });
+    fireEvent.click(button);
+    // The second read is the reload. It never answers here, so the save itself is already done.
+    await waitFor(() => {
+      expect(api.readExperiment).toHaveBeenCalledTimes(2);
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(button.closest('form') as HTMLFormElement);
+    expect(api.savePath).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns focus to the save button when the saved form is replaced', async () => {
+    const saved = detail(false);
+    saved.paths[0].version = 2;
+    vi.mocked(api.readExperiment).mockResolvedValueOnce(detail(false)).mockResolvedValue(saved);
+    vi.mocked(api.savePath).mockResolvedValue(saved.paths[0]);
+    renderPaths();
+    const before = await screen.findByRole('button', { name: 'שמירת המסלול' });
+    before.focus();
+    fireEvent.click(before);
+    await waitFor(() => {
+      const after = screen.getByRole('button', { name: 'שמירת המסלול' });
+      expect(after).not.toBe(before);
+      expect(document.activeElement).toBe(after);
+    });
+  });
+
   it('keeps the live region visually hidden inside a positioned parent', async () => {
     vi.mocked(api.readExperiment).mockResolvedValue(detail(false));
     renderPaths();

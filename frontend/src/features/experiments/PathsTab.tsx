@@ -62,7 +62,10 @@ function NewPathForm({ experimentId, readOnly }: { experimentId: string; readOnl
 export function PathsTab() {
   const experiment = useRouteLoaderData(EXPERIMENT_ROUTE_ID) as ExperimentDetail;
   const revalidator = useRevalidator();
-  const refresh = () => {
+  // The saved form is replaced after the reload. This tells the new one to take the focus back.
+  const [savedPathId, setSavedPathId] = useState<string | null>(null);
+  const refresh = (pathId: string) => {
+    setSavedPathId(pathId);
     void revalidator.revalidate();
   };
   return (
@@ -87,7 +90,10 @@ export function PathsTab() {
               tasks={experiment.tasks}
               conditions={experiment.conditions}
               readOnly={experiment.frozen}
-              onSaved={refresh}
+              onSaved={() => {
+                refresh(path.id);
+              }}
+              restoreFocus={savedPathId === path.id}
             />
           </Stack>
         </Paper>

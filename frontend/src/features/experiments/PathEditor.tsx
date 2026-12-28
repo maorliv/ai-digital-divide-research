@@ -44,7 +44,17 @@ interface PathEditorProps {
   conditions: ConditionOut[];
   readOnly: boolean;
   onSaved: () => void;
+  /** This form replaced the one that was just saved, so keyboard focus must not be lost. */
+  restoreFocus?: boolean;
 }
+
+/** The chosen condition is filled, so it stands out from the page by more than 3:1. */
+const selectedConditionSx = {
+  '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': {
+    bgcolor: 'primary.main',
+    color: 'primary.contrastText',
+  },
+} as const;
 
 type FocusButton = 'up' | 'down' | 'remove';
 
@@ -61,7 +71,14 @@ const ACTIVITY_REJECTED_MESSAGE =
  * Editor of one linear path. The server decides whether the path is valid: this form only
  * collects the rows and sends them. The draft stays mounted through a failed save and a freeze.
  */
-export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathEditorProps) {
+export function PathEditor({
+  path,
+  tasks,
+  conditions,
+  readOnly,
+  onSaved,
+  restoreFocus = false,
+}: PathEditorProps) {
   const [name, setName] = useState(path.name);
   const [rows, setRows] = useState<DraftActivity[]>(() =>
     draftFromActivities(path.activities, tasks),
@@ -73,6 +90,7 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
   const pendingFocus = useRef<PendingFocus | null>(null);
   const container = useRef<HTMLFormElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   // Set after a successful save until the reload remounts this form, so no edit is made in between.
   const [reloading, setReloading] = useState(false);
   const save = useSave();
@@ -104,6 +122,13 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
     }
   }, [rows]);
 
+  useEffect(() => {
+    // Only when focus was lost with the replaced form, never away from another control.
+    if (restoreFocus && document.activeElement === document.body) {
+      saveButton.current?.focus();
+    }
+  }, [restoreFocus]);
+
   function move(index: number, direction: -1 | 1) {
     const next = moveActivity(rows, index, direction);
     if (next === rows) {
@@ -124,6 +149,9 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
     void save.run(
       () => savePath(path.id, toPathSave(name, rows)),
       () => {
@@ -212,6 +240,8 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
                 <ToggleButtonGroup
                   exclusive
                   size="small"
+                  color="primary"
+                  sx={selectedConditionSx}
                   aria-label={`תנאי בפעילות ${position}`}
                   value={row.conditionId}
                   disabled={readOnly || busy}
@@ -309,7 +339,7 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
           >
             הוספת פעילות
           </Button>
-          <Button type="submit" variant="contained" disabled={save.pending}>
+          <Button ref={saveButton} type="submit" variant="contained" disabled={busy}>
             שמירת המסלול
           </Button>
         </Stack>

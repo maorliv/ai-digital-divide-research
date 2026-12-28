@@ -12,6 +12,10 @@ export type TaskCreate = Schemas['TaskCreate'];
 export type TaskUpdate = Schemas['TaskUpdate'];
 export type VariantCreate = Schemas['VariantCreate'];
 export type VariantUpdate = Schemas['VariantUpdate'];
+export type ConditionOut = Schemas['ConditionOut'];
+export type PathOut = Schemas['PathOut'];
+export type PathSave = Schemas['PathSave'];
+export type ActivityOut = Schemas['ActivityOut'];
 
 const BASE = '/researcher';
 
@@ -48,4 +52,10 @@ export function createVariant(taskId: string, body: VariantCreate): Promise<Vari
 
 export function updateVariant(variantId: string, body: VariantUpdate): Promise<VariantOut> {
   return apiRequest('PATCH', `${BASE}/variants/${variantId}`, { body });
+}
+export function createPath(experimentId: string, name: string): Promise<PathOut> {
+  return apiRequest('POST', `${BASE}/experiments/${experimentId}/paths`, { body: { name } });
+}
+export function savePath(pathId: string, body: PathSave): Promise<PathOut> {
+  return apiRequest('PUT', `${BASE}/paths/${pathId}`, { body });
 }

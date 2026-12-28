@@ -277,6 +277,7 @@ export function CreationDialog({
           experimentId={experimentId}
           participantId={result.participant_id}
           participants={participants}
+          originalPathId={null}
           onClose={() => setAssigning(false)}
         />
       ) : null}

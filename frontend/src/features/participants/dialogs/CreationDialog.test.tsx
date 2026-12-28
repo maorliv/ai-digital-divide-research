@@ -265,6 +265,35 @@ describe('outcomes', () => {
     expect(screen.queryByRole('button', { name: retryCreationLabel })).toBeNull();
   });
 
+  it('recovers a refused assignment with the original expected state, not the refreshed one', async () => {
+    vi.mocked(api.readAssignmentPreview).mockResolvedValue({
+      ...preview(true),
+      paths: [
+        { path_id: 'p1', path_name: 'מסלול ראשון', assignable: true, issues: [] },
+        { path_id: 'p2', path_name: 'מסלול שני', assignable: true, issues: [] },
+      ],
+    });
+    vi.mocked(api.createParticipant).mockResolvedValueOnce(
+      made({
+        assignment: { outcome: 'refused', code: 'EXPERIMENT_BUSY' },
+        observed_state: person(null),
+      }),
+    );
+    vi.mocked(api.assignPath).mockRejectedValue(http(409, 'ASSIGNMENT_CHANGED'));
+    // Another researcher assigned p2 before the roster was refreshed.
+    renderHost([person('p2')]);
+    await press(createSubmitLabel);
+    await press(assignCreatedLabel);
+    await choose();
+    await press('שיוך');
+    await waitFor(() => {
+      expect(api.assignPath).toHaveBeenCalledWith(
+        'x',
+        expect.objectContaining({ path_id: 'p1', expected_path_id: null }),
+      );
+    });
+  });
+
   it('shows an unknown assignment with the participant and code, never as a creation retry', async () => {
     vi.mocked(api.createParticipant).mockResolvedValueOnce(
       made({ assignment: { outcome: 'unknown' }, observed_state: person('p1') }),

@@ -30,12 +30,18 @@ export function readAssignmentPreview(
 export type CreationRequest = Schemas['CreationRequest'];
 export type CreationResult = Schemas['CreationOut'];
 
+/** Longer than any normal creation. After it the outcome is unknown and can be reconciled. */
+export const CREATION_TIMEOUT_MS = 30_000;
+
 /** The body carries the same `request_id` and `path_id` on every send of one logical submission. */
 export function createParticipant(
   experimentId: string,
   body: CreationRequest,
 ): Promise<CreationResult> {
-  return apiRequest('POST', `/researcher/experiments/${experimentId}/participants`, { body });
+  return apiRequest('POST', `/researcher/experiments/${experimentId}/participants`, {
+    body,
+    signal: AbortSignal.timeout(CREATION_TIMEOUT_MS),
+  });
 }
 
 export type AssignmentRequest = Schemas['AssignmentRequest'];

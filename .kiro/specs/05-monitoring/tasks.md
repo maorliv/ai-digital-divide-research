@@ -118,23 +118,23 @@ Final Hebrew wording of every message class is written by the developer and need
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 6.8, 6.9, 6.10, 6.12, 6.13, 6.15_
     - _Design: Counts, UT-5_
 
-- [ ] 3. Batch 3: Participation state, occurrence status and timing view
+- [x] 3. Batch 3: Participation state, occurrence status and timing view
   - Deliverable: the pure classification of each participant into exactly one display state with its evidence, the occurrence status, the timing view and the AI permission view, with every unsupported inference falling toward unknown.
   - Prerequisites: Batch 2 merged. A decision on MA-1 (a stale earlier state versus unknown now) before the batch is authorized.
   - Verification: table-driven tests for every rule under the `current`, `drafted` and `full_history` profiles.
   - Completion: no state is inferred from a lock, silence, elapsed time or a count, and each unsupported case is unknown with its missing evidence stated.
   - Stop point: report and wait for approval. Peer review is mandatory (time display, AI condition information).
-  - [ ] 3.1 Implement the participation display state
+  - [x] 3.1 Implement the participation display state
     - Exactly one of the six states per roster row, derived at read time and never stored: unassigned for a row with no path, not started only under a completeness guarantee with a successful complete read and no contradicting evidence, in progress when Runtime reports an `in_progress` occurrence and nothing conflicts, completed only with participation-level evidence of completion, ended without completion only with that evidence, and unknown otherwise with the missing evidence named. No state is inferred from a lock, from silence, from elapsed time, from a count, or from a failed, incomplete or timed-out occurrence alone, and "in progress" is never presented as currently active. With every planned occurrence confirmed and no participation-level evidence, the detail states that Runtime has not reported the end. Between completed occurrences, or with a failed, incomplete or timed-out latest occurrence and no participation-level evidence, the state is unknown, and without a completeness guarantee an assigned participant is unknown. Withdrawal, cancellation and assignment removal stay separate facts. Abandonment is never detected.
     - Tests (UT-1, UT-3): every rule under each profile, dormant states with fakes (`failed`, `incomplete`, `timed_out`, partial output, a provider `not_started` row as a conflict), and the profile gating (UT-2).
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 20.4_
     - _Design: Participation state precedence, MA-1, MA-15, UT-1, UT-3_
-  - [ ] 3.2 Implement the status summary and read-time derivation
+  - [x] 3.2 Implement the status summary and read-time derivation
     - Counts per state over the roster of the same refresh with the same classification, each participant counted once so the counts sum to the number of rows, with unknown as its own count, a zero count for every state on a known empty experiment, and no total, rate, target, quota, imbalance warning or percentage. Coverage is incomplete when any source is partial. A failed roster read with no earlier success gives an unavailable summary and never zero.
     - Tests: counts sum to the roster size, unknown is separate, a known empty experiment gives zeros, an unavailable roster gives no count, and no total or percentage field exists.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.7, 5.8_
     - _Design: Participation state precedence, Status cards, DV-7_
-  - [ ] 3.3 Implement the occurrence status, timing and permission view models
+  - [x] 3.3 Implement the occurrence status, timing and permission view models
     - Each occurrence shows one of the six occurrence states with a distinct label and no two merged. Times are the recorded server values with their source operation, never a client timestamp, never recomputed, adjusted, estimated, rounded, offset by AI waiting time or replaced by zero. A measured zero stays a value. A missing time is classified as yet to start (only with a completeness guarantee and a successful complete read), measurement in progress, or unavailable with Runtime's documented cause, and a read failure is its own marker. Two values for one measurement are shown with their sources and never reconciled. A negative duration or an end before the start is shown unchanged with an invalid marker, and the count and the submission stay unaffected. Time zones are stated explicitly. No inactivity or aggregate timing is produced. AI permission is the assigned access of the plan entry under the reference Runtime recorded, otherwise the assignment's, is shown separately from recorded use, is unavailable when it cannot be established and is never inferred from a name or from records, and is not evidence of use. A technical failure indication is a separate fact that never ends participation, never changes a count and never gets an explanation beyond Runtime's.
     - Tests (UT-6): zero, absent, in progress, negative, conflicting durations, and unavailable with and without a cause. A failure on one occurrence leaves another occurrence's confirmed submission and count unchanged. Permission under a differing experienced condition is stated as not established (MA-18).
     - _Requirements: 7.1, 7.2, 7.6, 7.7, 9.2, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.12, 10.1, 10.3, 10.4, 10.6, 20.1, 20.2, 20.3_

@@ -284,9 +284,9 @@ def gather(root, plan, developer, authorization_text, fetch_first=True):
                 if needs and not has_peer_approval(pr):
                     if evidence.retrospective_approved(pr):
                         rec = evidence.RETROSPECTIVE_APPROVALS[pr["number"]]
-                        warnings.append("PR #%d for %s counts as approved only through the retrospective "
-                                        "exception DEC-002 (approval at %s, final head %s)"
-                                        % (pr["number"], node_id, rec["approved"][:7], rec["head"][:7]))
+                        warnings.append(f"PR #{pr['number']} for {node_id} counts as approved only through "
+                                        f"the retrospective exception DEC-002 (approval at "
+                                        f"{rec['approved'][:7]}, final head {rec['head'][:7]})")
                     else:
                         ok = False
                         warnings.append("PR #%d for %s is merged without an approving review by a "

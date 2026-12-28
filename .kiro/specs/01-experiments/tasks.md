@@ -259,23 +259,23 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 16.1_
     - _Design: Manual checklist items_
 
-- [ ] 8. Batch 8: Path editor, keyboard ordering and validation report
+- [x] 8. Batch 8: Path editor, keyboard ordering and validation report
   - Deliverable: the path screens where a researcher builds linear paths by keyboard or pointer and sees every issue of the path in Hebrew with the affected positions.
   - Prerequisites: Batches 3 and 7 merged.
   - Verification: Vitest and React Testing Library for the list helpers and the report panel, plus manual keyboard-only and zoom checks.
   - Completion: a researcher can build, reorder, save and fix a path using only the keyboard.
   - Stop point: report and wait for approval.
-  - [ ] 8.1 Build the path editor with dependent selects and keyboard ordering
+  - [x] 8.1 Build the path editor with dependent selects and keyboard ordering
     - A row per activity with a task select, a variant select filtered to that task, an AI toggle with visible text mapped to the experiment's two conditions, and move up, move down and remove buttons with position-aware labels. An add button appends a row. Changing the task clears the variant and says so inline. After a move, focus stays on the moved row's button and a polite live region announces the new position. The same variant may be chosen several times. Saving is explicit and a failed save keeps the form.
     - Tests: helper tests for move, remove, dependent filtering and clearing the variant when the task changes. A frozen experiment shows the editor read-only.
     - _Requirements: 8.9, 16.2, 16.4, 16.6, 16.8_
     - _Design: Researcher interface behavior, Path editor, Keyboard ordering_
-  - [ ] 8.2 Build the validation report panel with Hebrew messages
+  - [x] 8.2 Build the validation report panel with Hebrew messages
     - Show every issue of the last save beside the affected rows and in a summary, each with a Hebrew message per reason code and the activity position. While the form has unsaved changes the panel states that it shows the last save. Unselected fields show a neutral hint that is a display cue and not a validity decision.
     - Tests: a message exists for every reason code. A multi-issue report lists each issue with its position. A saved path with no issues shows no issue list.
     - _Requirements: 16.3, 16.5_
     - _Design: Researcher interface behavior, Inline validation_
-  - [ ] 8.3 Record the manual checks for this batch
+  - [x] 8.3 Record the manual checks for this batch
     - Manual: build, reorder and save a path by keyboard only, screen-reader pass over the editor and report, 200 percent zoom, contrast of the AI toggle. Record results and anything not verified. Do not claim accessibility compliance.
     - _Requirements: 16.4_
     - _Design: Manual checklist items_

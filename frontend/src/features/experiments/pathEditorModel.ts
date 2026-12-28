@@ -111,3 +111,16 @@ export function toPathSave(name: string, rows: DraftActivity[]): PathSave {
     })),
   };
 }
+
+/** Serialized form of the draft, used to tell whether it differs from the last saved path. */
+export function draftSignature(name: string, rows: DraftActivity[]): string {
+  return JSON.stringify(toPathSave(name, rows));
+}
+
+/** Issues the server reported for one activity position (1-based). */
+export function issuesAtPosition<T extends { position?: number | null }>(
+  issues: T[],
+  position: number,
+): T[] {
+  return issues.filter((issue) => issue.position === position);
+}

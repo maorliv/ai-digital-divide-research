@@ -16,6 +16,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ConditionOut, PathOut, TaskWithVariants } from './api.ts';
 import { savePath } from './api.ts';
+import { describeIssue } from '../../shared/messages/reasonMessages.he.ts';
 import { FormField } from './FormField.tsx';
 import {
   addActivity,
@@ -23,6 +24,8 @@ import {
   changeTask,
   changeVariant,
   draftFromActivities,
+  draftSignature,
+  issuesAtPosition,
   moveActivity,
   removeActivity,
   toPathSave,
@@ -30,6 +33,7 @@ import {
   variantsForTask,
   type DraftActivity,
 } from './pathEditorModel.ts';
+import { PathValidationReport } from './PathValidationReport.tsx';
 import { useSave } from './useSave.ts';
 
 interface PathEditorProps {
@@ -51,6 +55,9 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
   const [rows, setRows] = useState<DraftActivity[]>(() =>
     draftFromActivities(path.activities, tasks),
   );
+  // The form is remounted with a new key after each successful save, so this is the last save.
+  const [savedSignature] = useState(() => draftSignature(name, rows));
+  const unsaved = draftSignature(name, rows) !== savedSignature;
   const [announcement, setAnnouncement] = useState('');
   // Row key and button to focus once the reordered rows are rendered.
   const pendingFocus = useRef<{ key: string; button: MoveButton } | null>(null);
@@ -103,11 +110,13 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
         readOnly={readOnly}
         fieldErrors={save.fieldErrors}
       />
+      <PathValidationReport issues={path.issues} unsaved={unsaved} />
       <Stack component="ol" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
         {rows.map((row, index) => {
           const position = index + 1;
           const taskLabel = `משימה בפעילות ${position}`;
           const variantLabel = `גרסה בפעילות ${position}`;
+          const rowIssues = issuesAtPosition(path.issues, position);
           return (
             <Paper
               key={row.key}
@@ -179,6 +188,28 @@ export function PathEditor({ path, tasks, conditions, readOnly, onSaved }: PathE
                     ) : null,
                   )}
                 </ToggleButtonGroup>
+                {/* Display cues only: whether the path is valid is decided by the server. */}
+                {row.variantId === null && !row.variantCleared && (
+                  <Typography variant="body2" color="text.secondary">
+                    טרם נבחרה גרסה.
+                  </Typography>
+                )}
+                {row.conditionId === null && (
+                  <Typography variant="body2" color="text.secondary">
+                    טרם נבחר תנאי.
+                  </Typography>
+                )}
+                {rowIssues.length > 0 && (
+                  <ul aria-label={`בעיות בפעילות ${position}`}>
+                    {rowIssues.map((issue, issueIndex) => (
+                      <li key={`${issue.code}:${String(issueIndex)}`}>
+                        <Typography variant="body2" color="error.dark">
+                          {describeIssue({ code: issue.code })}
+                        </Typography>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {!readOnly && (
                   <Stack direction="row" spacing={1}>
                     <IconButton

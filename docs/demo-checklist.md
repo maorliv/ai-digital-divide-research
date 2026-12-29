@@ -124,3 +124,36 @@ On the same day Claude also ran the keyboard pass with scripted key presses, and
 | Duplicate after a closed tab | Start a creation, close the tab before the answer, open a new tab and create again. The roster may show two participants, and the second is a new submission. | Not verified |
 
 Accepted limit (DD-11, synthetic V1 only): a closed tab loses the pending metadata, so a creation started there can later appear as a visible duplicate. No accessibility compliance is claimed.
+
+## Spec 02, Participants: Minimum V1 demo steps and known gaps (Batch 9)
+
+Same status values as above. These steps cover Batches 1 to 7 only. The Batch 8 features (copy button, code search, status and path filter, create-another) are not part of this section and wait for the Full V1 additions. They use two experiments, because the first assignment freezes an experiment:
+
+- **The seeded Minimum experiment** already has assignments, so it is frozen and shows no freeze warning. Use it for the roster and the locked state: 100001 is unassigned, 100002 and 100003 are assigned to different paths and 100004 is locked. Create it with `python -m app.core.seeding --profile minimum seed`.
+- **A fresh experiment** for the steps below. Create an experiment, add a task with one complete variant in the tasks tab, and build two paths in the paths tab, each with one complete activity. Both paths must be assignable before the first step. Another run needs another fresh experiment. Resetting and seeding again does not give one.
+
+**The reset command deletes every row of every application table, not only the four seeded participants.** That includes experiments, tasks, paths, participants and submissions that people created. Run `python -m app.core.seeding --profile minimum reset` only against a disposable demo database. It refuses any database other than the local development and test databases.
+
+Seed run, 2026-12-29, by Claude with the real command on an empty PostgreSQL 16 database: the first run created 1 experiment and 4 participants. A second run changed no row. After a reset, which left 0 experiments and 0 participants, a new run created the same four codes and states.
+
+`Verified (manual)` below means that on 2026-12-29 Claude ran the step in Chrome with a script against the real backend at ff7beff merged with main, not that a person ran it. The experiment, task and variant were created through the API and the two paths in the path editor.
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| Create a participant without a path | In the roster of the fresh experiment, create a participant and leave the path empty. The row shows status unassigned and its code. Read the code. | Verified (manual) |
+| Assign a path and see the freeze warning | Assign a path. The dialog lists the freeze warning and the real validation issues. | Verified (manual) for the warning with two assignable paths. The list of real issues was not part of this run |
+| Confirm and see the header turn read-only | Confirm the assignment. The experiment header shows the read-only state without a reload. | Verified (manual) |
+| Enter the code in Runtime | Open `/participant` and enter the code. Entry succeeds and the row still shows assigned. | Verified (manual) |
+| Reassign before the lock | Reassign the participant to the other path before starting. The row shows the new path. | Verified (manual) |
+| Start the first activity | Start the first activity in Runtime. The roster row now shows locked, and reassign and unassign are unavailable. | Verified (manual) |
+| No locked participant described as started | Read every text of the locked row and the lock note. None says the participant started or is in progress. | Verified (manual) |
+
+### Known gaps (Batch 9)
+
+- Participant codes are guessable six-digit codes and entry has no attempt limit.
+- There is no credential revocation.
+- There is no authorization (see KG-01 in `docs/known-gaps.md`).
+- There is no assignment history.
+- There is no cancellation and no bulk creation of participants.
+- Integration depends on Specs 01, 03, 04 and 05.
+- No accessibility compliance is claimed.

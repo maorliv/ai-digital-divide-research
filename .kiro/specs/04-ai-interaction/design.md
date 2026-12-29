@@ -19,10 +19,10 @@ Design priorities, in order:
 | --- | --- | --- |
 | Participant API | `POST` and `GET` on `/api/v1/ai-interaction/activities/{activity_id}/messages`. The credential travels as a bearer token. The request body carries a client `request_key` and the message text. | Joint (hosting and endpoint, OD-11) |
 | Enforcement | Route dependencies run `identify_participant`, then a fresh `get_activity_context`, before the body is validated or any record is touched. Failures are Refusals (401, 403) or technical failures (503). | Established requirement, local mechanism |
-| Persistence | One table, `interaction_record`. A turn is two rows inserted in one transaction after the response exists. A failed turn leaves nothing. | Joint (OD-2, OD-3), conditional |
-| Duplicates | A unique constraint on participant, activity, `request_key` and sender. A retry returns the stored turn. | Local (OD-4) |
-| Ordering | A per-conversation advisory lock and `sequence` assigned inside the insert transaction. | Local (OD-5) |
-| Overlap with activity end | A request authorized by a committed-state context read is completed and stored. Nothing is served after authorization fails. | Joint, conditional (OD-1) |
+| Persistence | One table, `interaction_record`. A turn is two rows inserted in one transaction after the response exists. A failed turn leaves nothing. | Joint (OD-2, OD-3), decided for synthetic Full V1 (DG-11, DG-12) |
+| Duplicates | A unique constraint on participant, activity, `request_key` and sender. A retry returns the stored turn. | Local (OD-4), decided jointly (DG-12) |
+| Ordering | A per-conversation advisory lock and `sequence` assigned inside the insert transaction. | Local (OD-5), decided jointly (DG-12) |
+| Overlap with activity end | A request authorized by a committed-state context read is completed and stored. Nothing is served after authorization fails. | Joint (OD-1), decided (DG-10, DG-12). Analysis is RD-1 |
 | Mock source | A replaceable `MockResponseSource` with a scripted, deterministic implementation owned by this module. | Established direction (A-4), local detail |
 | Frontend | An exported `ChatPanel` that takes only `activityId`, hosted by Runtime. | Joint (OD-11) |
 | Monitoring | `list_interactions` returns DTOs only, grouped by activity and ordered by `sequence`. | Agreed contract (2026-12-22) |
@@ -134,10 +134,10 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 
 | ID | Topic | Class | Recommended V1 approach | Blocks |
 | --- | --- | --- | --- | --- |
-| OD-1 | Request that overlaps activity end | Joint, Research | Store an exchange authorized by a committed-state context read. Serve nothing after authorization fails. | The chat send batch, until the developers confirm |
-| OD-2, OD-3 | Failed attempts and atomicity | Joint, Research | One transaction per turn after the response exists. A failed turn leaves nothing. | The persistence batch and the pairing text in the contract |
-| OD-4 | Request identity and retries | Local | Client `request_key`, unique constraint, retry returns the stored turn | The chat send batch (peer review) |
-| OD-5 | Concurrency and order | Local | One in flight in the UI. Server serializes per conversation. `sequence` assigned in the insert transaction. | The persistence batch |
+| OD-1 | Request that overlaps activity end | Joint, Research | Store an exchange authorized by a committed-state context read. Serve nothing after authorization fails. | Nothing. Mechanism decided 2026-12-29 (DG-10, DG-12). The analysis treatment is RD-1 |
+| OD-2, OD-3 | Failed attempts and atomicity | Joint, Research | One transaction per turn after the response exists. A failed turn leaves nothing. | Nothing. Decided for synthetic Full V1 (DG-11, DG-12). Failed-prompt data is RD-2 |
+| OD-4 | Request identity and retries | Local | Client `request_key`, unique constraint, retry returns the stored turn | Nothing. Decided 2026-12-29 (DG-12) |
+| OD-5 | Concurrency and order | Local | One in flight in the UI. Server serializes per conversation. `sequence` assigned in the insert transaction. | Nothing. Decided 2026-12-29 (DG-12) |
 | OD-6, OD-8 | Research logging of failures | Research | Operational log only | Nothing in V1 |
 | OD-7 | Linkage and XD-10 | Joint | `participant_id` and `activity_id` only | Shared foundation, as XD-10 states |
 | OD-9 | Mock source ownership | Established direction (A-4, XD-7), formal approval pending | In-module, replaceable | Nothing |
@@ -149,6 +149,24 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 | C1 | Maximum message length | Local | 10,000 characters | Nothing |
 | C2 | Release scope selection | Joint | Shared setting, router registered only for `full` | Nothing |
 | C3 | Mock content | Local | Scripted, deterministic, no latency by default | Nothing |
+
+### Decided mechanism (DG-10 and DG-12)
+
+Decided by Maor and Yehli on 2026-12-29, effective when the pull request that carries `Resolves: DG-10` and `Resolves: DG-12` merges with the approval of the developer who did not open it (`docs/integration-plan.md`, Section 5.2). It closes OD-1 to OD-4 for synthetic Full V1, together with the persistence and ordering rules that the request key depends on (OD-5). The sections named below are the normative text. This record adds no behavior to them.
+
+| Topic | Decision | Normative text |
+| --- | --- | --- |
+| Overlap with the end of an activity (OD-1, JD-2, DG-10) | The committed-state authorization read is the decision point. A request authorized by it is completed and stored even if the activity ends before the commit, and no re-check happens at commit. A request read after the commit of the confirming submission is refused. Nothing is served after authorization fails, and nothing reopens the chat. Client display is suppressed from the moment the client has learned that the activity or access ended. A stale second tab can display an already-authorized response, which is a documented limitation of the synthetic demo. Submission never waits for chat. | `runtime-activity-context.md` (Behavior and invariants, open decision 3), "Ordering of chat authorization against the Runtime end boundary" (R1 to R7) |
+| Persistence (OD-2, OD-3, JD-1) | One transaction per turn after the response exists. A failed turn leaves no record. | `ai-interaction-records-access.md`, "Chat turn", `interaction_record` |
+| Request identity, replay and conflict (OD-4, LD-1) | The client generates one `request_key` per Logical Request. The key is unique per participant, activity and sender, so a turn is stored at most once. A replay with the same key and the exact same text returns the stored turn unchanged and does not call the source. The same key with different text returns 409 `request_key_reuse` and writes nothing. The key is internal and is not part of the records contract, so no contract field is needed. Overlapping requests with one key may each call the source. Exactly one commits, and the others return the stored turn, so exactly-once generation is not claimed. | OD-4, "Chat turn", "Retries, duplicates and concurrency" |
+| Ordering under concurrency (OD-5, LD-2, LD-12) | A per-conversation advisory lock with a configured timeout (default 3 seconds), the key re-check and `MAX(sequence) + 1` inside the insert transaction. The unique constraints are the backstop. | OD-5, "Chat turn" |
+| Failures and recovery (LD-4, LD-10) | One technical code, `technical_failure`, whose text never claims "saved" or "not saved". One request in flight. The key and the text live in component memory only. Retry reuses the key and the exact text. A request without a response after 30 seconds is aborted and treated as an unknown outcome. A confirmed Discard drops the key and the text, reloads the history once and never refills the composer. After a page refresh, a crash or an unmount, no Retry is possible, and the design claims no recoverability. | "Error Handling", "Recovery paths", "Behavior rules" |
+
+The following stay as they are:
+
+- The completion gates. The ordering tests are written before the chat path (Spec 04 Batch 3, Spec 03 Batch 10), and the concurrency and uncertain-outcome tests of Task 3.5 pass before Batch 3 merges.
+- The trim order of "Delivery Priorities and Deferred Scope". The Discard action stays deferrable under it.
+- The research decisions for the supervisors: RD-1 (analysis of turns around the end of an activity), RD-2 (failed-prompt data) and RD-4 (recording of refused and failed attempts). RD-3, RD-5 and RD-6 are not affected.
 
 ### OD-1. Request that overlaps activity completion
 
@@ -162,7 +180,8 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 - **Rationale.** A is still a check followed by a commit, so it narrows the window and does not close it. Closing it would need Runtime's row locks, which couples the modules. It also drops AI use that happened, which the guardrails warn against. C needs an unanswered message or a marker and so conflicts with OD-3 and the record shape. D adds a second Runtime call and a new failure mode and still cannot recall a response already generated. B needs no contract change and matches the provisional contract text.
 - **Affected.** Runtime (`activity_active` turns false when the confirmation commits, `ended_at` is a receipt time), Monitoring (analysis of late records), research analysis.
 - **Approval.** Developers for the mechanism (Joint). Supervisors for the analysis treatment (Research, RD-1).
-- **Blocks.** The send batch, until confirmed. History, the mock source and the frontend shell do not wait.
+- **Decision.** B is decided for the mechanism (DG-10, DG-12, "Decided mechanism"). The analysis treatment stays open (RD-1).
+- **Blocks.** Nothing since DG-10 and DG-12. The ordering tests stay a completion gate of the send batch.
 
 ### OD-2 and OD-3. Failed attempts and persistence atomicity
 
@@ -175,7 +194,8 @@ Evidence column names the source of the problem. "Blocks" says whether dependent
 - **Rationale.** It satisfies 7.1, 7.7, 8.2, 8.3 and 4.5 with one transaction owned by this module. It needs no cross-module transaction, so it does not depend on `shared-conventions` open decision 2. It gives a simple pairing guarantee: sequence `2k-1` is a participant message and `2k` is its answer. B needs an unanswered-message path and a pairing link in the contract. C breaks append-only. The cost of A is explicit. A prompt whose turn failed leaves no research trace, so counts of messages and the time of first contact (protocol 2.4.4) miss it. In V1 the scripted source does not fail, so the loss is theoretical. It matters before a real model is used (RD-2).
 - **Affected.** `ai-interaction-records-access` open decision 1, Spec 05 requirement 16.
 - **Approval.** Both developers for the contract guarantee. Supervisors for failed-prompt data before real participants.
-- **Blocks.** The persistence batch.
+- **Decision.** A is decided for synthetic Full V1 (JD-1, DG-11, DG-12). Failed-prompt data stays open (RD-2).
+- **Blocks.** Nothing since DG-11 and DG-12.
 
 #### Conflict check: Monitoring's preference versus atomic turns
 
@@ -199,7 +219,8 @@ This conflict is recorded and not resolved here (CF-1).
 - **Rationale.** B violates 9.6 by construction. C adds a round trip and a table. A is the same principle as Spec 03 B5 and fits one unique index. The key lives on the two rows of a turn, so the database enforces 9.1. Two cases are kept apart. A replay finds a committed turn and returns it unchanged without calling the source. Overlapping requests with one key that all find no committed turn may each call the source, because generation runs before the lock. Exactly one commits. The others return the winner's stored turn and discard their own reply, so a committed response is never replaced and no duplicate is stored. The design does not claim exactly-once generation. The scripted source is deterministic and has no side effects, so the waste is harmless in V1. A real model would make it a cost and a provenance question, and a per-key in-flight guard would then be needed.
 - **Affected.** Only this module's HTTP API and table. Runtime hosts the component and passes `activity_id` only, so no cross-module contract carries the field. The requirements list OD-4 as a contract decision because no contract defined the field. This design finds that none is needed (LD-1).
 - **Approval.** Local, with mandatory peer review (persistence and duplicate prevention). Maor is asked to confirm that no contract is needed.
-- **Blocks.** The send batch (peer review).
+- **Decision.** A is decided by both developers (DG-12, "Decided mechanism"), including the confirmation that no contract field is needed.
+- **Blocks.** Nothing since DG-12. The concurrency and uncertain-outcome tests of Task 3.5 stay a gate before the send batch merges.
 
 #### Reuse of Spec 03 principles
 
@@ -227,7 +248,8 @@ This conflict is recorded and not resolved here (CF-1).
 - **Recommended.** A, with the unique constraint as a backstop.
 - **Rationale.** B turns a harmless overlap, such as a retry racing its original, into a user-visible failure. C needs a retry loop that must tell a sequence clash from a duplicate key. D adds an entity for a counter. A adds one SQL call and also makes the key re-check race-free. Generation happens before the lock, so the lock is held only for the insert. The price is that overlapping requests with the same key may generate in parallel. Only the lock winner persists, and the others replay its stored turn.
 - **Approval.** Local (peer review). The requirements ask that the server treatment of a second request be confirmed. The proposal is to queue it (serialize), not reject it.
-- **Blocks.** The persistence batch.
+- **Decision.** A is decided by both developers (DG-12, "Decided mechanism"): a second request is serialized, not rejected.
+- **Blocks.** Nothing since DG-12.
 
 ### OD-6 and OD-8. Research logging of refused and failed attempts
 
@@ -972,7 +994,7 @@ sequenceDiagram
     FE->>AI: POST message (request_key K)
     AI->>RN: get_activity_context (fresh)
     RN-->>AI: access allowed, activity_active true
-    Note over AI: Authorized by the committed-state read (provisional rule, OD-1)
+    Note over AI: Authorized by the committed-state read (decided rule, OD-1, DG-10)
     AI->>MS: generate(content)
     RV->>RN: Submit the answer (independent of chat, never waits for it)
     RN->>RN: Commit the confirmed submission, activity_active becomes false
@@ -989,7 +1011,7 @@ sequenceDiagram
     AI-->>X: 403 chat_unavailable (no content, nothing reopened)
 ```
 
-The diagram shows a provisional rule. It does not settle OD-1.
+The diagram shows the rule decided by DG-10 and DG-12. How such turns are treated in analysis stays open (RD-1).
 
 ### Ordering of chat authorization against the Runtime end boundary
 
@@ -1179,7 +1201,7 @@ Each property holds for every request and every interleaving unless a condition 
 | AP-14 | History, a retry that finds a turn and `list_interactions` write nothing. An empty result is not an error. A failed read is never an empty result. | 6.4, 9.8, 12.5, 12.6, 12.11 | I-2, I-10 |
 | AP-15 | The module has no operation that updates or deletes a record, and no route other than `GET` and `POST`. A failure never deletes a stored record. | 7.6, 7.8, 8.3, 12.7, 12.8 | I-14 |
 | AP-16 | Failures are honest and distinguishable. A Refusal, a validation error and a technical failure have different statuses and codes. No response carries internal identifiers, stack traces or other participants' content. A failure never fabricates or substitutes content. | 2.5, 3.7, 3.10, 3.11, 5.3, 8.1, 8.4, 8.5, 11.6 | U-4, I-3, I-4 |
-| AP-17 | Overlap (provisional, OD-1). A request authorized by a committed-state context read completes and is stored even if the activity ends meanwhile. Every later send, retry or history request for that activity is refused. | 3.4, 10.1 | I-9 |
+| AP-17 | Overlap (OD-1, decided by DG-10 and DG-12). A request authorized by a committed-state context read completes and is stored even if the activity ends meanwhile. Every later send, retry or history request for that activity is refused. | 3.4, 10.1 | I-9 |
 | AP-18 | This module never calls a Runtime write and never changes activity state, submission data or timing. A pending chat request never delays a submission. | 10.1, 10.4, 10.5 | I-9, F-6, M-3 |
 | AP-19 | The response source is separate from authorization, ordering and persistence, calls no network service and receives only the current message text. | 11.1 to 11.7, 6.3 | U-3 |
 | AP-20 | The frontend shows each persisted message at most once. It shows no content after a refusal, after an activity change or after unmount, shows no message as saved before confirmation, and never offers a retry that bypasses authorization. | 14.5 to 14.8, 14.10, 14.14 to 14.16, 14.20, 14.22 | F-1 to F-5, F-8 |
@@ -1357,9 +1379,9 @@ Not tested in V1: accessibility compliance, load, rate limits, a real model. Kno
 
 | ID | Where it is handled | Status after this design |
 | --- | --- | --- |
-| OD-1 | Alternatives, "Ordering of chat authorization against the Runtime end boundary", diagram F | Proposal pending JD-2. Analysis treatment is RD-1. |
-| OD-2, OD-3 | Alternatives, conflict check, `interaction_record` | Proposal pending JD-1. RD-2. |
-| OD-4, OD-5 | Alternatives, chat turn, constraints | Local proposals (LD-1, LD-2) |
+| OD-1 | Alternatives, "Ordering of chat authorization against the Runtime end boundary", diagram F | Mechanism decided (JD-2, DG-10, DG-12). Analysis treatment is RD-1. |
+| OD-2, OD-3 | Alternatives, conflict check, `interaction_record` | Decided for synthetic Full V1 (JD-1, DG-11, DG-12). RD-2. |
+| OD-4, OD-5 | Alternatives, chat turn, constraints | Decided by both developers (LD-1, LD-2, LD-10, DG-12) |
 | OD-6, OD-8, OD-10 | Alternatives, error handling | Deferred beyond V1. RD-4, RD-5. |
 | OD-7 | Alternatives, Monitoring Integration | Proposal under XD-10 conditions |
 | OD-9 | Alternatives, Mock Response Source | Established direction (A-4), local detail (LD-7) |
@@ -1460,7 +1482,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | ID | Decision | Status | Affects |
 | --- | --- | --- | --- |
 | JD-1 | One transaction per turn. A failed turn leaves no record. The pairing guarantee (participant at odd `sequence`, its answer directly after) enters `ai-interaction-records-access`. | Supported by both developers for synthetic Full V1 (Yehli in PR #10, Maor in his PR #14 review) and written into the Agreed contract (2026-12-22). Spec 05 OD-9 is superseded for synthetic data. Research approval (RD-2) is needed before real data. | Spec 04, Spec 05, contract |
-| JD-2 | A request authorized by a committed-state context read is stored. Nothing is served after authorization fails. | Supported as a provisional direction by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
+| JD-2 | A request authorized by a committed-state context read is stored. Nothing is served after authorization fails. | Supported by both developers (Yehli in PR #10, Maor in PR #14), written into `runtime-activity-context`. **Decided 2026-12-29 (DG-10, DG-12).** The analysis treatment (RD-1) is open. | Spec 03, Spec 04, Spec 05 |
 | JD-3 | `ChatPanel` is the only export. It takes `activityId`. The history endpoint is `GET /api/v1/ai-interaction/activities/{activity_id}/messages`. | Accepted by Maor as a working engineering decision. Matches Spec 03 PA-21. `structure.md` updated. Runtime mounts `ChatPanel`, which AI Interaction owns. | Spec 03, Spec 04, `structure.md` |
 | JD-4 | `release_scope` is one shared setting with default `minimum`. The router is registered only for `full`. | Accepted by Maor as a working engineering decision (C2, Spec 03 PA-13). Default `minimum`. | Shared infrastructure |
 | JD-5 | The credential travels as a bearer header through the shared API layer. An invalid or expired credential is a Refusal. | Accepted by Maor as a working engineering decision for synthetic V1 (OD-14, Spec 03 PA-4, Spec 02 DD-3): bearer credential through `shared/api`. Production transport is a separate decision. | Specs 02, 03, 04 |
@@ -1519,7 +1541,7 @@ Never cut: per-request enforcement, atomic persistence, the request key, exact s
 | BL-1 | The shared foundation does not exist: backend skeleton, `core/clock.py`, `core/config.py` with `release_scope`, Alembic, `db_models.py`, the UUID alias (Spec 01 U-16), the shared API layer and the type generation. | Everything |
 | BL-2 | The tracked contracts are `Agreed` (2026-12-22), but `contract-state.json` holds `null` hashes until a developer records them after review, so `check --require-agreed` cannot pass. | Authorization of any batch |
 | BL-3 | JD-1 is decided for synthetic data and carried by the Agreed contract. Research approval (RD-2) is needed before real data, and spec synchronization is pending. | The persistence batch |
-| BL-4 | JD-2 is carried by the Agreed `runtime-activity-context.md` (open decision 3). The ordering tests of Batch 3 stay a completion gate, and the analysis treatment (RD-1) is open. | The send batch |
+| BL-4 | JD-2 is carried by the Agreed `runtime-activity-context.md` (open decision 3) and decided (DG-10, DG-12). The ordering tests of Batch 3 stay a completion gate, and the analysis treatment (RD-1) is open. | The send batch |
 | BL-5 | JD-3 is carried by the Agreed `shared-conventions.md` (decision 10) and `runtime-activity-context.md`. The history endpoint path is a design decision of this spec, and OpenAPI is authoritative once it is built. | The history endpoint and the frontend composition |
 | BL-6 | JD-5 is carried for synthetic V1 by the Agreed `participant-entry-and-assignment.md` (open decision 1) and `shared-conventions.md` decision 10. Production access stays open. | Integration. Work with fakes continues. |
 | BL-7 | The real `get_activity_context` and `identify_participant` do not exist. | The integration checkpoint only |

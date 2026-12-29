@@ -1,6 +1,6 @@
 # Contract: Runtime Activity Context
 
-**Status:** Agreed (2026-12-22, Maor and Yehli; DG-09 closed 2026-12-24: Runtime mounts `ChatPanel`, which draws the only mock label)
+**Status:** Agreed (2026-12-22, Maor and Yehli; DG-09 closed 2026-12-24: Runtime mounts `ChatPanel`, which draws the only mock label; DG-10 closed 2026-12-29: the committed-state authorization read is the decision point, and the stale-tab display is a documented limitation)
 **Owner:** `runtime`
 **Consumers:** `ai_interaction`
 **V1 scope:** Full V1 only. Minimum V1 has no chat, so `runtime` exposes no AI functionality in any condition and `ai_interaction` exposes no chat endpoint.

@@ -7,6 +7,7 @@ credit. Records are never correlated by participant code text, display name or l
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -46,6 +47,11 @@ class RunRecord:
     condition_id: UUID | None
     submission_id: UUID | None = None
     state: str | None = None  # progress rows only
+    # Times of the record: metadata for the unmatched section, never output (12.4).
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    submitted_at: datetime | None = None
+    duration_ms: int | None = None
 
 
 @dataclass(frozen=True)

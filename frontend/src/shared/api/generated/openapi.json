@@ -2306,14 +2306,6 @@
             "title": "Submitted Without Plan",
             "default": []
           },
-          "unmatched": {
-            "items": {
-              "$ref": "#/components/schemas/UnmatchedRecordDto"
-            },
-            "type": "array",
-            "title": "Unmatched",
-            "default": []
-          },
           "coverage": {
             "$ref": "#/components/schemas/CoverageDto"
           },
@@ -3615,15 +3607,66 @@
               }
             ],
             "title": "Submission Id"
+          },
+          "experienced": {
+            "$ref": "#/components/schemas/ExperiencedConfigDto"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
           }
         },
         "type": "object",
         "required": [
           "kind",
-          "activity_id"
+          "activity_id",
+          "experienced"
         ],
         "title": "UnmatchedRecordDto",
-        "description": "Metadata only. No output, no participant identifier."
+        "description": "Metadata only: kind, recorded configuration, times and `duration_ms`. No output and no\nparticipant identifier. It belongs to the experiment section of the overview (12.4)."
       },
       "ValidationError": {
         "properties": {

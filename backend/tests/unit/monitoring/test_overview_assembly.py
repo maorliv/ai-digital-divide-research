@@ -50,6 +50,7 @@ def _activity(activity_id, state="completed", **over):
     values = dict(
         activity_id=activity_id, experiment_id=EXP, path_id=PATH_A, definition_ref=REF,
         task_variant_id=VARIANT, condition_id=COND, state=state, partial_output=SECRET_PARTIAL,
+        started_at=NOW, ended_at=NOW, duration_ms=10,
     )  # fmt: skip
     return NS(**{**values, **over})
 
@@ -59,6 +60,7 @@ def _submission(person, activity_id, **over):
         experiment_id=EXP, path_id=person.assigned_path_id, definition_ref=REF,
         task_variant_id=VARIANT, condition_id=COND, participant_id=person.participant_id,
         activity_id=activity_id, submission_id=uuid.uuid4(), raw_output=SECRET_OUTPUT,
+        submitted_at=NOW, duration_ms=10,
     )  # fmt: skip
     return NS(**{**values, **over})
 
@@ -284,3 +286,56 @@ def test_a_submission_of_a_participant_not_on_the_roster_is_unmatched_metadata_o
     assert [(u.kind, u.activity_id) for u in out.unmatched] == [("submission", ACT[0])]
     assert str(outsider.participant_id) not in out.model_dump_json()
     assert out.rows[0].state.value is not S.UNKNOWN or out.rows[0].state.reason != "conflicting"
+
+
+def test_unmatched_and_excluded_records_make_coverage_incomplete_without_naming_a_source():
+    a, outsider = _person("101"), _person("999")
+    unmatched = World([a], submissions=[_submission(outsider, ACT[0])]).overview()
+    stray = World([a], submissions=[_submission(a, ACT[0], experiment_id=uuid.uuid4())]).overview()
+    for out in (unmatched, stray):
+        assert out.coverage.complete is False and out.coverage.affected_sources == []
+    assert unmatched.coverage.integrity_warning is False and unmatched.unmatched
+    assert stray.coverage.integrity_warning is True and stray.unmatched == []
+
+
+def test_an_unmatched_record_carries_configuration_times_and_duration_but_no_output():
+    a, outsider = _person("101"), _person("999")
+    moment = datetime(2026, 2, 3, 4, 5, tzinfo=UTC)
+    record = _submission(outsider, ACT[0], submitted_at=moment, duration_ms=1234)
+    world = World([a], submissions=[record], labels={PATH_A: "Path A", VARIANT: "Variant V"})
+    out = world.overview()
+
+    (entry,) = out.unmatched
+    assert entry.duration_ms == 1234 and entry.submitted_at == moment
+    assert entry.experienced.path_id == PATH_A and entry.experienced.definition_ref == REF
+    assert entry.experienced.task_variant.name.text == "Variant V"
+    # The condition has no label in the answer: stated as unavailable, not replaced.
+    assert entry.experienced.condition.name.status == "unavailable"
+    assert world.calls.count("labels") == 1  # the names ride on the existing label read
+    text = out.model_dump_json()
+    assert SECRET_OUTPUT not in text and str(outsider.participant_id) not in text
+
+
+def test_an_unmatched_record_under_another_reference_gets_no_extra_label_call():
+    a, outsider = _person("101"), _person("999")
+    record = _submission(outsider, ACT[0], definition_ref=uuid.uuid4())
+    world = World([a], submissions=[record])
+    (entry,) = world.overview().unmatched
+    assert entry.experienced.task_variant.name.status == "unavailable"
+    assert world.calls.count("labels") == 1
+
+
+def test_a_progress_envelope_of_another_participant_is_excluded_whole():
+    a, b = _person("101"), _person("102")
+    foreign = NS(
+        participant_id=b.participant_id,
+        activities=(_activity(ACT[0], "in_progress", started_at=NOW, duration_ms=987654),),
+        session_finished_at=NOW,
+    )
+    world = World([a, b], progress={a.participant_id: foreign})
+    out = world.overview()
+    rows = {r.participant_code: r for r in out.rows}
+    assert out.coverage.integrity_warning is True and out.coverage.complete is False
+    assert rows["101"].state.value is S.UNKNOWN
+    assert "progress_envelope_match" in rows["101"].state.missing_evidence
+    assert "987654" not in out.model_dump_json() and out.unmatched == []

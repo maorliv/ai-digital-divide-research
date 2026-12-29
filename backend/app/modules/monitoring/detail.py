@@ -13,8 +13,10 @@ from app.modules.monitoring import gateways as gw
 from app.modules.monitoring.assembly import (
     Plan,
     Reads,
+    experienced_config,
     integrity_messages,
     marker,
+    name_of,
     participant_row,
     plan_key,
     plan_of_outcome,
@@ -57,11 +59,8 @@ from app.modules.monitoring.occurrence import (
 )
 from app.modules.monitoring.schemas import (
     CoverageDto,
-    ExperiencedConfigDto,
     InputStatus,
-    LabelDto,
     MessageDto,
-    NamedId,
     OccurrenceDto,
     OutputPresence,
     PartialOutputDto,
@@ -74,7 +73,6 @@ from app.modules.monitoring.schemas import (
     SubmissionOutDto,
     TimedValueDto,
     TimingDto,
-    UnmatchedRecordDto,
 )
 from app.modules.monitoring.snapshot import ReadSnapshot
 
@@ -126,9 +124,16 @@ def build_detail(
     submissions_outcome = reads.watch(
         "submissions", gw.list_submissions(snap, providers, experiment_id, participant_id)
     )
-    progress = progress_read(progress_outcome)
+    progress = progress_read(progress_outcome, participant_id)
+    # The envelope is checked first: a result for another participant is excluded whole, before
+    # any record, reference, label or output is derived from it.
+    foreign_envelope = (
+        isinstance(progress_outcome, Ok) and progress_outcome.value.participant_id != participant_id
+    )
     progress_acts = (
-        list(progress_outcome.value.activities) if isinstance(progress_outcome, Ok) else []
+        list(progress_outcome.value.activities)
+        if isinstance(progress_outcome, Ok) and not foreign_envelope
+        else []
     )
     submissions = list(submissions_outcome.value) if isinstance(submissions_outcome, Ok) else None
     sub_records = None if submissions is None else [submission_record(s) for s in submissions]
@@ -156,7 +161,7 @@ def build_detail(
         for s in submissions or ()
         for rec in (submission_record(s),)
     ]
-    integrity = any(c.outcome is RunRecordClass.EXCLUDED for c in classified)
+    integrity = foreign_envelope or any(c.outcome is RunRecordClass.EXCLUDED for c in classified)
     # Computed from every in-scope confirmation, before the plan match: a second confirmation
     # that fails the match is in no occurrence, yet it still breaks Runtime's one-per-activity rule.
     conflicting = conflicting_confirmations(
@@ -230,25 +235,19 @@ def build_detail(
         for c in classified
         if c.outcome is RunRecordClass.VERIFIED_SUBMITTED_OCCURRENCE
     ]
-    unmatched = [
-        UnmatchedRecordDto(
-            kind=c.record.kind,
-            activity_id=c.record.activity_id,
-            submission_id=c.record.submission_id,
-        )
-        for c in classified
-        if c.outcome is RunRecordClass.UNMATCHED
-    ]
+    # Unmatched records are listed only in the experiment section of the overview. Here they
+    # only keep the coverage incomplete (decision table step 7).
+    has_unmatched = any(c.outcome is RunRecordClass.UNMATCHED for c in classified)
     messages = [
         *_occurrence_messages(occurrences, release_scope),
         *([MessageDto(message_class="MC-23")] if mismatched else []),
-        *integrity_messages(integrity, unmatched),
+        *integrity_messages(integrity, None),
     ]
     return _response(
         snap, reads, experiment_id, participant_id, release_scope, request_generation,
         participant=header, plan=plan_dto, occurrences=occurrences,
-        mismatched=mismatched, without_plan=without_plan, unmatched=unmatched,
-        integrity=integrity, messages=messages,
+        mismatched=mismatched, without_plan=without_plan,
+        integrity=integrity, has_unmatched=has_unmatched, messages=messages,
     )  # fmt: skip
 
 
@@ -351,16 +350,6 @@ def _read_labels(
     return labels
 
 
-def _name(labels: Labels, ref: UUID | None, entity_id: UUID) -> NamedId:
-    found = labels.get(ref) if ref is not None else None
-    text = None if found is None else found.get(entity_id)
-    # An unavailable name is stated, never replaced by another name or the identifier.
-    return NamedId(
-        id=entity_id,
-        name=LabelDto(status="available", text=text) if text else LabelDto(status="unavailable"),
-    )
-
-
 @dataclass(frozen=True)
 class _Context:
     snap: ReadSnapshot
@@ -377,19 +366,6 @@ class _Context:
     plan_ref: UUID | None
 
 
-def _experienced(rec: Any, labels: Labels) -> ExperiencedConfigDto:
-    ref = rec.definition_ref
-    return ExperiencedConfigDto(
-        experiment_id=rec.experiment_id,
-        path_id=rec.path_id,
-        definition_ref=ref,
-        task_variant=None
-        if rec.task_variant_id is None
-        else _name(labels, ref, rec.task_variant_id),
-        condition=None if rec.condition_id is None else _name(labels, ref, rec.condition_id),
-    )
-
-
 def _submission_out(s: Any, repeated: bool) -> SubmissionOutDto:
     return SubmissionOutDto(
         submission_id=s.submission_id,
@@ -404,7 +380,7 @@ def _recorded(c: _Classified, labels: Labels) -> RecordedSubmissionDto:
     return RecordedSubmissionDto(
         activity_id=c.source.activity_id,
         submission=_submission_out(c.source, False),
-        experienced=_experienced(c.source, labels),
+        experienced=experienced_config(c.source, labels),
     )
 
 
@@ -466,12 +442,14 @@ def _occurrence(
         planned=None
         if planned_act is None
         else PlannedConfigDto(
-            task=_name(ctx.labels, ctx.plan_ref, planned_act.task_id),
-            task_variant=_name(ctx.labels, ctx.plan_ref, planned_act.task_variant_id),
-            condition=_name(ctx.labels, ctx.plan_ref, planned_act.condition_id),
+            task=name_of(ctx.labels, ctx.plan_ref, planned_act.task_id),
+            task_variant=name_of(ctx.labels, ctx.plan_ref, planned_act.task_variant_id),
+            condition=name_of(ctx.labels, ctx.plan_ref, planned_act.condition_id),
             ai_access_allowed=planned_act.ai_access_allowed,
         ),
-        experienced=None if experienced_src is None else _experienced(experienced_src, ctx.labels),
+        experienced=None
+        if experienced_src is None
+        else experienced_config(experienced_src, ctx.labels),
         status=result.status.value,  # type: ignore[arg-type]
         timing=_timing(timing),
         submissions=[
@@ -564,8 +542,8 @@ def _response(
     occurrences: list[OccurrenceDto] | None = None,
     mismatched: list[RecordedSubmissionDto] | None = None,
     without_plan: list[RecordedSubmissionDto] | None = None,
-    unmatched: list[UnmatchedRecordDto] | None = None,
     integrity: bool = False,
+    has_unmatched: bool = False,
 ) -> ParticipantDetailOut:
     affected = reads.affected()
     return ParticipantDetailOut(
@@ -579,9 +557,11 @@ def _response(
         occurrences=occurrences,
         mismatched_submissions=mismatched or [],
         submitted_without_plan=without_plan or [],
-        unmatched=unmatched or [],
         coverage=CoverageDto(
-            complete=not affected, affected_sources=affected, integrity_warning=integrity
+            # Excluded and unmatched records make coverage incomplete and name no source (12.10).
+            complete=not (affected or integrity or has_unmatched),
+            affected_sources=affected,
+            integrity_warning=integrity,
         ),
         messages=[*source_messages(reads), *messages],
     )

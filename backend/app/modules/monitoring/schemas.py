@@ -1,7 +1,8 @@
 """Response DTOs of the Monitoring researcher endpoints (Spec 05 design, "Wire shapes").
 Snake_case wire names. The server sends `current`, `unavailable` or `not_applicable` and never
-`stale`: keeping an earlier value is the browser's job (MA-1, DG-14). No DTO here has a field
-for raw output, partial output or messages.
+`stale`: keeping an earlier value is the browser's job (MA-1, DG-14). The overview and its unmatched
+section carry no raw output, partial output or messages. Only the participant detail DTOs carry
+raw output (`SubmissionOutDto`) and partial output (`PartialOutputDto`), as stored.
 """
 
 from datetime import datetime
@@ -92,14 +93,6 @@ class CoverageDto(BaseModel):
     integrity_warning: bool = False
 
 
-class UnmatchedRecordDto(BaseModel):
-    """Metadata only. No output, no participant identifier."""
-
-    kind: Literal["submission", "progress", "partial_output"]
-    activity_id: EntityId
-    submission_id: EntityId | None = None
-
-
 class MessageDto(BaseModel):
     """The class of one message the interface shows. It is a code only, never a sentence."""
 
@@ -107,19 +100,6 @@ class MessageDto(BaseModel):
     source: SourceName | None = None
     participant_id: EntityId | None = None
     activity_id: EntityId | None = None
-
-
-class OverviewOut(BaseModel):
-    experiment_id: EntityId
-    release_scope: Literal["minimum", "full"]
-    snapshot: SnapshotDto
-    sources: list[SourceStatus]
-    # None when the roster could not be established. An empty list is a known empty roster.
-    rows: list[RosterRowDto] | None = None
-    summary: SummaryDto
-    coverage: CoverageDto
-    unmatched: list[UnmatchedRecordDto] = []
-    messages: list[MessageDto] = []
 
 
 class NamedId(BaseModel):
@@ -144,6 +124,33 @@ class ExperiencedConfigDto(BaseModel):
     definition_ref: EntityId | None = None
     task_variant: NamedId | None = None
     condition: NamedId | None = None
+
+
+class UnmatchedRecordDto(BaseModel):
+    """Metadata only: kind, recorded configuration, times and `duration_ms`. No output and no
+    participant identifier. It belongs to the experiment section of the overview (12.4)."""
+
+    kind: Literal["submission", "progress", "partial_output"]
+    activity_id: EntityId
+    submission_id: EntityId | None = None
+    experienced: ExperiencedConfigDto
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    submitted_at: datetime | None = None
+    duration_ms: int | None = None
+
+
+class OverviewOut(BaseModel):
+    experiment_id: EntityId
+    release_scope: Literal["minimum", "full"]
+    snapshot: SnapshotDto
+    sources: list[SourceStatus]
+    # None when the roster could not be established. An empty list is a known empty roster.
+    rows: list[RosterRowDto] | None = None
+    summary: SummaryDto
+    coverage: CoverageDto
+    unmatched: list[UnmatchedRecordDto] = []
+    messages: list[MessageDto] = []
 
 
 class PlanDto(BaseModel):
@@ -261,6 +268,5 @@ class ParticipantDetailOut(BaseModel):
     mismatched_submissions: list[RecordedSubmissionDto] = []
     # Shown without a plan when it is unavailable (3.15).
     submitted_without_plan: list[RecordedSubmissionDto] = []
-    unmatched: list[UnmatchedRecordDto] = []
     coverage: CoverageDto
     messages: list[MessageDto] = []

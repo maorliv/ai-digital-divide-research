@@ -21,6 +21,7 @@ from app.modules.monitoring.evidence import (
     compute_counts,
     conflicting_confirmations,
 )
+from app.modules.monitoring.messages import state_class
 
 EXP, PATH, REF, P = uuid4(), uuid4(), "r1", uuid4()
 A1, A2, V1, V2, C1, C2 = (uuid4() for _ in range(6))
@@ -287,6 +288,14 @@ def test_all_completed_names_the_missing_runtime_end():  # MC-19
     result = classify_participation(ev(DRAFTED, rows=rows, subs=[sub(A1), sub(A2)]))
     assert result.state is S.UNKNOWN
     assert "participation_end_reported_by_runtime" in result.missing
+    assert result.all_planned_confirmed and state_class(result) == "MC-19"
+
+
+def test_one_of_two_submitted_with_a_failed_submissions_read_is_mc8_not_mc19():
+    rows = [prog(A1, "completed")]
+    result = classify_participation(ev(DRAFTED, rows=rows, subs=None))
+    assert result.state is S.UNKNOWN and not result.all_planned_confirmed
+    assert state_class(result) == "MC-8"
 
 
 def test_completed_states_what_was_not_checked():

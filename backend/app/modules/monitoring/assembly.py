@@ -33,9 +33,11 @@ from app.modules.monitoring.messages import source_unavailable_class, state_clas
 from app.modules.monitoring.schemas import (
     CountDto,
     CoverageDto,
+    ExperiencedConfigDto,
     InputStatus,
     LabelDto,
     MessageDto,
+    NamedId,
     OverviewOut,
     RosterRowDto,
     SnapshotDto,
@@ -122,7 +124,6 @@ def build_overview(
         return _envelope(snap, reads, experiment_id, release_scope, request_generation, rows=None)
 
     plans = _read_plans(snap, providers, profile, experiment_id, items, reads)
-    labels = _read_labels(snap, providers, items, reads)
     records = _read_submissions(snap, providers, experiment_id, reads)
     progress = _read_progress(snap, providers, items, reads)
 
@@ -135,6 +136,12 @@ def build_overview(
     progress_records = [rec for read in progress.values() for rec in _in_envelope(read)]
     partition = partition_records(
         [*(records or ()), *progress_records], Binding(experiment_id, None), rows, plan_of
+    )
+    # Labels come after the partition: the unmatched records name the variants to label.
+    labels = _read_labels(snap, providers, items, partition.unmatched, reads)
+    # A progress envelope of another participant was dropped before any record was derived.
+    foreign_envelope = any(
+        read.status == "ok" and pid != read.participant_id for pid, read in progress.items()
     )
     failed_ids = {
         r.participant_id
@@ -161,13 +168,8 @@ def build_overview(
         request_generation,
         rows=dtos,
         classified=classified,
-        integrity_warning=partition.integrity_warning,
-        unmatched=[
-            UnmatchedRecordDto(
-                kind=r.kind, activity_id=r.activity_id, submission_id=r.submission_id
-            )
-            for r in partition.unmatched
-        ],
+        integrity_warning=partition.integrity_warning or foreign_envelope,
+        unmatched=[unmatched_dto(r, labels) for r in partition.unmatched],
     )
 
 
@@ -243,7 +245,8 @@ def _envelope(
     summary = summarize(
         classified if rows is not None else None,
         roster_known_empty=rows is not None and not rows,
-        partial_sources=bool(affected),
+        # An excluded or unmatched record makes coverage incomplete without naming a source (12.4).
+        partial_sources=bool(affected) or integrity_warning or bool(unmatched),
     )
     counts = None if summary.counts is None else dict(summary.counts)
     return OverviewOut(
@@ -359,16 +362,26 @@ def plan_of_outcome(outcome: ReadOutcome[Any], experiment_id: UUID, reads: Reads
 
 
 def _read_labels(
-    snap: ReadSnapshot, providers: Providers, items: list[Any], reads: Reads
+    snap: ReadSnapshot,
+    providers: Providers,
+    items: list[Any],
+    unmatched: tuple[RunRecord, ...],
+    reads: Reads,
 ) -> dict[UUID, Mapping[UUID, str] | None]:
-    """Path names by reference. None marks a reference whose labels could not be read."""
+    """Path names by reference, plus the variant and condition names of unmatched records that
+    were recorded under a roster reference. A record under any other reference gets no extra
+    call: its names are stated as unavailable. None marks a reference that could not be read."""
     paths_by_ref: dict[UUID, list[UUID]] = {}
     for i in items:
         if i.assigned_path_id is not None and i.definition_ref is not None:
             paths_by_ref.setdefault(i.definition_ref, []).append(i.assigned_path_id)
     labels: dict[UUID, Mapping[UUID, str] | None] = {}
     for ref in sorted(paths_by_ref, key=str):
-        request = {"path_ids": sorted(set(paths_by_ref[ref]), key=str)}
+        request: dict[str, list[UUID]] = {"path_ids": sorted(set(paths_by_ref[ref]), key=str)}
+        for key, attr in (("variant_ids", "task_variant_id"), ("condition_ids", "condition_id")):
+            ids = {getattr(r, attr) for r in unmatched if r.definition_ref == ref} - {None}
+            if ids:
+                request[key] = sorted(ids, key=str)
         outcome = reads.watch("labels", gw.get_definition_labels(snap, providers, request, ref))
         labels[ref] = outcome.value.labels if isinstance(outcome, Ok) else None
     return labels
@@ -394,6 +407,8 @@ def submission_record(s: Any) -> RunRecord:
         task_variant_id=s.task_variant_id,
         condition_id=s.condition_id,
         submission_id=s.submission_id,
+        submitted_at=s.submitted_at,
+        duration_ms=s.duration_ms,
     )
 
 
@@ -408,6 +423,9 @@ def progress_record(participant_id: UUID, a: Any) -> RunRecord:
         task_variant_id=a.task_variant_id,
         condition_id=a.condition_id,
         state=a.state,
+        started_at=a.started_at,
+        ended_at=a.ended_at,
+        duration_ms=a.duration_ms,
     )
 
 
@@ -419,13 +437,16 @@ def _read_progress(
         if item.assigned_path_id is None:
             continue  # no path: no progress call (MA-2)
         outcome = reads.watch("progress", gw.get_progress(snap, providers, item.participant_id))
-        result[item.participant_id] = progress_read(outcome)
+        result[item.participant_id] = progress_read(outcome, item.participant_id)
     return result
 
 
-def progress_read(outcome: ReadOutcome[Any]) -> ProgressRead:
+def progress_read(outcome: ReadOutcome[Any], requested_id: UUID) -> ProgressRead:
     if isinstance(outcome, Ok):
         p = outcome.value
+        if p.participant_id != requested_id:
+            # The envelope is checked first: nothing of another participant's result is derived.
+            return ProgressRead("ok", p.participant_id)
         return ProgressRead(
             "ok",
             p.participant_id,
@@ -439,6 +460,50 @@ def progress_read(outcome: ReadOutcome[Any]) -> ProgressRead:
 def _in_envelope(read: ProgressRead) -> tuple[RunRecord, ...]:
     # Rows of a failed or foreign read are not evidence of anyone.
     return read.rows if read.status == "ok" else ()
+
+
+def name_of(
+    labels: Mapping[UUID, Mapping[UUID, str] | None], ref: UUID | None, entity_id: UUID
+) -> NamedId:
+    found = labels.get(ref) if ref is not None else None
+    text = None if found is None else found.get(entity_id)
+    # An unavailable name is stated, never replaced by another name or the identifier.
+    return NamedId(
+        id=entity_id,
+        name=LabelDto(status="available", text=text) if text else LabelDto(status="unavailable"),
+    )
+
+
+def experienced_config(
+    rec: Any, labels: Mapping[UUID, Mapping[UUID, str] | None]
+) -> ExperiencedConfigDto:
+    """What Runtime recorded for a record. Never replaced by the plan."""
+    ref = rec.definition_ref
+    return ExperiencedConfigDto(
+        experiment_id=rec.experiment_id,
+        path_id=rec.path_id,
+        definition_ref=ref,
+        task_variant=None
+        if rec.task_variant_id is None
+        else name_of(labels, ref, rec.task_variant_id),
+        condition=None if rec.condition_id is None else name_of(labels, ref, rec.condition_id),
+    )
+
+
+def unmatched_dto(
+    r: RunRecord, labels: Mapping[UUID, Mapping[UUID, str] | None]
+) -> UnmatchedRecordDto:
+    """Metadata of an unmatched record: recorded configuration, times and `duration_ms`."""
+    return UnmatchedRecordDto(
+        kind=r.kind,
+        activity_id=r.activity_id,
+        submission_id=r.submission_id,
+        experienced=experienced_config(r, labels),
+        started_at=r.started_at,
+        ended_at=r.ended_at,
+        submitted_at=r.submitted_at,
+        duration_ms=r.duration_ms,
+    )
 
 
 def path_label(row: RosterRow, labels: Mapping[UUID, Mapping[UUID, str] | None]) -> LabelDto:

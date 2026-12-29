@@ -27,10 +27,13 @@ MISSING_FINISH = "participation_end_reported_by_runtime"
 
 
 def state_class(c: Classification) -> MessageClass | None:
-    """Only an unknown state carries a message. Four of four without a finish value is MC-19."""
+    """Only an unknown state carries a message. MC-19 states that every planned activity has a
+    confirmed submission, so it needs those submissions from successful reads and the finish value
+    as the only missing evidence. Anything else is MC-8."""
     if c.state is not ParticipationState.UNKNOWN:
         return None
-    return "MC-19" if MISSING_FINISH in c.missing else "MC-8"
+    only_finish = c.missing == (MISSING_FINISH,) and not c.conflicts
+    return "MC-19" if only_finish and c.all_planned_confirmed else "MC-8"
 
 
 def source_unavailable_class(source: str) -> MessageClass:

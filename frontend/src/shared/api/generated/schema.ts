@@ -764,11 +764,6 @@ export interface components {
              * @default []
              */
             submitted_without_plan: components["schemas"]["RecordedSubmissionDto"][];
-            /**
-             * Unmatched
-             * @default []
-             */
-            unmatched: components["schemas"]["UnmatchedRecordDto"][];
             coverage: components["schemas"]["CoverageDto"];
             /**
              * Messages
@@ -1291,7 +1286,8 @@ export interface components {
         };
         /**
          * UnmatchedRecordDto
-         * @description Metadata only. No output, no participant identifier.
+         * @description Metadata only: kind, recorded configuration, times and `duration_ms`. No output and no
+         *     participant identifier. It belongs to the experiment section of the overview (12.4).
          */
         UnmatchedRecordDto: {
             /**
@@ -1306,6 +1302,15 @@ export interface components {
             activity_id: string;
             /** Submission Id */
             submission_id?: string | null;
+            experienced: components["schemas"]["ExperiencedConfigDto"];
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
         };
         /** ValidationError */
         ValidationError: {

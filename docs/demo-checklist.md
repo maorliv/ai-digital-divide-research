@@ -124,3 +124,26 @@ On the same day Claude also ran the keyboard pass with scripted key presses, and
 | Duplicate after a closed tab | Start a creation, close the tab before the answer, open a new tab and create again. The roster may show two participants, and the second is a new submission. | Not verified |
 
 Accepted limit (DD-11, synthetic V1 only): a closed tab loses the pending metadata, so a creation started there can later appear as a visible duplicate. No accessibility compliance is claimed.
+## Spec 02, Participants: Minimum V1 demo steps and known gaps (Batch 9)
+
+Same status values as above. These steps cover Batches 1 to 7 only. The Batch 8 features (copy button, code search, status and path filter, create-another) are not part of this section and wait for the Full V1 additions. Nobody ran these steps in a browser. Seed the demo data first with `python -m app.core.seeding --profile minimum seed` and remove it with `python -m app.core.seeding --profile minimum reset` (development and test databases only).
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| Create a participant without a path | In the roster of the Minimum experiment, create a participant and leave the path empty. The row shows status unassigned and its code. Read the code. | Not verified |
+| Assign a path and see the freeze warning | Assign a path. The dialog lists the freeze warning and the real validation issues. | Not verified |
+| Confirm and see the header turn read-only | Confirm the assignment. The experiment header shows the read-only state without a reload. | Not verified |
+| Enter the code in Runtime | Open `/participant` and enter the code. Entry succeeds and the row still shows assigned. | Not verified |
+| Reassign before the lock | Reassign the participant to the other path before starting. The row shows the new path. | Not verified |
+| Start the first activity | Start the first activity in Runtime. The roster row now shows locked, and reassign and unassign are unavailable. | Not verified |
+| No locked participant described as started | Read every text of the locked row and the lock note. None says the participant started or is in progress. | Not verified |
+
+### Known gaps (Batch 9)
+
+- Participant codes are guessable six-digit codes and entry has no attempt limit.
+- There is no credential revocation.
+- There is no authorization (see KG-01 in `docs/known-gaps.md`).
+- There is no assignment history.
+- There is no cancellation and no bulk creation of participants.
+- Integration depends on Specs 01, 03, 04 and 05.
+- No accessibility compliance is claimed.

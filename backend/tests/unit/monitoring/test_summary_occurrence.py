@@ -169,6 +169,25 @@ def test_conflicting_evidence_keeps_the_recorded_technical_failure(kwargs):
     assert result.status is O.CONFLICTING and result.technical_failure
 
 
+@pytest.mark.parametrize("rows", [[row()], []], ids=["completed_row", "no_row"])
+@pytest.mark.parametrize("profile", [CURRENT, DRAFTED], ids=lambda p: p.name)
+def test_distinct_confirmations_make_the_occurrence_conflicting(profile, rows):
+    result = classify_occurrence(evidence(profile, rows=rows, subs=[sub(), sub()]))
+    assert result.status is O.CONFLICTING
+
+
+def test_repeated_delivery_leaves_the_occurrence_completed():
+    once = sub()
+    result = classify_occurrence(evidence(DRAFTED, rows=[row()], subs=[once, once]))
+    assert result.status is O.COMPLETED
+
+
+def test_a_second_confirmation_that_fails_the_match_still_makes_the_occurrence_conflicting():
+    matched_only = evidence(DRAFTED, rows=[row()], subs=[sub()])
+    result = classify_occurrence(dataclasses.replace(matched_only, confirmations_conflict=True))
+    assert result.status is O.CONFLICTING
+
+
 def test_failure_of_one_occurrence_leaves_another_confirmed_submission_unchanged():
     failed = classify_occurrence(evidence(DRAFTED, rows=[row("failed")]))
     other = classify_occurrence(evidence(DRAFTED, rows=[row()], subs=[sub()]))

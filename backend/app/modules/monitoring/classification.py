@@ -19,6 +19,8 @@ from app.modules.monitoring.evidence import (
     RosterRow,
     RunRecord,
     Scope,
+    configuration_disagreements,
+    conflicting_confirmations,
     full_match,
     plan_free_conflicts,
     runtime_scope,
@@ -235,9 +237,12 @@ def _contradictions(
         found.append("progress_differs_from_plan")
     if finished and any(r.state == "in_progress" for r in rows):
         found.append("in_progress_after_session_finished")
-    if subs is not None and plan_free_conflicts(rows, subs, progress_complete=complete_cap):
+    if subs is not None and (
+        plan_free_conflicts(rows, subs, progress_complete=complete_cap)
+        or configuration_disagreements(rows, subs)
+    ):
         found.append("rows_and_submissions_disagree")
-    if subs and _conflicting_confirmations(subs):
+    if subs and conflicting_confirmations(subs):
         found.append("conflicting_confirmations")
     if finished and plan is not None:
         completed = {r.activity_id for r in rows if r.state == "completed"}
@@ -249,16 +254,6 @@ def _contradictions(
         if any(a not in completed or (matched is not None and a not in matched) for a in plan):
             found.append("session_finished_with_incomplete_plan")
     return found
-
-
-def _conflicting_confirmations(subs: list[RunRecord]) -> bool:
-    """Confirmations of one activity that disagree on the recorded configuration."""
-    seen: dict[UUID, tuple] = {}
-    for s in subs:
-        key = (s.task_variant_id, s.condition_id, s.path_id, s.definition_ref)
-        if seen.setdefault(s.activity_id, key) != key:
-            return True
-    return False
 
 
 def _missing(

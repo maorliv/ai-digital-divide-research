@@ -5,6 +5,7 @@ before anything is derived from a record, and `full_match` is the only code that
 credit. Records are never correlated by participant code text, display name or list position.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
@@ -180,6 +181,36 @@ def plan_free_conflicts(
         a for a, r in rows.items() if r.state == "completed" and a not in submitted
     }
     return frozenset(missing_row | not_completed | completed_without_submission)
+
+
+def conflicting_confirmations(submissions: Iterable[RunRecord]) -> frozenset[UUID]:
+    """Activity ids of one participant with more than one distinct confirmation, or whose
+    confirmations record different configurations. Runtime allows one confirmed submission per
+    activity, so either breaks the invariant, whether or not the records match the plan. Repeated
+    delivery of the same record is not a violation."""
+    distinct = {
+        (s.activity_id, s.submission_id, _configuration(s), s.path_id, s.definition_ref)
+        for s in submissions
+    }
+    activities = [key[0] for key in distinct]
+    return frozenset(a for a in activities if activities.count(a) > 1)
+
+
+def configuration_disagreements(
+    progress: list[RunRecord], submissions: list[RunRecord]
+) -> frozenset[UUID]:
+    """Activity ids whose row and confirmed submission record a different variant or condition.
+    Both are Runtime evidence, so no plan is needed."""
+    recorded = {r.activity_id: _configuration(r) for r in progress}
+    return frozenset(
+        s.activity_id
+        for s in submissions
+        if s.activity_id in recorded and recorded[s.activity_id] != _configuration(s)
+    )
+
+
+def _configuration(rec: RunRecord) -> tuple[UUID | None, UUID | None]:
+    return (rec.task_variant_id, rec.condition_id)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,14 @@ from app.modules.monitoring.classification import (
     classify_participation,
 )
 from app.modules.monitoring.classification import ParticipationState as S
-from app.modules.monitoring.evidence import PlannedOccurrence, RosterRow, RunRecord
+from app.modules.monitoring.evidence import (
+    Binding,
+    PlannedOccurrence,
+    RosterRow,
+    RunRecord,
+    compute_counts,
+    conflicting_confirmations,
+)
 
 EXP, PATH, REF, P = uuid4(), uuid4(), "r1", uuid4()
 A1, A2, V1, V2, C1, C2 = (uuid4() for _ in range(6))
@@ -338,3 +345,53 @@ def test_completion_is_not_supported_by_a_row_of_another_condition():
 def test_a_row_is_not_compared_with_an_unavailable_plan():
     rows = [prog(A1, "in_progress", condition_id=C2)]
     assert classify_participation(ev(DRAFTED, rows=rows, subs=[], plan=None)).rule == 7
+
+
+@pytest.mark.parametrize("profile", PROFILES, ids=lambda p: p.name)
+@pytest.mark.parametrize("plan", [PLAN, None], ids=["plan", "no_plan"])
+def test_distinct_confirmations_of_one_activity_conflict_even_when_identical(profile, plan):
+    subs = [sub(A1), sub(A1)]
+    result = classify_participation(ev(profile, rows=[prog(A1, "completed")], subs=subs, plan=plan))
+    assert (result.state, result.rule) == (S.UNKNOWN, 4)
+    assert result.conflicts == ("conflicting_confirmations",)
+    assert conflicting_confirmations(subs) == {A1}
+
+
+def test_repeated_delivery_of_one_confirmation_is_not_a_conflict():
+    once, other = sub(A1), sub(A2)
+    result = classify_participation(
+        ev(
+            DRAFTED,
+            rows=[prog(A1, "completed"), prog(A2, "completed")],
+            subs=[once, once, other],
+            finished=NOW,
+        )
+    )
+    assert (result.state, result.rule, result.conflicts) == (S.COMPLETED, 5, ())
+    assert conflicting_confirmations([once, once, other]) == frozenset()
+
+
+@pytest.mark.parametrize(
+    "subs, confirmed",
+    [
+        ([sub(A1), sub(A1)], 1),
+        ([sub(A1), sub(A1, condition_id=C2)], 1),
+        ([sub(A1, condition_id=C2), sub(A1, condition_id=C2)], 0),
+    ],
+    ids=["both_match", "one_matches", "none_matches"],
+)
+def test_distinct_confirmations_keep_the_deduplicated_count(subs, confirmed):
+    assert compute_counts(Binding(EXP, P), ROW, PLAN, subs).confirmed == confirmed
+    assert conflicting_confirmations(subs) == {A1}
+
+
+@pytest.mark.parametrize("profile", PROFILES, ids=lambda p: p.name)
+@pytest.mark.parametrize("plan", [PLAN, None], ids=["plan", "no_plan"])
+@pytest.mark.parametrize("over", [{"condition_id": C2}, {"task_variant_id": V2}])
+def test_a_submission_that_records_another_configuration_than_its_row_conflicts(
+    profile, plan, over
+):
+    rows, subs = [prog(A1, "completed")], [sub(A1, **over)]
+    result = classify_participation(ev(profile, rows=rows, subs=subs, plan=plan))
+    assert (result.state, result.rule) == (S.UNKNOWN, 4)
+    assert "rows_and_submissions_disagree" in result.conflicts

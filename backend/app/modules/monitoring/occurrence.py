@@ -71,7 +71,9 @@ class OccurrenceEvidence:
     """What was read for one planned occurrence. `rows` and `submissions` hold only records that
     passed scope and matching. `progress_ok` and `submissions_ok` say whether the reads
     succeeded, and `progress_complete` is a complete, clean progress read under a completeness
-    guarantee."""
+    guarantee. `confirmations_conflict` is this activity's membership in
+    `evidence.conflicting_confirmations`: it is computed from every in-scope submission, because
+    a second confirmation that fails the match is not in `submissions`."""
 
     activity_id: UUID
     rows: tuple[ProgressRowView, ...]
@@ -79,6 +81,7 @@ class OccurrenceEvidence:
     progress_ok: bool
     progress_complete: bool
     submissions_ok: bool
+    confirmations_conflict: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,9 @@ def classify_occurrence(ev: OccurrenceEvidence) -> OccurrenceClassification:
 
 
 def _occurrence_status(ev: OccurrenceEvidence) -> OccurrenceStatus:
+    # Repeated delivery carries one submission id and is no conflict.
+    if ev.confirmations_conflict or len({s.submission_id for s in ev.submissions}) > 1:
+        return OccurrenceStatus.CONFLICTING
     if not ev.rows:
         if ev.submissions:  # a verified confirmed submission without a row
             # Without a complete read a missing row proves nothing: no contradiction is invented.

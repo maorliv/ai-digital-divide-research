@@ -481,6 +481,49 @@
         }
       }
     },
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/overview": {
+      "get": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Get Overview",
+        "operationId": "get_overview_api_v1_researcher_experiments__experiment_id__monitoring_overview_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/researcher/experiments/{experiment_id}/assignment-preview": {
       "get": {
         "tags": [
@@ -1334,6 +1377,91 @@
         ],
         "title": "ConditionOut"
       },
+      "CountDto": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "fraction",
+              "submitted_without_plan",
+              "unknown",
+              "dash"
+            ],
+            "title": "Kind"
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned"
+          },
+          "submitted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "CountDto"
+      },
+      "CoverageDto": {
+        "properties": {
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "affected_sources": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "roster",
+                "labels",
+                "plan",
+                "progress",
+                "submissions"
+              ]
+            },
+            "type": "array",
+            "title": "Affected Sources",
+            "default": []
+          },
+          "integrity_warning": {
+            "type": "boolean",
+            "title": "Integrity Warning",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "complete"
+        ],
+        "title": "CoverageDto"
+      },
       "CreationOut": {
         "properties": {
           "creation": {
@@ -1591,6 +1719,130 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "InputStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "read_marker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Marker"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "InputStatus"
+      },
+      "LabelDto": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "LabelDto"
+      },
+      "OverviewOut": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "release_scope": {
+            "type": "string",
+            "enum": [
+              "minimum",
+              "full"
+            ],
+            "title": "Release Scope"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotDto"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RosterRowDto"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CoverageDto"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRecordDto"
+            },
+            "type": "array",
+            "title": "Unmatched",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "release_scope",
+          "snapshot",
+          "sources",
+          "summary",
+          "coverage"
+        ],
+        "title": "OverviewOut"
+      },
       "ParticipantOverviewOut": {
         "properties": {
           "experiment_id": {
@@ -1688,6 +1940,18 @@
         ],
         "title": "ParticipantStateOut",
         "description": "What is stored now. It is an observation and does not show which request wrote it."
+      },
+      "ParticipationState": {
+        "type": "string",
+        "enum": [
+          "unassigned",
+          "not_started",
+          "in_progress",
+          "completed",
+          "ended_without_completion",
+          "unknown"
+        ],
+        "title": "ParticipationState"
       },
       "PathCreate": {
         "properties": {
@@ -1935,6 +2199,78 @@
         ],
         "title": "PreviewPathOut"
       },
+      "RosterRowDto": {
+        "properties": {
+          "participant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participant Id"
+          },
+          "participant_code": {
+            "type": "string",
+            "title": "Participant Code"
+          },
+          "path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Id"
+          },
+          "path_name": {
+            "$ref": "#/components/schemas/LabelDto"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateDto"
+          },
+          "count": {
+            "$ref": "#/components/schemas/CountDto"
+          },
+          "indicators": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read_problem",
+                "technical_failure"
+              ]
+            },
+            "type": "array",
+            "title": "Indicators",
+            "default": []
+          },
+          "inputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InputStatus"
+            },
+            "propertyNames": {
+              "enum": [
+                "roster",
+                "labels",
+                "plan",
+                "progress",
+                "submissions"
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participant_id",
+          "participant_code",
+          "path_name",
+          "state",
+          "count",
+          "inputs"
+        ],
+        "title": "RosterRowDto"
+      },
       "SendMessageRequest": {
         "properties": {
           "request_key": {
@@ -2028,6 +2364,110 @@
         ],
         "title": "SessionState"
       },
+      "SnapshotDto": {
+        "properties": {
+          "read_marker": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read Marker"
+          },
+          "consistency": {
+            "type": "string",
+            "enum": [
+              "shared_snapshot",
+              "per_source"
+            ],
+            "title": "Consistency"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_marker",
+          "consistency"
+        ],
+        "title": "SnapshotDto"
+      },
+      "SourceStatus": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "roster",
+              "labels",
+              "plan",
+              "progress",
+              "submissions"
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "read_marker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Marker"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "provider_error",
+                  "not_supported",
+                  "not_recognized",
+                  "snapshot_aborted",
+                  "partial"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "failed_reads": {
+            "type": "integer",
+            "title": "Failed Reads",
+            "default": 0
+          },
+          "reads": {
+            "type": "integer",
+            "title": "Reads",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "status"
+        ],
+        "title": "SourceStatus"
+      },
       "StartRequest": {
         "properties": {
           "expected_activity_id": {
@@ -2047,6 +2487,50 @@
         "additionalProperties": false,
         "type": "object",
         "title": "StartRequest"
+      },
+      "StateDto": {
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/ParticipationState"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Evidence",
+            "default": []
+          },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Conflicts",
+            "default": []
+          },
+          "possible_read_skew": {
+            "type": "boolean",
+            "title": "Possible Read Skew",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "StateDto"
       },
       "SubmissionConfirmation": {
         "properties": {
@@ -2083,6 +2567,29 @@
           "raw_output"
         ],
         "title": "SubmissionRequest"
+      },
+      "SummaryDto": {
+        "properties": {
+          "counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/ParticipationState"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "title": "SummaryDto"
       },
       "TaskContent": {
         "properties": {
@@ -2263,6 +2770,43 @@
         "additionalProperties": false,
         "type": "object",
         "title": "UnassignRequest"
+      },
+      "UnmatchedRecordDto": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "submission",
+              "progress",
+              "partial_output"
+            ],
+            "title": "Kind"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "submission_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "activity_id"
+        ],
+        "title": "UnmatchedRecordDto",
+        "description": "Metadata only. No output, no participant identifier."
       },
       "ValidationError": {
         "properties": {

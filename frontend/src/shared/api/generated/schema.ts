@@ -142,6 +142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_v1_researcher_experiments__experiment_id__monitoring_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/researcher/experiments/{experiment_id}/assignment-preview": {
         parameters: {
             query?: never;
@@ -414,6 +431,35 @@ export interface components {
             /** Ai Access Allowed */
             ai_access_allowed: boolean;
         };
+        /** CountDto */
+        CountDto: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fraction" | "submitted_without_plan" | "unknown" | "dash";
+            /** Confirmed */
+            confirmed?: number | null;
+            /** Planned */
+            planned?: number | null;
+            /** Submitted */
+            submitted?: number | null;
+        };
+        /** CoverageDto */
+        CoverageDto: {
+            /** Complete */
+            complete: boolean;
+            /**
+             * Affected Sources
+             * @default []
+             */
+            affected_sources: ("roster" | "labels" | "plan" | "progress" | "submissions")[];
+            /**
+             * Integrity Warning
+             * @default false
+             */
+            integrity_warning: boolean;
+        };
         /**
          * CreationOut
          * @description The creation outcome, apart from the assignment outcome.
@@ -522,6 +568,51 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InputStatus */
+        InputStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "unavailable" | "not_applicable";
+            /** Read Marker */
+            read_marker?: string | null;
+        };
+        /** LabelDto */
+        LabelDto: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "unavailable" | "not_applicable";
+            /** Text */
+            text?: string | null;
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /**
+             * Release Scope
+             * @enum {string}
+             */
+            release_scope: "minimum" | "full";
+            snapshot: components["schemas"]["SnapshotDto"];
+            /** Sources */
+            sources: components["schemas"]["SourceStatus"][];
+            /** Rows */
+            rows?: components["schemas"]["RosterRowDto"][] | null;
+            summary: components["schemas"]["SummaryDto"];
+            coverage: components["schemas"]["CoverageDto"];
+            /**
+             * Unmatched
+             * @default []
+             */
+            unmatched: components["schemas"]["UnmatchedRecordDto"][];
+        };
         /**
          * ParticipantOverviewOut
          * @description The roster and per-path facts of one experiment. Carries no confirmation.
@@ -566,6 +657,11 @@ export interface components {
             /** Assigned At */
             assigned_at: string | null;
         };
+        /**
+         * ParticipationState
+         * @enum {string}
+         */
+        ParticipationState: "unassigned" | "not_started" | "in_progress" | "completed" | "ended_without_completion" | "unknown";
         /** PathCreate */
         PathCreate: {
             /** Name */
@@ -662,6 +758,30 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["PreviewIssueOut"][];
         };
+        /** RosterRowDto */
+        RosterRowDto: {
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /** Participant Code */
+            participant_code: string;
+            /** Path Id */
+            path_id?: string | null;
+            path_name: components["schemas"]["LabelDto"];
+            state: components["schemas"]["StateDto"];
+            count: components["schemas"]["CountDto"];
+            /**
+             * Indicators
+             * @default []
+             */
+            indicators: ("read_problem" | "technical_failure")[];
+            /** Inputs */
+            inputs: {
+                [key: string]: components["schemas"]["InputStatus"];
+            };
+        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /**
@@ -688,10 +808,73 @@ export interface components {
             /** Activity State */
             activity_state?: ("not_started" | "in_progress" | "completed" | "timed_out" | "incomplete" | "failed") | null;
         };
+        /** SnapshotDto */
+        SnapshotDto: {
+            /**
+             * Read Marker
+             * Format: date-time
+             */
+            read_marker: string;
+            /**
+             * Consistency
+             * @enum {string}
+             */
+            consistency: "shared_snapshot" | "per_source";
+            /** Note */
+            note?: string | null;
+        };
+        /** SourceStatus */
+        SourceStatus: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "roster" | "labels" | "plan" | "progress" | "submissions";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "unavailable" | "not_applicable";
+            /** Read Marker */
+            read_marker?: string | null;
+            /** Cause */
+            cause?: ("provider_error" | "not_supported" | "not_recognized" | "snapshot_aborted" | "partial") | null;
+            /**
+             * Failed Reads
+             * @default 0
+             */
+            failed_reads: number;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+        };
         /** StartRequest */
         StartRequest: {
             /** Expected Activity Id */
             expected_activity_id?: string | null;
+        };
+        /** StateDto */
+        StateDto: {
+            value: components["schemas"]["ParticipationState"];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Missing Evidence
+             * @default []
+             */
+            missing_evidence: string[];
+            /**
+             * Conflicts
+             * @default []
+             */
+            conflicts: string[];
+            /**
+             * Possible Read Skew
+             * @default false
+             */
+            possible_read_skew: boolean;
         };
         /** SubmissionConfirmation */
         SubmissionConfirmation: {
@@ -712,6 +895,13 @@ export interface components {
         SubmissionRequest: {
             /** Raw Output */
             raw_output: string;
+        };
+        /** SummaryDto */
+        SummaryDto: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * TaskContent
@@ -806,6 +996,24 @@ export interface components {
         UnassignRequest: {
             /** Expected Path Id */
             expected_path_id?: string | null;
+        };
+        /**
+         * UnmatchedRecordDto
+         * @description Metadata only. No output, no participant identifier.
+         */
+        UnmatchedRecordDto: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "submission" | "progress" | "partial_output";
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Submission Id */
+            submission_id?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1200,6 +1408,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PathOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_researcher_experiments__experiment_id__monitoring_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
             /** @description Validation Error */

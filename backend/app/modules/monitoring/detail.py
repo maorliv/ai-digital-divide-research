@@ -333,7 +333,7 @@ def _read_labels(
 
     def want(ref: UUID | None, key: str, value: UUID | None) -> None:
         if ref is not None and value is not None:
-            wanted.setdefault(ref, {}).setdefault(key, set()).add(value)
+            wanted.setdefault(ref, {}).setdefault(key, set()).update((value,))
 
     want(row.definition_ref, "path_ids", row.path_id)
     for a in plan_activities:

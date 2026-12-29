@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Importing a module's seed file registers its seeder (one line per module with a seed).
     import app.modules.experiments.seed  # noqa: F401
+    import app.modules.participants.seed  # noqa: F401
     from app.core.database import get_session
 
     session = next(get_session())

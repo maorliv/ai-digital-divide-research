@@ -31,7 +31,7 @@ Status values: `Not verified` means nobody ran the check in a browser or with a 
 
 ## Spec 01, Experiments: Minimum V1 demo steps and known gaps (Batch 11)
 
-Scope: `plain_text` tasks only. The `mobile_plan` steps belong to `S01-B11.full`. Every step below is `Not verified`: nobody ran it in a browser for this section. The automated check results are reported in the pull request.
+Scope: `plain_text` tasks only. The `mobile_plan` steps belong to `S01-B11.full`. `Verified (manual)` means that on 2026-12-29 Claude ran the step in Chrome with a script against the real backend at ccd2a5c, not that a person ran it. The automated check results are reported in the pull request.
 
 Setup. Use a disposable database. `uv run python -m app.core.seeding reset` deletes every row of every application table, and it refuses unless `APP_ENV` is `development` or `test` and the database is one of the known local or CI databases. Never run it against a database that holds anything you want to keep. Then run `uv run python -m app.core.seeding seed --profile minimum`, start the backend and run `npm run dev`.
 
@@ -39,16 +39,17 @@ The first assignment freezes an experiment, and the seeded experiment is already
 
 | Step | What to look at | Status |
 | --- | --- | --- |
-| Create an experiment | On `/researcher/experiments` create a new experiment. It opens in the editor with the editable status chip. | Not verified |
-| Create a `plain_text` task and two variants | Add one task of type `plain_text` and two variants with different text. Both variants are listed under the task. | Not verified |
-| Create two paths | Create two paths with rows that use the task and its variants, each row with its AI access value. Both paths save. | Not verified |
-| Report and header counts | Save a path that has issues. The validation report lists each issue with its position, and the header counts match the tasks, variants and paths in the editor. | Not verified |
-| Fix every reason code | Fix each reported issue in turn. Each reason code disappears after its fix, and finally the report shows no issue. | Not verified |
-| Reorder by keyboard | Move rows up and down with the keyboard only. Focus stays on the moved row's button and the live region announces the new position. | Not verified |
-| Assign through Spec 02 | In the roster tab assign a synthetic participant to a path of the fresh experiment. The assignment succeeds. | Not verified |
-| See the freeze | The fresh experiment now shows the frozen status chip and its editing controls are read-only. Open the seeded experiment to compare its frozen state. | Not verified |
-| Second open tab is rejected | Open a not yet frozen fresh experiment in two tabs. In tab B start an edit without saving. Freeze the experiment through an assignment from tab A, then save in tab B. Tab B shows the Hebrew read-only message and keeps the typed input. | Not verified |
-| Header changes without a reload | With the fresh experiment open, assign its first participant. The header switches to the frozen state without a page reload. | Not verified |
+| Create an experiment | On `/researcher/experiments` create a new experiment. It opens in the editor with the editable status chip. | Verified (manual), 2026-12-29 |
+| Create a `plain_text` task and two variants | Add one task of type `plain_text` and two variants with different text. Both variants are listed under the task. | Verified (manual), 2026-12-29 |
+| Create two paths | Create two paths with rows that use the task and its variants, each row with its AI access value. Both paths save. | Verified (manual), 2026-12-29 |
+| Validation report | Save a path that has issues. The validation report lists each issue with its position, and each issue also appears beside its row. | Verified (manual), 2026-12-29 |
+| Header counts | The header shows how many paths are assignable out of all paths. | Not available yet: the counts are built in `S01-B10` (task 10.3) and are checked in `S01-B11.full` |
+| Fix every reason code | Fix each reported issue in turn. Each reason code disappears after its fix, and finally the report shows no issue. | Verified (manual), 2026-12-29, for no activities, variant not selected, condition not selected and incomplete content. `REFERENCE_INVALID` cannot be produced from the interface |
+| Reorder by keyboard | Move rows up and down with the keyboard only. Focus stays on the moved row's button and the live region announces the new position. | Verified (manual), 2026-12-29 |
+| Assign through Spec 02 | In the roster tab assign a synthetic participant to a path of the fresh experiment. The assignment succeeds. | Verified (manual), 2026-12-29 |
+| See the freeze | The fresh experiment now shows the frozen status chip and its editing controls are read-only. Open the seeded experiment to compare its frozen state. | Verified (manual), 2026-12-29 |
+| Second open tab is rejected | Open a not yet frozen fresh experiment in two tabs. In tab B start an edit without saving. Freeze the experiment through an assignment from tab A, then save in tab B. Tab B shows the Hebrew read-only message and keeps the typed input. | Verified (manual), 2026-12-29, for the task form and the path editor. Nothing was stored |
+| Header changes without a reload | With the fresh experiment open, assign its first participant. The header switches to the frozen state without a page reload. | Verified (manual), 2026-12-29 |
 
 ### Known gaps (Batch 11, Minimum V1)
 
@@ -57,7 +58,8 @@ The first assignment freezes an experiment, and the seeded experiment is already
 - No deletion of experiments, tasks, variants or paths.
 - No duplication of an experiment or a path.
 - Assignment adoption depends on Spec 02, and the Runtime presentation of activities depends on Spec 03.
-- None of the steps above was run in a browser. The `mobile_plan` steps are not part of this section.
+- The header shows no path counts, and nothing warns before leaving a form with unsaved changes. Both belong to `S01-B10` (task 10.3).
+- The `mobile_plan` steps are not part of this section.
 
 ## Spec 02, Participants: roster tab (Batch 5)
 
@@ -92,14 +94,14 @@ No accessibility compliance is claimed.
 
 ## Spec 02, Participants: assignment dialogs and the freeze warning (Batch 6)
 
-Same status values as above. None of these checks was run in a browser or against a running frontend. The Vitest tests use a mocked API module, so they do not show that the dialogs work against the real backend and the real Experiments service (IC-1). That end-to-end run is a gap until someone performs it.
+Same status values as above. Only the end-to-end row was run in a browser: on 2026-12-29 Claude ran it in Chrome with a script against the real backend. The Vitest tests use a mocked API module, so they do not show that the dialogs work against the real backend and the real Experiments service (IC-1).
 
 | Check | What to look at | Status |
 | --- | --- | --- |
 | Keyboard-only pass over both dialogs | Open the assignment dialog and the removal confirmation from the roster. Focus stays inside the dialog, every control works by keyboard with a visible focus indicator, and focus returns to the opening button on close. | Not verified |
 | Screen-reader pass over the warning and the disabled reasons | The freeze warning is announced when it appears, and each disabled path is announced together with its reasons. | Not verified |
 | 200 percent zoom | At 200 percent zoom both dialogs show all text, reasons and actions without loss of content. | Not verified |
-| Real assignment end to end (IC-1, needs Spec 01 Batch 7) | Assign the first participant of an unfrozen experiment against the real backend. The warning lists the real issues, and after confirmation the experiment header shows the experiment as read-only without a reload. | Not verified |
+| Real assignment end to end (IC-1, needs Spec 01 Batch 7) | Assign the first participant of an unfrozen experiment against the real backend. The warning lists the real issues, and after confirmation the experiment header shows the experiment as read-only without a reload. | Verified (manual), 2026-12-29 |
 | Removal button color | The removal confirmation uses the destructive color of the theme and contrasts 4.5:1 with its background. | Not verified |
 
 No accessibility compliance is claimed.
@@ -171,7 +173,7 @@ Seed run, 2026-12-29, by Claude with the real command on an empty PostgreSQL 16 
 | Step | What to look at | Status |
 | --- | --- | --- |
 | Create a participant without a path | In the roster of the fresh experiment, create a participant and leave the path empty. The row shows status unassigned and its code. Read the code. | Verified (manual) |
-| Assign a path and see the freeze warning | Assign a path. The dialog lists the freeze warning and the real validation issues. | Verified (manual) for the warning with two assignable paths. The list of real issues was not part of this run |
+| Assign a path and see the freeze warning | Assign a path. The dialog lists the freeze warning and the real validation issues. | Verified (manual) for the warning with two assignable paths. The list of real issues was verified the same way in the `S01-B11.min` run of 2026-12-29, with one path that had no activities |
 | Confirm and see the header turn read-only | Confirm the assignment. The experiment header shows the read-only state without a reload. | Verified (manual) |
 | Enter the code in Runtime | Open `/participant` and enter the code. Entry succeeds and the row still shows assigned. | Verified (manual) |
 | Reassign before the lock | Reassign the participant to the other path before starting. The row shows the new path. | Verified (manual) |

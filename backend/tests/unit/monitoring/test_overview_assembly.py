@@ -267,7 +267,7 @@ def test_raw_and_partial_output_never_appear_in_the_response():
     )  # fmt: skip
     text = json.dumps(world.overview().model_dump(mode="json"), ensure_ascii=False)
     assert SECRET_OUTPUT not in text and SECRET_PARTIAL not in text
-    assert "raw_output" not in text and "partial_output" not in text and "message" not in text
+    assert "raw_output" not in text and "partial_output" not in text and '"message"' not in text
 
 
 def test_a_record_of_another_experiment_is_an_integrity_warning_without_content():

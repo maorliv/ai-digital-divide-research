@@ -498,6 +498,23 @@
               "format": "uuid",
               "title": "Experiment Id"
             }
+          },
+          {
+            "name": "request_generation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Generation"
+            }
           }
         ],
         "responses": {
@@ -507,6 +524,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/participants/{participant_id}": {
+      "get": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Get Participant Detail",
+        "operationId": "get_participant_detail_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          },
+          {
+            "name": "participant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Participant Id"
+            }
+          },
+          {
+            "name": "request_generation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Generation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantDetailOut"
                 }
               }
             }
@@ -1590,6 +1677,69 @@
         ],
         "title": "EntryResponse"
       },
+      "ExperiencedConfigDto": {
+        "properties": {
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "path_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Id"
+          },
+          "definition_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition Ref"
+          },
+          "task_variant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ExperiencedConfigDto",
+        "description": "What Runtime recorded for the occurrence. Never replaced by the plan."
+      },
       "ExperimentCreate": {
         "properties": {
           "name": {
@@ -1778,6 +1928,224 @@
         ],
         "title": "LabelDto"
       },
+      "MessageDto": {
+        "properties": {
+          "message_class": {
+            "type": "string",
+            "enum": [
+              "MC-5",
+              "MC-7",
+              "MC-8",
+              "MC-9",
+              "MC-10",
+              "MC-11",
+              "MC-12",
+              "MC-13",
+              "MC-18",
+              "MC-19",
+              "MC-22",
+              "MC-23",
+              "MC-24"
+            ],
+            "title": "Message Class"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "roster",
+                  "labels",
+                  "plan",
+                  "progress",
+                  "submissions"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "participant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Id"
+          },
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_class"
+        ],
+        "title": "MessageDto",
+        "description": "The class of one message the interface shows. It is a code only, never a sentence."
+      },
+      "NamedId": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LabelDto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedId",
+        "description": "An identifier with its display name by identifier. An unavailable name is stated."
+      },
+      "OccurrenceDto": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedConfigDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experienced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperiencedConfigDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "start_not_established",
+              "in_progress",
+              "completed",
+              "timed_out",
+              "incomplete",
+              "technical_failure",
+              "conflicting"
+            ],
+            "title": "Status"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/TimingDto"
+          },
+          "submissions": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionOutDto"
+            },
+            "type": "array",
+            "title": "Submissions",
+            "default": []
+          },
+          "submissions_state": {
+            "type": "string",
+            "enum": [
+              "present",
+              "none_recorded",
+              "unavailable"
+            ],
+            "title": "Submissions State"
+          },
+          "partial_output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialOutputDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial_output_state": {
+            "type": "string",
+            "enum": [
+              "present",
+              "none_recorded",
+              "unavailable"
+            ],
+            "title": "Partial Output State"
+          },
+          "technical_failure": {
+            "type": "boolean",
+            "title": "Technical Failure",
+            "default": false
+          },
+          "permission": {
+            "$ref": "#/components/schemas/PermissionDto"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InputStatus"
+            },
+            "propertyNames": {
+              "enum": [
+                "roster",
+                "labels",
+                "plan",
+                "progress",
+                "submissions"
+              ]
+            },
+            "type": "object",
+            "title": "Inputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "status",
+          "timing",
+          "submissions_state",
+          "partial_output_state",
+          "permission",
+          "inputs"
+        ],
+        "title": "OccurrenceDto"
+      },
       "OverviewOut": {
         "properties": {
           "experiment_id": {
@@ -1830,6 +2198,14 @@
             "type": "array",
             "title": "Unmatched",
             "default": []
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageDto"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
           }
         },
         "type": "object",
@@ -1842,6 +2218,125 @@
           "coverage"
         ],
         "title": "OverviewOut"
+      },
+      "PartialOutputDto": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PartialOutputDto",
+        "description": "Saved partial text. It is not a submission and is never counted (8.3)."
+      },
+      "ParticipantDetailOut": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "participant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participant Id"
+          },
+          "release_scope": {
+            "type": "string",
+            "enum": [
+              "minimum",
+              "full"
+            ],
+            "title": "Release Scope"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotDto"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "participant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RosterRowDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanDto"
+          },
+          "occurrences": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OccurrenceDto"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrences"
+          },
+          "mismatched_submissions": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedSubmissionDto"
+            },
+            "type": "array",
+            "title": "Mismatched Submissions",
+            "default": []
+          },
+          "submitted_without_plan": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedSubmissionDto"
+            },
+            "type": "array",
+            "title": "Submitted Without Plan",
+            "default": []
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRecordDto"
+            },
+            "type": "array",
+            "title": "Unmatched",
+            "default": []
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CoverageDto"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageDto"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "participant_id",
+          "release_scope",
+          "snapshot",
+          "sources",
+          "plan",
+          "coverage"
+        ],
+        "title": "ParticipantDetailOut"
       },
       "ParticipantOverviewOut": {
         "properties": {
@@ -2100,6 +2595,41 @@
         ],
         "title": "PathSummary"
       },
+      "PermissionDto": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "allowed",
+              "not_allowed",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "experienced_condition_established": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experienced Condition Established"
+          },
+          "chat_available": {
+            "type": "boolean",
+            "title": "Chat Available",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "PermissionDto",
+        "description": "The assigned access of the plan entry. It is not evidence of use."
+      },
       "PlainTextContent": {
         "properties": {
           "task_type": {
@@ -2130,6 +2660,94 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PlainTextContent"
+      },
+      "PlanDto": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_authorized",
+                  "no_reference",
+                  "provider_error",
+                  "not_recognized",
+                  "ambiguous_reference"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "reference_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "assignment",
+                  "runtime_records"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Source"
+          },
+          "definition_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "PlanDto"
+      },
+      "PlannedConfigDto": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/NamedId"
+          },
+          "task_variant": {
+            "$ref": "#/components/schemas/NamedId"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/NamedId"
+          },
+          "ai_access_allowed": {
+            "type": "boolean",
+            "title": "Ai Access Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "task_variant",
+          "condition",
+          "ai_access_allowed"
+        ],
+        "title": "PlannedConfigDto"
       },
       "PreviewIssueOut": {
         "properties": {
@@ -2198,6 +2816,29 @@
           "issues"
         ],
         "title": "PreviewPathOut"
+      },
+      "RecordedSubmissionDto": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/SubmissionOutDto"
+          },
+          "experienced": {
+            "$ref": "#/components/schemas/ExperiencedConfigDto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "submission",
+          "experienced"
+        ],
+        "title": "RecordedSubmissionDto",
+        "description": "A confirmed submission shown outside the plan, with the configuration Runtime recorded."
       },
       "RosterRowDto": {
         "properties": {
@@ -2389,6 +3030,17 @@
               }
             ],
             "title": "Note"
+          },
+          "request_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Generation"
           }
         },
         "type": "object",
@@ -2441,7 +3093,9 @@
                   "not_supported",
                   "not_recognized",
                   "snapshot_aborted",
-                  "partial"
+                  "partial",
+                  "no_reference",
+                  "ambiguous_reference"
                 ]
               },
               {
@@ -2524,6 +3178,32 @@
             "type": "boolean",
             "title": "Possible Read Skew",
             "default": false
+          },
+          "message_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MC-5",
+                  "MC-7",
+                  "MC-8",
+                  "MC-9",
+                  "MC-10",
+                  "MC-11",
+                  "MC-12",
+                  "MC-13",
+                  "MC-18",
+                  "MC-19",
+                  "MC-22",
+                  "MC-23",
+                  "MC-24"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Class"
           }
         },
         "type": "object",
@@ -2553,6 +3233,42 @@
           "activity_id"
         ],
         "title": "SubmissionConfirmation"
+      },
+      "SubmissionOutDto": {
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "raw_output": {
+            "type": "string",
+            "title": "Raw Output"
+          },
+          "repeated": {
+            "type": "boolean",
+            "title": "Repeated",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "submission_id",
+          "submitted_at",
+          "duration_ms",
+          "raw_output"
+        ],
+        "title": "SubmissionOutDto",
+        "description": "A confirmed submission. `raw_output` is the stored text, unchanged (8.4)."
       },
       "SubmissionRequest": {
         "properties": {
@@ -2751,6 +3467,107 @@
           "variants"
         ],
         "title": "TaskWithVariants"
+      },
+      "TimedValueDto": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "started_at",
+              "ended_at",
+              "submitted_at",
+              "duration_ms"
+            ],
+            "title": "Field"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "iso8601_utc",
+              "ms"
+            ],
+            "title": "Unit"
+          },
+          "invalid": {
+            "type": "boolean",
+            "title": "Invalid",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "value",
+          "source",
+          "unit"
+        ],
+        "title": "TimedValueDto"
+      },
+      "TimingDto": {
+        "properties": {
+          "marker": {
+            "type": "string",
+            "enum": [
+              "values",
+              "yet_to_start",
+              "measurement_in_progress",
+              "unavailable",
+              "start_not_established",
+              "read_failed"
+            ],
+            "title": "Marker"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/TimedValueDto"
+            },
+            "type": "array",
+            "title": "Values",
+            "default": []
+          },
+          "durations_differ": {
+            "type": "boolean",
+            "title": "Durations Differ",
+            "default": false
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "UTC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marker"
+        ],
+        "title": "TimingDto"
       },
       "UnassignRequest": {
         "properties": {

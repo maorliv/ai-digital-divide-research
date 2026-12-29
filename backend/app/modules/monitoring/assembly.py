@@ -29,11 +29,13 @@ from app.modules.monitoring.evidence import (
     partition_records,
 )
 from app.modules.monitoring.gateways import Failed, NotFound, Ok, Providers, ReadOutcome
+from app.modules.monitoring.messages import source_unavailable_class, state_class
 from app.modules.monitoring.schemas import (
     CountDto,
     CoverageDto,
     InputStatus,
     LabelDto,
+    MessageDto,
     OverviewOut,
     RosterRowDto,
     SnapshotDto,
@@ -50,12 +52,12 @@ SOURCES: tuple[SourceName, ...] = get_args(SourceName)
 Plan = dict[UUID, PlannedOccurrence]
 
 
-def _cause(outcome: NotFound | Failed) -> str:
+def failure_cause(outcome: NotFound | Failed) -> str:
     return "not_recognized" if isinstance(outcome, NotFound) else outcome.cause
 
 
 @dataclass
-class _Reads:
+class Reads:
     """Counts the reads of each source and keeps the first failure cause."""
 
     reads: dict[str, int] = field(default_factory=dict)
@@ -69,7 +71,7 @@ class _Reads:
             self.cause.setdefault(source, cause)
 
     def watch(self, source: str, outcome: ReadOutcome[Any]) -> ReadOutcome[Any]:
-        self.record(source, None if isinstance(outcome, Ok) else _cause(outcome))
+        self.record(source, None if isinstance(outcome, Ok) else failure_cause(outcome))
         return outcome
 
     def statuses(self, snap: ReadSnapshot) -> list[SourceStatus]:
@@ -81,7 +83,7 @@ class _Reads:
                 SourceStatus(
                     source=source,
                     status=status,
-                    read_marker=None if reads == failed else _marker(snap, source),
+                    read_marker=None if reads == failed else marker(snap, source),
                     cause=self.cause.get(source),  # type: ignore[arg-type]
                     failed_reads=failed,
                     reads=reads,
@@ -93,7 +95,7 @@ class _Reads:
         return [s for s in SOURCES if self.failed.get(s, 0)]
 
 
-def _marker(snap: ReadSnapshot, source: str) -> datetime:
+def marker(snap: ReadSnapshot, source: str) -> datetime:
     return snap.source_markers.get(source, snap.read_marker)
 
 
@@ -103,9 +105,10 @@ def build_overview(
     profile: ContractProfile,
     experiment_id: UUID,
     release_scope: str,
+    request_generation: int | None = None,
 ) -> OverviewOut:
     """L1: the roster with its summary. One snapshot, one provider call per documented read."""
-    reads = _Reads()
+    reads = Reads()
     roster = reads.watch("roster", gw.list_participants(snap, providers, experiment_id))
     if isinstance(roster, NotFound):
         raise ExperimentNotFoundForMonitoring
@@ -116,15 +119,15 @@ def build_overview(
         if isinstance(roster, Ok):  # an empty roster that cannot be verified is not "empty"
             reads.failed["roster"] = reads.failed.get("roster", 0) + 1
             reads.cause.setdefault("roster", "not_recognized")
-        return _envelope(snap, reads, experiment_id, release_scope, rows=None)
+        return _envelope(snap, reads, experiment_id, release_scope, request_generation, rows=None)
 
     plans = _read_plans(snap, providers, profile, experiment_id, items, reads)
     labels = _read_labels(snap, providers, items, reads)
     records = _read_submissions(snap, providers, experiment_id, reads)
     progress = _read_progress(snap, providers, items, reads)
 
-    rows = {i.participant_id: _roster_row(experiment_id, i) for i in items}
-    plan_of = {pid: plans.get(_plan_key(r)) for pid, r in rows.items()}
+    rows = {i.participant_id: roster_row(experiment_id, i) for i in items}
+    plan_of = {pid: plans.get(plan_key(r)) for pid, r in rows.items()}
     # `list_submissions` returns the whole experiment: each participant sees only their own.
     by_participant: dict[UUID, list[RunRecord]] = {}
     for record in records or ():
@@ -143,52 +146,19 @@ def build_overview(
     classified: list[Classification] = []
     for item in sorted(items, key=lambda i: (i.participant_code, str(i.participant_id))):
         pid = item.participant_id
-        row = rows[pid]
         subs = None if records is None else tuple(by_participant.get(pid, ()))
-        plan = plan_of[pid]
-        classification = classify_participation(
-            ParticipantEvidence(
-                row=row,
-                profile=profile,
-                progress=progress.get(pid),
-                submissions=subs,
-                plan=plan,
-                per_source=snap.consistency == "per_source",
-            )
-        )
-        counts = compute_counts(
-            Binding(experiment_id, pid), row, plan, None if subs is None else list(subs)
-        )
-        inputs = _inputs(snap, row, plans, labels, progress.get(pid), records)
-        indicators = []
-        if any(s.status == "unavailable" for s in inputs.values()):
-            indicators.append("read_problem")
-        if pid in failed_ids:
-            indicators.append("technical_failure")
+        dto, classification = participant_row(
+            snap, profile, experiment_id, item, rows[pid], plan_of[pid], plans, labels,
+            progress.get(pid), records, subs, pid in failed_ids,
+        )  # fmt: skip
         classified.append(classification)
-        dtos.append(
-            RosterRowDto(
-                participant_id=pid,
-                participant_code=item.participant_code,
-                path_id=row.path_id,
-                path_name=_path_label(row, labels),
-                state=StateDto(
-                    value=classification.state,
-                    reason=classification.reason,
-                    missing_evidence=list(classification.missing),
-                    conflicts=list(classification.conflicts),
-                    possible_read_skew=classification.possible_read_skew,
-                ),
-                count=_count(row, counts),
-                indicators=indicators,  # type: ignore[arg-type]
-                inputs=inputs,
-            )
-        )
+        dtos.append(dto)
     return _envelope(
         snap,
         reads,
         experiment_id,
         release_scope,
+        request_generation,
         rows=dtos,
         classified=classified,
         integrity_warning=partition.integrity_warning,
@@ -201,11 +171,68 @@ def build_overview(
     )
 
 
+def participant_row(
+    snap: ReadSnapshot,
+    profile: ContractProfile,
+    experiment_id: UUID,
+    item: Any,
+    row: RosterRow,
+    plan: Plan | None,
+    plans: dict[tuple[UUID, UUID], Plan | None],
+    labels: Mapping[UUID, Mapping[UUID, str] | None],
+    progress: ProgressRead | None,
+    records: list[RunRecord] | None,
+    subs: tuple[RunRecord, ...] | None,
+    technical_failure: bool,
+) -> tuple[RosterRowDto, Classification]:
+    """One roster row. The overview and the participant detail both come through here, so a
+    participant's state, count and input status are decided by one piece of code."""
+    pid = item.participant_id
+    classification = classify_participation(
+        ParticipantEvidence(
+            row=row,
+            profile=profile,
+            progress=progress,
+            submissions=subs,
+            plan=plan,
+            per_source=snap.consistency == "per_source",
+        )
+    )
+    counts = compute_counts(
+        Binding(experiment_id, pid), row, plan, None if subs is None else list(subs)
+    )
+    inputs = input_statuses(snap, row, plans, labels, progress, records)
+    indicators = []
+    if any(s.status == "unavailable" for s in inputs.values()):
+        indicators.append("read_problem")
+    if technical_failure:
+        indicators.append("technical_failure")
+    dto = RosterRowDto(
+        participant_id=pid,
+        participant_code=item.participant_code,
+        path_id=row.path_id,
+        path_name=path_label(row, labels),
+        state=StateDto(
+            value=classification.state,
+            reason=classification.reason,
+            missing_evidence=list(classification.missing),
+            conflicts=list(classification.conflicts),
+            possible_read_skew=classification.possible_read_skew,
+            message_class=state_class(classification),
+        ),
+        count=count_dto(row, counts),
+        indicators=indicators,  # type: ignore[arg-type]
+        inputs=inputs,
+    )
+    return dto, classification
+
+
 def _envelope(
     snap: ReadSnapshot,
-    reads: _Reads,
+    reads: Reads,
     experiment_id: UUID,
     release_scope: str,
+    request_generation: int | None,
     *,
     rows: list[RosterRowDto] | None,
     classified: list[Classification] | None = None,
@@ -222,9 +249,7 @@ def _envelope(
     return OverviewOut(
         experiment_id=experiment_id,
         release_scope=release_scope,  # type: ignore[arg-type]
-        snapshot=SnapshotDto(
-            read_marker=snap.read_marker, consistency=snap.consistency, note=snap.note
-        ),
+        snapshot=snapshot_dto(snap, request_generation),
         sources=reads.statuses(snap),
         rows=rows,
         summary=SummaryDto(counts=counts),
@@ -234,7 +259,45 @@ def _envelope(
             integrity_warning=integrity_warning,
         ),
         unmatched=unmatched or [],
+        messages=[
+            *source_messages(reads),
+            *(
+                MessageDto(message_class="MC-12", participant_id=r.participant_id)
+                for r in rows or ()
+                if "technical_failure" in r.indicators
+            ),
+            *integrity_messages(integrity_warning, unmatched),
+        ],
     )
+
+
+def snapshot_dto(snap: ReadSnapshot, request_generation: int | None) -> SnapshotDto:
+    return SnapshotDto(
+        read_marker=snap.read_marker,
+        consistency=snap.consistency,
+        note=snap.note,
+        request_generation=request_generation,
+    )
+
+
+def source_messages(reads: Reads) -> list[MessageDto]:
+    """MC-7 or MC-9 for each source with a failed read, and MC-13 once: a read problem is not a
+    recorded technical failure of a participant (10.5)."""
+    messages = [
+        MessageDto(message_class=source_unavailable_class(s), source=s) for s in reads.affected()
+    ]
+    return [*messages, MessageDto(message_class="MC-13")] if messages else []
+
+
+def integrity_messages(
+    integrity_warning: bool, unmatched: list[UnmatchedRecordDto] | None
+) -> list[MessageDto]:
+    messages: list[MessageDto] = []
+    if integrity_warning:
+        messages.append(MessageDto(message_class="MC-22"))
+    if unmatched:
+        messages.append(MessageDto(message_class="MC-24"))
+    return messages
 
 
 def _known_empty(
@@ -242,7 +305,7 @@ def _known_empty(
     providers: Providers,
     profile: ContractProfile,
     experiment_id: UUID,
-    reads: _Reads,
+    reads: Reads,
 ) -> bool:
     """An empty list proves an empty experiment only with the roster extension (the provider
     raises for an unknown experiment) or when the experiment can be found by its label."""
@@ -255,11 +318,11 @@ def _known_empty(
     return isinstance(outcome, Ok) and experiment_id in outcome.value.labels
 
 
-def _roster_row(experiment_id: UUID, item: Any) -> RosterRow:
+def roster_row(experiment_id: UUID, item: Any) -> RosterRow:
     return RosterRow(item.participant_id, experiment_id, item.assigned_path_id, item.definition_ref)
 
 
-def _plan_key(row: RosterRow) -> tuple[UUID, UUID] | None:
+def plan_key(row: RosterRow) -> tuple[UUID, UUID] | None:
     if row.path_id is None or row.definition_ref is None:
         return None
     return (row.path_id, row.definition_ref)
@@ -271,29 +334,32 @@ def _read_plans(
     profile: ContractProfile,
     experiment_id: UUID,
     items: list[Any],
-    reads: _Reads,
+    reads: Reads,
 ) -> dict[tuple[UUID, UUID], Plan | None]:
-    keys = {k for i in items if (k := _plan_key(_roster_row(experiment_id, i))) is not None}
+    keys = {k for i in items if (k := plan_key(roster_row(experiment_id, i))) is not None}
     plans: dict[tuple[UUID, UUID], Plan | None] = {}
     for key in sorted(keys, key=str):  # once per distinct path and reference
         outcome = reads.watch("plan", gw.get_execution_path(snap, providers, profile, *key))
-        if isinstance(outcome, Ok) and outcome.value.experiment_id != experiment_id:
-            # Another experiment's plan is excluded, never used.
-            reads.failed["plan"] = reads.failed.get("plan", 0) + 1
-            reads.cause.setdefault("plan", "not_recognized")
-            plans[key] = None
-        elif isinstance(outcome, Ok):
-            plans[key] = {
-                a.activity_id: PlannedOccurrence(a.activity_id, a.task_variant_id, a.condition_id)
-                for a in outcome.value.activities
-            }
-        else:
-            plans[key] = None
+        plans[key] = plan_of_outcome(outcome, experiment_id, reads)
     return plans
 
 
+def plan_of_outcome(outcome: ReadOutcome[Any], experiment_id: UUID, reads: Reads) -> Plan | None:
+    if isinstance(outcome, Ok) and outcome.value.experiment_id != experiment_id:
+        # Another experiment's plan is excluded, never used.
+        reads.failed["plan"] = reads.failed.get("plan", 0) + 1
+        reads.cause.setdefault("plan", "not_recognized")
+        return None
+    if not isinstance(outcome, Ok):
+        return None
+    return {
+        a.activity_id: PlannedOccurrence(a.activity_id, a.task_variant_id, a.condition_id)
+        for a in outcome.value.activities
+    }
+
+
 def _read_labels(
-    snap: ReadSnapshot, providers: Providers, items: list[Any], reads: _Reads
+    snap: ReadSnapshot, providers: Providers, items: list[Any], reads: Reads
 ) -> dict[UUID, Mapping[UUID, str] | None]:
     """Path names by reference. None marks a reference whose labels could not be read."""
     paths_by_ref: dict[UUID, list[UUID]] = {}
@@ -309,61 +375,65 @@ def _read_labels(
 
 
 def _read_submissions(
-    snap: ReadSnapshot, providers: Providers, experiment_id: UUID, reads: _Reads
+    snap: ReadSnapshot, providers: Providers, experiment_id: UUID, reads: Reads
 ) -> list[RunRecord] | None:
     outcome = reads.watch("submissions", gw.list_submissions(snap, providers, experiment_id))
     if not isinstance(outcome, Ok):
         return None
-    return [
-        RunRecord(
-            kind="submission",
-            experiment_id=s.experiment_id,
-            participant_id=s.participant_id,
-            path_id=s.path_id,
-            definition_ref=s.definition_ref,
-            activity_id=s.activity_id,
-            task_variant_id=s.task_variant_id,
-            condition_id=s.condition_id,
-            submission_id=s.submission_id,
-        )  # `raw_output` is deliberately not read
-        for s in outcome.value
-    ]
+    return [submission_record(s) for s in outcome.value]  # `raw_output` is not read here
+
+
+def submission_record(s: Any) -> RunRecord:
+    return RunRecord(
+        kind="submission",
+        experiment_id=s.experiment_id,
+        participant_id=s.participant_id,
+        path_id=s.path_id,
+        definition_ref=s.definition_ref,
+        activity_id=s.activity_id,
+        task_variant_id=s.task_variant_id,
+        condition_id=s.condition_id,
+        submission_id=s.submission_id,
+    )
+
+
+def progress_record(participant_id: UUID, a: Any) -> RunRecord:
+    return RunRecord(
+        kind="progress",
+        experiment_id=a.experiment_id,
+        participant_id=participant_id,
+        path_id=a.path_id,
+        definition_ref=a.definition_ref,
+        activity_id=a.activity_id,
+        task_variant_id=a.task_variant_id,
+        condition_id=a.condition_id,
+        state=a.state,
+    )
 
 
 def _read_progress(
-    snap: ReadSnapshot, providers: Providers, items: list[Any], reads: _Reads
+    snap: ReadSnapshot, providers: Providers, items: list[Any], reads: Reads
 ) -> dict[UUID, ProgressRead]:
     result: dict[UUID, ProgressRead] = {}
     for item in sorted(items, key=lambda i: str(i.participant_id)):
         if item.assigned_path_id is None:
             continue  # no path: no progress call (MA-2)
         outcome = reads.watch("progress", gw.get_progress(snap, providers, item.participant_id))
-        if isinstance(outcome, Ok):
-            p = outcome.value
-            result[item.participant_id] = ProgressRead(
-                "ok",
-                p.participant_id,
-                tuple(
-                    RunRecord(
-                        kind="progress",
-                        experiment_id=a.experiment_id,
-                        participant_id=p.participant_id,
-                        path_id=a.path_id,
-                        definition_ref=a.definition_ref,
-                        activity_id=a.activity_id,
-                        task_variant_id=a.task_variant_id,
-                        condition_id=a.condition_id,
-                        state=a.state,
-                    )  # `partial_output` is deliberately not read
-                    for a in p.activities
-                ),
-                p.session_finished_at,
-            )
-        else:
-            result[item.participant_id] = ProgressRead(
-                "not_found" if isinstance(outcome, NotFound) else "failed"
-            )
+        result[item.participant_id] = progress_read(outcome)
     return result
+
+
+def progress_read(outcome: ReadOutcome[Any]) -> ProgressRead:
+    if isinstance(outcome, Ok):
+        p = outcome.value
+        return ProgressRead(
+            "ok",
+            p.participant_id,
+            # `partial_output` is not read here
+            tuple(progress_record(p.participant_id, a) for a in p.activities),
+            p.session_finished_at,
+        )
+    return ProgressRead("not_found" if isinstance(outcome, NotFound) else "failed")
 
 
 def _in_envelope(read: ProgressRead) -> tuple[RunRecord, ...]:
@@ -371,7 +441,7 @@ def _in_envelope(read: ProgressRead) -> tuple[RunRecord, ...]:
     return read.rows if read.status == "ok" else ()
 
 
-def _path_label(row: RosterRow, labels: Mapping[UUID, Mapping[UUID, str] | None]) -> LabelDto:
+def path_label(row: RosterRow, labels: Mapping[UUID, Mapping[UUID, str] | None]) -> LabelDto:
     if row.path_id is None:
         return LabelDto(status="not_applicable")
     found = labels.get(row.definition_ref) if row.definition_ref is not None else None
@@ -380,7 +450,7 @@ def _path_label(row: RosterRow, labels: Mapping[UUID, Mapping[UUID, str] | None]
     return LabelDto(status="available", text=name) if name else LabelDto(status="unavailable")
 
 
-def _count(row: RosterRow, counts: Counts) -> CountDto:
+def count_dto(row: RosterRow, counts: Counts) -> CountDto:
     if row.path_id is None:
         return CountDto(kind="dash")
     if counts.show_fraction and counts.confirmed is not None and counts.planned is not None:
@@ -390,7 +460,7 @@ def _count(row: RosterRow, counts: Counts) -> CountDto:
     return CountDto(kind="unknown", planned=counts.planned)
 
 
-def _inputs(
+def input_statuses(
     snap: ReadSnapshot,
     row: RosterRow,
     plans: dict[tuple[UUID, UUID], Plan | None],
@@ -399,7 +469,7 @@ def _inputs(
     records: list[RunRecord] | None,
 ) -> dict[SourceName, InputStatus]:
     def current(source: str) -> InputStatus:
-        return InputStatus(status="current", read_marker=_marker(snap, source))
+        return InputStatus(status="current", read_marker=marker(snap, source))
 
     unavailable = InputStatus(status="unavailable")
     not_applicable = InputStatus(status="not_applicable")
@@ -408,7 +478,7 @@ def _inputs(
         for source in ("plan", "progress", "submissions", "labels"):
             inputs[source] = not_applicable  # type: ignore[index]
         return inputs
-    key = _plan_key(row)
+    key = plan_key(row)
     inputs["plan"] = current("plan") if key and plans.get(key) is not None else unavailable
     inputs["progress"] = (
         unavailable if progress is None or progress.status == "failed" else current("progress")

@@ -1,4 +1,4 @@
-import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+﻿import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
@@ -6,6 +6,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useRef } from 'react';
 import type { MonitoringOverview } from '../api/monitoringApi.ts';
 import { MessageText } from '../MessageText.tsx';
 import {
@@ -49,10 +50,12 @@ export function FreshnessBar({
   onRefresh: () => void;
 }) {
   const time = formatReadTime(snapshot.read_marker);
+  const refreshRef = useRef<HTMLButtonElement>(null);
   return (
     <Stack spacing={1.5} component="section" aria-label={sourcesHeading}>
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <Button
+          ref={refreshRef}
           variant="outlined"
           startIcon={<RefreshOutlinedIcon />}
           aria-disabled={refreshing}
@@ -74,7 +77,14 @@ export function FreshnessBar({
       <div role="status" aria-live="polite">
         {refreshing ? <Typography>{refreshingText}</Typography> : null}
         {stale ? (
-          <Alert severity="warning" action={<RetryButton onRetry={onRefresh} busy={refreshing} />}>
+          <Alert severity="warning" action={<RetryButton
+              onRetry={() => {
+                // The notice disappears when the retry succeeds, so focus moves to the refresh button.
+                refreshRef.current?.focus();
+                onRefresh();
+              }}
+              busy={refreshing}
+            />}>
             <MessageText messageClass="MC-6" time={time} />
           </Alert>
         ) : null}

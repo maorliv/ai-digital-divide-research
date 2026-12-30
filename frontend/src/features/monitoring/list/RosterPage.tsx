@@ -1,4 +1,4 @@
-import Alert from '@mui/material/Alert';
+﻿import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
@@ -20,59 +20,61 @@ export function RosterPage({ experimentId }: { experimentId: string }) {
   // The retry button disappears when the loading state replaces the error, so focus moves here.
   const regionRef = useRef<HTMLDivElement>(null);
 
+  let content;
   if (load.kind === 'loading') {
-    return (
-      <div ref={regionRef} tabIndex={-1}>
-        <Typography role="status" sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-          <CircularProgress size={20} aria-hidden />
-          {loadingText}
-        </Typography>
-      </div>
+    content = (
+      <Typography role="status" sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+        <CircularProgress size={20} aria-hidden />
+        {loadingText}
+      </Typography>
     );
-  }
-  if (load.kind === 'error') {
-    return (
-      <div ref={regionRef} tabIndex={-1}>
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => {
-                regionRef.current?.focus();
-                refresh();
-              }}
-            >
-              {retryLabel}
-            </Button>
-          }
-        >
-          {rosterErrorMessage(load.error)}
-        </Alert>
-      </div>
+  } else if (load.kind === 'error') {
+    content = (
+      <Alert
+        severity="error"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => {
+              regionRef.current?.focus();
+              refresh();
+            }}
+          >
+            {retryLabel}
+          </Button>
+        }
+      >
+        {rosterErrorMessage(load.error)}
+      </Alert>
     );
-  }
-  const { overview, rows, earlier } = load.data;
-  return (
-    <Stack spacing={3}>
-      <FreshnessBar
-        snapshot={overview.snapshot}
-        sources={overview.sources}
-        stale={load.stale}
-        refreshing={refreshing}
-        onRefresh={refresh}
-      />
-      <StatusSummaryCards summary={overview.summary} coverage={overview.coverage} />
-      {rows.length === 0 ? (
-        <Typography>{emptyRosterText}</Typography>
-      ) : (
-        <RosterTable
-          rows={rows.map((row) =>
-            toRowView(row, { earlier: earlier.get(row.participant_id), stale: load.stale }),
-          )}
+  } else {
+    const { overview, rows, earlier } = load.data;
+    content = (
+      <Stack spacing={3}>
+        <FreshnessBar
+          snapshot={overview.snapshot}
+          sources={overview.sources}
+          stale={load.stale}
+          refreshing={refreshing}
+          onRefresh={refresh}
         />
-      )}
-    </Stack>
+        <StatusSummaryCards summary={overview.summary} coverage={overview.coverage} />
+        {rows.length === 0 ? (
+          <Typography>{emptyRosterText}</Typography>
+        ) : (
+          <RosterTable
+            rows={rows.map((row) =>
+              toRowView(row, { earlier: earlier.get(row.participant_id), stale: load.stale }),
+            )}
+          />
+        )}
+      </Stack>
+    );
+  }
+  return (
+    <div ref={regionRef} tabIndex={-1}>
+      {content}
+    </div>
   );
 }

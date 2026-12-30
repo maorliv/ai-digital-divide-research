@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -245,6 +245,23 @@ describe('Freshness, refresh and partial failure', () => {
     expect(document.activeElement).not.toBe(document.body);
     await act(async () => second.resolve(overview('e1', T1, sevenRows)));
     expect(await screen.findByText('101')).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('keeps focus when the stale notice disappears after a successful retry', async () => {
+    read()
+      .mockResolvedValueOnce(overview('e1', T1, sevenRows))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(overview('e1', T2, sevenRows));
+    renderTab();
+    await screen.findByText('101');
+    fireEvent.click(refreshButton());
+    const retry = await screen.findByRole('button', { name: 'נסו שוב' });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(document.querySelector('[data-message-class="MC-6"]')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('labels a source that failed as unavailable, not as stale, with its own time', async () => {

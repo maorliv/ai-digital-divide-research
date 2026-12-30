@@ -7,6 +7,9 @@ import json
 import uuid
 from datetime import UTC, datetime
 
+import pytest
+from sqlalchemy.exc import OperationalError
+
 from app.modules.monitoring.gateways import ProviderOp
 from app.modules.monitoring.providers import real_providers
 from tests.integration.monitoring.test_detail_endpoint import (  # noqa: F401  (fixtures)
@@ -258,3 +261,102 @@ def test_a_progress_result_for_another_participant_is_excluded_in_detail_and_ove
     assert rows["unmatched"] == []
     for marker in markers[:-1]:  # the other's id is a legitimate route key of their own row
         assert marker not in overview.text
+
+
+def _other_reference(kind: str, target, reference):
+    """The target's reads plus one record under `reference`, and a labels read that fails for
+    that reference only. Returns the replaced providers and the references labels were read for."""
+    real = real_providers()
+    outside = {
+        "foreign_experiment": {"experiment_id": uuid.uuid4()},
+        "foreign_participant": {"participant_id": uuid.uuid4()},
+        "in_scope": {},
+    }
+    asked: list[uuid.UUID] = []
+
+    def submissions(*args, **kwargs):
+        found = real.list_submissions.call(*args, **kwargs)
+        extra = found[0].model_copy(
+            update={
+                "submission_id": uuid.uuid4(),
+                "definition_ref": reference,
+                "raw_output": "OUT-OF-SCOPE-OUTPUT",
+                **outside[kind.removeprefix("submission_")],
+            }
+        )
+        return [*found, extra]
+
+    def progress(session, participant_id):
+        result = real.get_progress.call(session, participant_id)
+        extra = result.activities[0].model_copy(
+            update={
+                "definition_ref": reference,
+                "partial_output": "OUT-OF-SCOPE-OUTPUT",
+                "experiment_id": uuid.uuid4(),
+            }
+        )
+        return result.model_copy(update={"activities": (*result.activities, extra)})
+
+    def labels(session, request, definition_ref):
+        asked.append(definition_ref)
+        if definition_ref == reference:
+            raise OperationalError("labels", {}, Exception("labels"))
+        return real.get_definition_labels.call(session, request, definition_ref)
+
+    replaced = {
+        "get_definition_labels": ProviderOp("labels", labels, real.get_definition_labels.not_found)
+    }
+    if kind == "progress_foreign_experiment":
+        replaced["get_progress"] = ProviderOp("progress", progress, real.get_progress.not_found)
+    else:
+        replaced["list_submissions"] = ProviderOp(
+            "submissions", submissions, real.list_submissions.not_found
+        )
+    return _providers(**replaced), asked
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "submission_foreign_experiment",
+        "submission_foreign_participant",
+        "progress_foreign_experiment",
+    ],
+)
+def test_an_excluded_record_never_triggers_a_label_read(
+    client, runtime, plan, db, definition, clock, kind
+):
+    target, reference = _assigned(db, definition), uuid.uuid4()
+    _finish(runtime, plan, target, clock, count=1)
+    providers, asked = _other_reference(kind, target, reference)
+    _use(providers)
+
+    response = client.get(_detail(definition.experiment_id, target))
+
+    body = response.json()
+    assert asked == [definition.ref]  # never the reference of the excluded record
+    assert {s["source"]: s["status"] for s in body["sources"]}["labels"] == "current"
+    assert all(o["inputs"]["labels"]["status"] == "current" for o in body["occurrences"])
+    # Still reported as withheld, without naming a source or showing any of it.
+    assert body["coverage"] == {
+        "complete": False,
+        "affected_sources": [],
+        "integrity_warning": True,
+    }
+    assert "OUT-OF-SCOPE-OUTPUT" not in response.text and str(reference) not in response.text
+
+
+def test_an_in_scope_mismatched_record_keeps_its_label_read(
+    client, runtime, plan, db, definition, clock
+):
+    target, reference = _assigned(db, definition), uuid.uuid4()
+    _finish(runtime, plan, target, clock, count=1)
+    providers, asked = _other_reference("submission_in_scope", target, reference)
+    _use(providers)
+
+    body = client.get(_detail(definition.experiment_id, target)).json()
+
+    assert sorted(asked, key=str) == sorted([definition.ref, reference], key=str)
+    assert len(body["mismatched_submissions"]) == 1
+    assert body["coverage"]["affected_sources"] == ["labels"]
+    assert body["coverage"]["integrity_warning"] is False

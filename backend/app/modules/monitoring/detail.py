@@ -145,13 +145,21 @@ def build_detail(
         snap, providers, profile, experiment_id, row, ref, ref_source, ref_cause, reads
     )
     plan: Plan | None = {a.activity_id: _planned(a) for a in plan_activities} or None
-    labels = _read_labels(
-        snap, providers, row, ref, plan_activities, progress_acts, submissions, reads
-    )
+    binding = Binding(experiment_id, participant_id)
+    # Out-of-scope records never cause a label read, so a failed read under their reference
+    # cannot mark this participant's labels unavailable. In-scope mismatched records still do.
+    labelled = [
+        source
+        for source, rec in (
+            *((a, progress_record(participant_id, a)) for a in progress_acts),
+            *((s, submission_record(s)) for s in submissions or ()),
+        )
+        if runtime_scope(rec, binding) is Scope.IN_SCOPE
+    ]
+    labels = _read_labels(snap, providers, row, ref, plan_activities, labelled, reads)
 
     # Matching uses the reference the plan was resolved under, including one taken from Runtime.
     match_row = row if row.definition_ref is not None else replace(row, definition_ref=ref)
-    binding = Binding(experiment_id, participant_id)
     classified = [
         _Classified(rec, a, classify_runtime_record(rec, binding, match_row, plan))
         for a in progress_acts
@@ -322,8 +330,7 @@ def _read_labels(
     row: RosterRow,
     plan_ref: UUID | None,
     plan_activities: list[Any],
-    progress_acts: list[Any],
-    submissions: list[Any] | None,
+    records: list[Any],
     reads: Reads,
 ) -> Labels:
     """One request per distinct reference: the stored one (path, planned names) and, only when
@@ -339,7 +346,7 @@ def _read_labels(
         want(plan_ref, "task_ids", a.task_id)
         want(plan_ref, "variant_ids", a.task_variant_id)
         want(plan_ref, "condition_ids", a.condition_id)
-    for r in (*progress_acts, *(submissions or ())):
+    for r in records:
         want(r.definition_ref, "variant_ids", r.task_variant_id)
         want(r.definition_ref, "condition_ids", r.condition_id)
     labels: Labels = {}

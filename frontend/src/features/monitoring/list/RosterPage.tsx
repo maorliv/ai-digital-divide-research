@@ -1,4 +1,4 @@
-﻿import Alert from '@mui/material/Alert';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
@@ -10,6 +10,7 @@ import { toRowView } from '../model/rosterModel.ts';
 import { FreshnessBar } from './FreshnessBar.tsx';
 import { RosterTable } from './RosterTable.tsx';
 import { StatusSummaryCards } from './StatusSummaryCards.tsx';
+import { UnmatchedSection } from './UnmatchedSection.tsx';
 
 /**
  * Loading, error, known empty roster and the roster are distinct states (15.7). The page reads
@@ -69,6 +70,7 @@ export function RosterPage({ experimentId }: { experimentId: string }) {
             )}
           />
         )}
+        <UnmatchedSection records={overview.unmatched ?? []} />
       </Stack>
     );
   }

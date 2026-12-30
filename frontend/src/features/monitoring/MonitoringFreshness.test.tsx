@@ -158,6 +158,40 @@ describe('Status cards', () => {
     expect(bar.querySelector('[data-message-class="MC-22"]')).not.toBeNull();
   });
 
+  it('lists unmatched records as metadata only and names no source for them (12.4)', async () => {
+    const record = {
+      kind: 'progress',
+      activity_id: 'activity-secret',
+      submission_id: null,
+      experienced: {
+        task_variant: { id: 'variant-secret', name: { status: 'available', text: 'גרסה א' } },
+      },
+      started_at: '2027-01-05T10:00:00Z',
+      duration_ms: 61000,
+    };
+    read().mockResolvedValue(
+      overview('e1', T1, sevenRows, {
+        unmatched: [record],
+        coverage: { complete: false, affected_sources: [], integrity_warning: false },
+      }),
+    );
+    renderTab();
+    const section = await screen.findByRole('region', { name: 'רשומות שלא הותאמו' });
+    expect(section.querySelector('[data-message-class="MC-24"]')).not.toBeNull();
+    expect(section.textContent).toContain('גרסה א');
+    expect(section.textContent).toContain('12:00:00');
+    expect(section.textContent).toContain('61000');
+    expect(section.textContent).not.toContain('secret');
+    expect(screen.getByTestId('coverage-bar').textContent).toBe('הכיסוי חלקי.');
+  });
+
+  it('shows no unmatched section when there is no such record', async () => {
+    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    renderTab();
+    await screen.findByText('101');
+    expect(screen.queryByText('רשומות שלא הותאמו')).toBeNull();
+  });
+
   it('shows no coverage bar when the server reports complete coverage', async () => {
     read().mockResolvedValue(overview('e1', T1, sevenRows));
     renderTab();

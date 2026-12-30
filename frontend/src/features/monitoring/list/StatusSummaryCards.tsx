@@ -8,8 +8,8 @@ import type { MonitoringOverview } from '../api/monitoringApi.ts';
 import { MessageText } from '../MessageText.tsx';
 import {
   cardsHeading,
-  coverageIncompleteText,
   coverageMarkLabel,
+  coverageText,
   sourceLabels,
   stateLabels,
   summaryUnavailableText,
@@ -38,9 +38,7 @@ export function StatusSummaryCards({
       {partial ? (
         <Alert severity="warning" data-testid="coverage-bar">
           <Typography>
-            {`${coverageIncompleteText} ${coverage.affected_sources
-              .map((source) => sourceLabels[source])
-              .join(', ')}`}
+            {coverageText(coverage.affected_sources.map((source) => sourceLabels[source]))}
           </Typography>
           {coverage.integrity_warning ? <MessageText messageClass="MC-22" /> : null}
         </Alert>

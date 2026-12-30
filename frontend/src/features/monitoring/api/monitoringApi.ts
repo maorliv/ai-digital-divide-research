@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 
 export type MonitoringOverview = Schemas['OverviewOut'];
 export type RosterRow = Schemas['RosterRowDto'];
+export type UnmatchedRecord = Schemas['UnmatchedRecordDto'];
 export type ParticipationState = Schemas['ParticipationState'];
 export type MessageClass = NonNullable<Schemas['StateDto']['message_class']>;
 

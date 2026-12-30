@@ -96,7 +96,12 @@ export const noAutoUpdateText = 'התצוגה אינה מתעדכנת מעצמה
 export const timeZoneNote = '(שעון ישראל)';
 export const unavailableText = 'לא זמין';
 export const cardsHeading = 'מספר המשתתפים בכל מצב';
-export const coverageIncompleteText = 'הכיסוי חלקי. המקורות שהושפעו:';
+/** Withheld and unmatched records make coverage partial without naming a source (12.4, 12.10). */
+export function coverageText(sources: readonly string[]): string {
+  return sources.length > 0
+    ? `הכיסוי חלקי. המקורות שהושפעו: ${sources.join(', ')}`
+    : 'הכיסוי חלקי.';
+}
 export const coverageMarkLabel = 'כיסוי חלקי';
 export const summaryUnavailableText = 'הסיכום אינו זמין, ולכן אין מספרים בכרטיסים.';
 export const sourcesHeading = 'מצב המקורות';
@@ -107,6 +112,24 @@ export const sourceLabels = {
   progress: 'התקדמות',
   submissions: 'הגשות',
 } as const;
+export const unmatchedHeading = 'רשומות שלא הותאמו';
+export const unmatchedColumnLabels = {
+  kind: 'סוג',
+  variant: 'גרסת משימה',
+  times: 'זמנים',
+  duration: 'משך (אלפיות שנייה)',
+} as const;
+export const unmatchedKindLabels = {
+  submission: 'הגשה',
+  progress: 'התקדמות',
+  partial_output: 'טקסט חלקי',
+} as const;
+export const unmatchedTimeLabels = {
+  started_at: 'התחלה',
+  ended_at: 'סיום',
+  submitted_at: 'הגשה',
+} as const;
+export const notRecordedText = 'לא נרשם';
 export const portionStatusLabels = {
   current: 'עדכני',
   stale: 'ישן',

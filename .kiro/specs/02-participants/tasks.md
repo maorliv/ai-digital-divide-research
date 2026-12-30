@@ -237,17 +237,17 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - _Requirements: 14.7_
     - _Design: Manual checklist items_
 
-- [ ] 8. Batch 8: Participants tab usability for Full V1
+- [x] 8. Batch 8: Participants tab usability for Full V1
   - Deliverable: the roster usability features of the design's P1 tier. They are mandatory for Full V1 and are trimmed first under time pressure, in the order given below.
   - Prerequisites: Batches 5 and 6 merged.
   - Verification: Vitest and React Testing Library for the roster model and the URL state.
   - Completion: a researcher can find a participant by code, filter by status and path, copy a code and create several participants in a row without a default path.
   - Stop point: report and wait for approval. Cut order if time runs out: path filter, filters in the URL, clickable summary, create-another, search by code. Plain counts and the roster remain.
-  - [ ] 8.1 Add the code copy button, code search and clickable summary
+  - [x] 8.1 Add the code copy button, code search and clickable summary
     - A copy button on each code uses the clipboard API and, on an insecure address, selects the text and asks the researcher to copy, with a polite live region announcement. Search is a labeled field that filters a substring of the code in the browser only, and its text is never sent, stored, put in a URL or logged. The summary shows all, unassigned, assigned and changeable, and locked counts as toggle buttons with `aria-pressed` that filter the roster and clear on a second activation.
     - Tests: the filter combination, counts over the whole experiment, search text reaches no request, URL, storage or log call (static check, P18), and the toggle semantics.
     - _Design: Roster and summary, DD-17, P18_
-  - [ ] 8.2 Add the path filter, URL-held filters and create-another
+  - [x] 8.2 Add the path filter, URL-held filters and create-another
     - A path select (all, each path by name, no path). Status and path filters live in the URL search parameters and hold only an enumerated value and a path id. Create-another resets the form, drops the finished submission, generates a new `request_id` and never remembers the previous path.
     - Tests: filter round trip through the URL holds only `status` and `path`, create-another is available only after a confirmed or definitely rejected outcome, and no path is ever preselected.
     - _Design: Roster and summary, Dialogs, DD-15, DD-17_

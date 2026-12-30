@@ -7,7 +7,7 @@ the evidence does not support is `unknown` with the missing evidence named. The 
 failed progress read is a browser concern and is not produced here (MA-1, DG-14).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -76,6 +76,8 @@ class Classification:
     evidence: tuple[str, ...] = ()
     # Under `per_source` reads a contradiction may be read skew and is stated as such.
     possible_read_skew: bool = False
+    # Every planned occurrence has a matching confirmed submission from a successful read.
+    all_planned_confirmed: bool = False
 
 
 def _unknown(
@@ -203,11 +205,17 @@ def classify_participation(ev: ParticipantEvidence) -> Classification:
         return Classification(ParticipationState.NOT_STARTED, 9)
 
     # Rule 10.
-    return _unknown(
+    result = _unknown(
         10,
         "evidence_insufficient",
         _missing(ev, rows, subs, plan, clean, complete_cap, finished),
     )
+    confirmed = (
+        plan is not None
+        and subs is not None
+        and all(any(full_match(s, row, planned) for s in subs) for planned in plan.values())
+    )
+    return replace(result, all_planned_confirmed=confirmed)
 
 
 def _contradictions(

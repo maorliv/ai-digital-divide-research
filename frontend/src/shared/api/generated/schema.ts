@@ -142,6 +142,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_v1_researcher_experiments__experiment_id__monitoring_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/participants/{participant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Participant Detail */
+        get: operations["get_participant_detail_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/researcher/experiments/{experiment_id}/assignment-preview": {
         parameters: {
             query?: never;
@@ -414,6 +448,35 @@ export interface components {
             /** Ai Access Allowed */
             ai_access_allowed: boolean;
         };
+        /** CountDto */
+        CountDto: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fraction" | "submitted_without_plan" | "unknown" | "dash";
+            /** Confirmed */
+            confirmed?: number | null;
+            /** Planned */
+            planned?: number | null;
+            /** Submitted */
+            submitted?: number | null;
+        };
+        /** CoverageDto */
+        CoverageDto: {
+            /** Complete */
+            complete: boolean;
+            /**
+             * Affected Sources
+             * @default []
+             */
+            affected_sources: ("roster" | "labels" | "plan" | "progress" | "submissions")[];
+            /**
+             * Integrity Warning
+             * @default false
+             */
+            integrity_warning: boolean;
+        };
         /**
          * CreationOut
          * @description The creation outcome, apart from the assignment outcome.
@@ -465,6 +528,20 @@ export interface components {
             /** Credential */
             credential: string;
             session: components["schemas"]["SessionState"];
+        };
+        /**
+         * ExperiencedConfigDto
+         * @description What Runtime recorded for the occurrence. Never replaced by the plan.
+         */
+        ExperiencedConfigDto: {
+            /** Experiment Id */
+            experiment_id?: string | null;
+            /** Path Id */
+            path_id?: string | null;
+            /** Definition Ref */
+            definition_ref?: string | null;
+            task_variant?: components["schemas"]["NamedId"] | null;
+            condition?: components["schemas"]["NamedId"] | null;
         };
         /** ExperimentCreate */
         ExperimentCreate: {
@@ -522,6 +599,178 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InputStatus */
+        InputStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "unavailable" | "not_applicable";
+            /** Read Marker */
+            read_marker?: string | null;
+        };
+        /** LabelDto */
+        LabelDto: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "unavailable" | "not_applicable";
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * MessageDto
+         * @description The class of one message the interface shows. It is a code only, never a sentence.
+         */
+        MessageDto: {
+            /**
+             * Message Class
+             * @enum {string}
+             */
+            message_class: "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-22" | "MC-23" | "MC-24";
+            /** Source */
+            source?: ("roster" | "labels" | "plan" | "progress" | "submissions") | null;
+            /** Participant Id */
+            participant_id?: string | null;
+            /** Activity Id */
+            activity_id?: string | null;
+        };
+        /**
+         * NamedId
+         * @description An identifier with its display name by identifier. An unavailable name is stated.
+         */
+        NamedId: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            name: components["schemas"]["LabelDto"];
+        };
+        /** OccurrenceDto */
+        OccurrenceDto: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Position */
+            position?: number | null;
+            planned?: components["schemas"]["PlannedConfigDto"] | null;
+            experienced?: components["schemas"]["ExperiencedConfigDto"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_started" | "start_not_established" | "in_progress" | "completed" | "timed_out" | "incomplete" | "technical_failure" | "conflicting";
+            timing: components["schemas"]["TimingDto"];
+            /**
+             * Submissions
+             * @default []
+             */
+            submissions: components["schemas"]["SubmissionOutDto"][];
+            /**
+             * Submissions State
+             * @enum {string}
+             */
+            submissions_state: "present" | "none_recorded" | "unavailable";
+            partial_output?: components["schemas"]["PartialOutputDto"] | null;
+            /**
+             * Partial Output State
+             * @enum {string}
+             */
+            partial_output_state: "present" | "none_recorded" | "unavailable";
+            /**
+             * Technical Failure
+             * @default false
+             */
+            technical_failure: boolean;
+            permission: components["schemas"]["PermissionDto"];
+            /** Inputs */
+            inputs: {
+                [key: string]: components["schemas"]["InputStatus"];
+            };
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /**
+             * Release Scope
+             * @enum {string}
+             */
+            release_scope: "minimum" | "full";
+            snapshot: components["schemas"]["SnapshotDto"];
+            /** Sources */
+            sources: components["schemas"]["SourceStatus"][];
+            /** Rows */
+            rows?: components["schemas"]["RosterRowDto"][] | null;
+            summary: components["schemas"]["SummaryDto"];
+            coverage: components["schemas"]["CoverageDto"];
+            /**
+             * Unmatched
+             * @default []
+             */
+            unmatched: components["schemas"]["UnmatchedRecordDto"][];
+            /**
+             * Messages
+             * @default []
+             */
+            messages: components["schemas"]["MessageDto"][];
+        };
+        /**
+         * PartialOutputDto
+         * @description Saved partial text. It is not a submission and is never counted (8.3).
+         */
+        PartialOutputDto: {
+            /** Text */
+            text: string;
+        };
+        /** ParticipantDetailOut */
+        ParticipantDetailOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /**
+             * Release Scope
+             * @enum {string}
+             */
+            release_scope: "minimum" | "full";
+            snapshot: components["schemas"]["SnapshotDto"];
+            /** Sources */
+            sources: components["schemas"]["SourceStatus"][];
+            participant?: components["schemas"]["RosterRowDto"] | null;
+            plan: components["schemas"]["PlanDto"];
+            /** Occurrences */
+            occurrences?: components["schemas"]["OccurrenceDto"][] | null;
+            /**
+             * Mismatched Submissions
+             * @default []
+             */
+            mismatched_submissions: components["schemas"]["RecordedSubmissionDto"][];
+            /**
+             * Submitted Without Plan
+             * @default []
+             */
+            submitted_without_plan: components["schemas"]["RecordedSubmissionDto"][];
+            coverage: components["schemas"]["CoverageDto"];
+            /**
+             * Messages
+             * @default []
+             */
+            messages: components["schemas"]["MessageDto"][];
+        };
         /**
          * ParticipantOverviewOut
          * @description The roster and per-path facts of one experiment. Carries no confirmation.
@@ -566,6 +815,11 @@ export interface components {
             /** Assigned At */
             assigned_at: string | null;
         };
+        /**
+         * ParticipationState
+         * @enum {string}
+         */
+        ParticipationState: "unassigned" | "not_started" | "in_progress" | "completed" | "ended_without_completion" | "unknown";
         /** PathCreate */
         PathCreate: {
             /** Name */
@@ -622,6 +876,24 @@ export interface components {
             /** Assignable Path Count */
             assignable_path_count: number;
         };
+        /**
+         * PermissionDto
+         * @description The assigned access of the plan entry. It is not evidence of use.
+         */
+        PermissionDto: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "allowed" | "not_allowed" | "unavailable";
+            /** Experienced Condition Established */
+            experienced_condition_established?: boolean | null;
+            /**
+             * Chat Available
+             * @default false
+             */
+            chat_available: boolean;
+        };
         /** PlainTextContent */
         PlainTextContent: {
             /**
@@ -638,6 +910,28 @@ export interface components {
             schema_version: 1;
             /** Source Materials */
             source_materials?: string | null;
+        };
+        /** PlanDto */
+        PlanDto: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "resolved" | "unavailable" | "not_applicable";
+            /** Cause */
+            cause?: ("not_authorized" | "no_reference" | "provider_error" | "not_recognized" | "ambiguous_reference") | null;
+            /** Reference Source */
+            reference_source?: ("assignment" | "runtime_records") | null;
+            /** Definition Ref */
+            definition_ref?: string | null;
+        };
+        /** PlannedConfigDto */
+        PlannedConfigDto: {
+            task: components["schemas"]["NamedId"];
+            task_variant: components["schemas"]["NamedId"];
+            condition: components["schemas"]["NamedId"];
+            /** Ai Access Allowed */
+            ai_access_allowed: boolean;
         };
         /** PreviewIssueOut */
         PreviewIssueOut: {
@@ -661,6 +955,43 @@ export interface components {
             assignable: boolean;
             /** Issues */
             issues: components["schemas"]["PreviewIssueOut"][];
+        };
+        /**
+         * RecordedSubmissionDto
+         * @description A confirmed submission shown outside the plan, with the configuration Runtime recorded.
+         */
+        RecordedSubmissionDto: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            submission: components["schemas"]["SubmissionOutDto"];
+            experienced: components["schemas"]["ExperiencedConfigDto"];
+        };
+        /** RosterRowDto */
+        RosterRowDto: {
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /** Participant Code */
+            participant_code: string;
+            /** Path Id */
+            path_id?: string | null;
+            path_name: components["schemas"]["LabelDto"];
+            state: components["schemas"]["StateDto"];
+            count: components["schemas"]["CountDto"];
+            /**
+             * Indicators
+             * @default []
+             */
+            indicators: ("read_problem" | "technical_failure")[];
+            /** Inputs */
+            inputs: {
+                [key: string]: components["schemas"]["InputStatus"];
+            };
         };
         /** SendMessageRequest */
         SendMessageRequest: {
@@ -688,10 +1019,77 @@ export interface components {
             /** Activity State */
             activity_state?: ("not_started" | "in_progress" | "completed" | "timed_out" | "incomplete" | "failed") | null;
         };
+        /** SnapshotDto */
+        SnapshotDto: {
+            /**
+             * Read Marker
+             * Format: date-time
+             */
+            read_marker: string;
+            /**
+             * Consistency
+             * @enum {string}
+             */
+            consistency: "shared_snapshot" | "per_source";
+            /** Note */
+            note?: string | null;
+            /** Request Generation */
+            request_generation?: number | null;
+        };
+        /** SourceStatus */
+        SourceStatus: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "roster" | "labels" | "plan" | "progress" | "submissions";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "unavailable" | "not_applicable";
+            /** Read Marker */
+            read_marker?: string | null;
+            /** Cause */
+            cause?: ("provider_error" | "not_supported" | "not_recognized" | "snapshot_aborted" | "partial" | "no_reference" | "ambiguous_reference") | null;
+            /**
+             * Failed Reads
+             * @default 0
+             */
+            failed_reads: number;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+        };
         /** StartRequest */
         StartRequest: {
             /** Expected Activity Id */
             expected_activity_id?: string | null;
+        };
+        /** StateDto */
+        StateDto: {
+            value: components["schemas"]["ParticipationState"];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Missing Evidence
+             * @default []
+             */
+            missing_evidence: string[];
+            /**
+             * Conflicts
+             * @default []
+             */
+            conflicts: string[];
+            /**
+             * Possible Read Skew
+             * @default false
+             */
+            possible_read_skew: boolean;
+            /** Message Class */
+            message_class?: ("MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-22" | "MC-23" | "MC-24") | null;
         };
         /** SubmissionConfirmation */
         SubmissionConfirmation: {
@@ -708,10 +1106,42 @@ export interface components {
              */
             activity_id: string;
         };
+        /**
+         * SubmissionOutDto
+         * @description A confirmed submission. `raw_output` is the stored text, unchanged (8.4).
+         */
+        SubmissionOutDto: {
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Raw Output */
+            raw_output: string;
+            /**
+             * Repeated
+             * @default false
+             */
+            repeated: boolean;
+        };
         /** SubmissionRequest */
         SubmissionRequest: {
             /** Raw Output */
             raw_output: string;
+        };
+        /** SummaryDto */
+        SummaryDto: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * TaskContent
@@ -802,10 +1232,85 @@ export interface components {
             /** Variants */
             variants: components["schemas"]["VariantOut"][];
         };
+        /** TimedValueDto */
+        TimedValueDto: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "started_at" | "ended_at" | "submitted_at" | "duration_ms";
+            /** Value */
+            value: string | number;
+            /** Source */
+            source: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "iso8601_utc" | "ms";
+            /**
+             * Invalid
+             * @default false
+             */
+            invalid: boolean;
+        };
+        /** TimingDto */
+        TimingDto: {
+            /**
+             * Marker
+             * @enum {string}
+             */
+            marker: "values" | "yet_to_start" | "measurement_in_progress" | "unavailable" | "start_not_established" | "read_failed";
+            /** Cause */
+            cause?: string | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["TimedValueDto"][];
+            /**
+             * Durations Differ
+             * @default false
+             */
+            durations_differ: boolean;
+            /**
+             * Time Zone
+             * @default UTC
+             */
+            time_zone: string;
+        };
         /** UnassignRequest */
         UnassignRequest: {
             /** Expected Path Id */
             expected_path_id?: string | null;
+        };
+        /**
+         * UnmatchedRecordDto
+         * @description Metadata only: kind, recorded configuration, times and `duration_ms`. No output and no
+         *     participant identifier. It belongs to the experiment section of the overview (12.4).
+         */
+        UnmatchedRecordDto: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "submission" | "progress" | "partial_output";
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Submission Id */
+            submission_id?: string | null;
+            experienced: components["schemas"]["ExperiencedConfigDto"];
+            /** Started At */
+            started_at?: string | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1200,6 +1705,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PathOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_researcher_experiments__experiment_id__monitoring_overview_get: {
+        parameters: {
+            query?: {
+                request_generation?: number | null;
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_participant_detail_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__get: {
+        parameters: {
+            query?: {
+                request_generation?: number | null;
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantDetailOut"];
                 };
             };
             /** @description Validation Error */

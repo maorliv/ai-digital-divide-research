@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs, RouteObject } from 'react-router';
 import { readParticipantOverview } from './api/participantsApi.ts';
 import { ParticipantsTab } from './ParticipantsTab.tsx';
+import { keepRosterOnFilterChange } from './useRosterFilters.ts';
 
 function participantOverviewLoader({ request, params }: LoaderFunctionArgs) {
   return readParticipantOverview(String(params.experimentId), request.signal);
@@ -15,6 +16,7 @@ export const participantsTabRoutes: RouteObject[] = [
     path: 'participants',
     element: <ParticipantsTab />,
     loader: participantOverviewLoader,
+    shouldRevalidate: keepRosterOnFilterChange,
     handle: { tab: { label: 'משתתפים' } },
   },
 ];

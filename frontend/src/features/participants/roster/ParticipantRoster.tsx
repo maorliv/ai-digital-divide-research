@@ -17,6 +17,7 @@ import { CodeWithCopy } from './CodeWithCopy.tsx';
 import { AssignmentDialog } from '../dialogs/AssignmentDialog.tsx';
 import {
   assignButtonLabel,
+  clearFiltersLabel,
   lockedRowText,
   lockNote,
   reassignButtonLabel,
@@ -42,6 +43,7 @@ export function ParticipantRoster({
   allParticipants,
   pathNames,
   hasParticipants,
+  onClearFilters,
 }: {
   experimentId: string;
   /** The rows to show, after filtering. */
@@ -50,6 +52,8 @@ export function ParticipantRoster({
   allParticipants: readonly ParticipantState[];
   pathNames: ReadonlyMap<string, string>;
   hasParticipants: boolean;
+  /** Clears every filter. Offered when a filter leaves no row. */
+  onClearFilters?: () => void;
 }) {
   const [dialogParticipantId, setDialogParticipantId] = useState<string | null>(null);
   // The dialog is rendered in every branch: a filter that hides all rows must not close it.
@@ -66,11 +70,18 @@ export function ParticipantRoster({
   return (
     <>
       {participants.length === 0 ? (
-        <Typography>
-          {hasParticipants
-            ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
-            : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
-        </Typography>
+        <>
+          <Typography>
+            {hasParticipants
+              ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
+              : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
+          </Typography>
+          {hasParticipants && onClearFilters ? (
+            <Button variant="outlined" onClick={onClearFilters} sx={{ mt: 1 }}>
+              {clearFiltersLabel}
+            </Button>
+          ) : null}
+        </>
       ) : (
         <>
           <TableContainer component={Paper} variant="outlined">

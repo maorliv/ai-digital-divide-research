@@ -9,15 +9,23 @@ import { useLoaderData } from 'react-router';
 import type { ParticipantOverview, ParticipantStatus } from './api/participantsApi.ts';
 import { CreationDialog } from './dialogs/CreationDialog.tsx';
 import { useCreationSubmission } from './dialogs/useCreationSubmission.ts';
-import { createButtonLabel, searchLabel, statusFilterLabel } from './messages.he.ts';
+import {
+  allPathsOption,
+  createButtonLabel,
+  noPathOption,
+  pathFilterLabel,
+  searchLabel,
+  statusFilterLabel,
+} from './messages.he.ts';
 import { ParticipantRoster } from './roster/ParticipantRoster.tsx';
 import { countParticipants, filterRoster } from './rosterModel.ts';
-
-type StatusFilter = ParticipantStatus | null;
+import { noPathFilter, useRosterFilters } from './useRosterFilters.ts';
 
 export function ParticipantsTab() {
   const overview = useLoaderData<ParticipantOverview>();
-  const [status, setStatus] = useState<StatusFilter>(null);
+  const { status, path, setStatus, setPath, clear } = useRosterFilters(
+    overview.paths.map((candidate) => candidate.path_id),
+  );
   // Search text lives in component state only: never in the URL, storage, a request or a log.
   const [search, setSearch] = useState('');
   const counts = countParticipants(overview.participants);
@@ -26,7 +34,7 @@ export function ParticipantsTab() {
   // opens the dialog in the unknown state and sends nothing.
   const submission = useCreationSubmission(overview.experiment_id, pathNames);
   const [creating, setCreating] = useState(submission.phase === 'unknown');
-  const visible = filterRoster(overview.participants, { status, search });
+  const visible = filterRoster(overview.participants, { status, path, search });
 
   return (
     <Stack spacing={3}>
@@ -41,7 +49,7 @@ export function ParticipantsTab() {
       <ToggleButtonGroup
         exclusive
         value={status ?? 'all'}
-        onChange={(_event, value: StatusFilter | 'all' | null) =>
+        onChange={(_event, value: ParticipantStatus | 'all' | null) =>
           setStatus(value === 'all' || value === null ? null : value)
         }
         aria-label={statusFilterLabel}
@@ -59,19 +67,41 @@ export function ParticipantsTab() {
           {`נעולים (${counts.locked})`}
         </ToggleButton>
       </ToggleButtonGroup>
-      <TextField
-        label={searchLabel}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        autoComplete="off"
-        sx={{ maxWidth: 320 }}
-      />
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        <TextField
+          label={searchLabel}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          autoComplete="off"
+          sx={{ minWidth: 240 }}
+        />
+        <TextField
+          select
+          label={pathFilterLabel}
+          value={path ?? ''}
+          onChange={(event) => setPath(event.target.value === '' ? null : event.target.value)}
+          slotProps={{ select: { native: true } }}
+          sx={{ minWidth: 240 }}
+        >
+          <option value="">{allPathsOption}</option>
+          {overview.paths.map((candidate) => (
+            <option key={candidate.path_id} value={candidate.path_id}>
+              {candidate.path_name}
+            </option>
+          ))}
+          <option value={noPathFilter}>{noPathOption}</option>
+        </TextField>
+      </Stack>
       <ParticipantRoster
         experimentId={overview.experiment_id}
         participants={visible}
         allParticipants={overview.participants}
         pathNames={pathNames}
         hasParticipants={counts.all > 0}
+        onClearFilters={() => {
+          clear();
+          setSearch('');
+        }}
       />
       {creating ? (
         <CreationDialog

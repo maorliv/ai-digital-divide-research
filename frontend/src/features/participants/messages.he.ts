@@ -95,3 +95,7 @@ export const copyFallbackText =
   'לא ניתן להעתיק אוטומטית. הקוד מסומן, יש להעתיק אותו ידנית (Ctrl+C).';
 export const searchLabel = 'חיפוש לפי קוד';
 export const statusFilterLabel = 'סינון לפי סטטוס';
+export const pathFilterLabel = 'סינון לפי מסלול';
+export const allPathsOption = 'כל המסלולים';
+export const noPathOption = 'ללא מסלול';
+export const clearFiltersLabel = 'ניקוי הסינון';

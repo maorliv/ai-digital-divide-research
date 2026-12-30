@@ -5,9 +5,10 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ParticipantState } from '../api/participantsApi.ts';
 import { participantCodeMessages } from '../errorMessages.ts';
+import { CodeWithCopy } from '../roster/CodeWithCopy.tsx';
 import {
   assignCreatedLabel,
   assignmentAssignedText,
@@ -111,6 +112,17 @@ export function CreationDialog({
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('choose');
   const [assigning, setAssigning] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const refocusTitle = useRef(false);
+
+  // The buttons of the finished submission disappear on create-another, so focus would be lost.
+  // The title is a stable, sensible place to continue from.
+  useEffect(() => {
+    if (refocusTitle.current && phase === 'compose') {
+      refocusTitle.current = false;
+      titleRef.current?.focus();
+    }
+  }, [phase]);
 
   const preview = state.status === 'ready' ? state.preview : null;
   const choices = preview ? buildPathChoices(preview, participants, null) : [];
@@ -136,6 +148,7 @@ export function CreationDialog({
     submission.reset();
     setSelected(null);
     setStep('choose');
+    refocusTitle.current = true;
     reload();
   }
 
@@ -158,7 +171,9 @@ export function CreationDialog({
         }}
         aria-labelledby="creation-dialog-title"
       >
-        <DialogTitle id="creation-dialog-title">{creationDialogTitle}</DialogTitle>
+        <DialogTitle id="creation-dialog-title" ref={titleRef} tabIndex={-1}>
+          {creationDialogTitle}
+        </DialogTitle>
         <DialogContent>
           {notice ? (
             <Alert severity="info" sx={{ mb: 2 }}>
@@ -188,9 +203,9 @@ export function CreationDialog({
               </Typography>
               <Typography sx={{ mb: 1 }}>
                 {`${creationCodeLabel}: `}
-                <strong dir="ltr" style={{ fontFamily: 'monospace' }}>
-                  {result.code}
-                </strong>
+                <span dir="ltr" style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>
+                  <CodeWithCopy code={result.code} />
+                </span>
               </Typography>
               <AssignmentOutcome result={result} pathNames={pathNames} />
             </>
@@ -262,6 +277,11 @@ export function CreationDialog({
             </>
           ) : (
             <>
+              {phase === 'rejected' ? (
+                <Button variant="outlined" onClick={createAnother} sx={{ marginInlineEnd: 'auto' }}>
+                  {createAnotherLabel}
+                </Button>
+              ) : null}
               <Button variant="outlined" onClick={finish}>
                 {cancelLabel}
               </Button>

@@ -1999,6 +1999,111 @@
         "title": "MessageDto",
         "description": "The class of one message the interface shows. It is a code only, never a sentence."
       },
+      "MobilePlanContent": {
+        "properties": {
+          "task_type": {
+            "type": "string",
+            "const": "mobile_plan",
+            "title": "Task Type",
+            "default": "mobile_plan"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/MobilePlanOffer"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Offers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "offers"
+        ],
+        "title": "MobilePlanContent"
+      },
+      "MobilePlanOffer": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Company",
+            "default": ""
+          },
+          "plan_name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Plan Name",
+            "default": ""
+          },
+          "advertised_price": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Advertised Price",
+            "default": ""
+          },
+          "data_allowance": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Data Allowance",
+            "default": ""
+          },
+          "marketing_text": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Marketing Text",
+            "default": ""
+          },
+          "tabs": {
+            "$ref": "#/components/schemas/MobilePlanTabs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MobilePlanOffer"
+      },
+      "MobilePlanTabs": {
+        "properties": {
+          "plan_details": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Plan Details",
+            "default": ""
+          },
+          "domestic_browsing": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Domestic Browsing",
+            "default": ""
+          },
+          "clarifications": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Clarifications",
+            "default": ""
+          },
+          "countries": {
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "type": "array",
+            "maxItems": 300,
+            "title": "Countries"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MobilePlanTabs"
+      },
       "NamedId": {
         "properties": {
           "id": {
@@ -3727,7 +3832,15 @@
             "default": ""
           },
           "content": {
-            "$ref": "#/components/schemas/PlainTextContent"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlainTextContent"
+              },
+              {
+                "$ref": "#/components/schemas/MobilePlanContent"
+              }
+            ],
+            "title": "Content"
           }
         },
         "additionalProperties": false,
@@ -3762,7 +3875,15 @@
             "title": "Scenario"
           },
           "content": {
-            "$ref": "#/components/schemas/PlainTextContent"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlainTextContent"
+              },
+              {
+                "$ref": "#/components/schemas/MobilePlanContent"
+              }
+            ],
+            "title": "Content"
           },
           "missing_fields": {
             "items": {
@@ -3812,7 +3933,15 @@
             "title": "Scenario"
           },
           "content": {
-            "$ref": "#/components/schemas/PlainTextContent"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlainTextContent"
+              },
+              {
+                "$ref": "#/components/schemas/MobilePlanContent"
+              }
+            ],
+            "title": "Content"
           }
         },
         "additionalProperties": false,

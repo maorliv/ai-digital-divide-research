@@ -280,28 +280,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 16.4_
     - _Design: Manual checklist items_
 
-- [ ] 9. Batch 9: Mobile-plan task type, backend (mandatory Full V1)
+- [x] 9. Batch 9: Mobile-plan task type, backend (mandatory Full V1)
   - Deliverable: the `mobile_plan` task type in the registry with its content model, completeness rule, typed output and fictional seed content, without changing the `plain_text` path.
   - Prerequisites: Batches 2, 3 and 6 merged. The Agreed contract carries typed content. The `mobile_plan` completeness rule (U-5, U-6, C-1, C-2) is reviewed in this batch (contract open decision 3).
   - Verification: unit tests per required field and on real PostgreSQL for the end-to-end content and path behavior.
   - Completion: a `mobile_plan` variant saves as a draft, reports exactly what is missing, becomes assignable when complete, and is returned under a reference with both offers in stored order.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract output shape).
-  - [ ] 9.1 Add the `mobile_plan` content model and registry entry
+  - [x] 9.1 Add the `mobile_plan` content model and registry entry
     - `task_type` is chosen at task creation and fixes the structure of its variants, never their wording. Content has exactly two offers with company, plan name, advertised price, data allowance, marketing text and four fixed tabs (plan details, domestic browsing, clarifications, countries). Unknown keys are rejected, so no tracking or hidden field can be stored. Stored order of offers is preserved. A write whose content type differs from the task's type is rejected. The registry isolates the types so an error in one cannot break `plain_text`.
     - Tests: exactly two offers, unknown keys rejected (including a search or filter field), blank country entries rejected, length boundaries at the maximum and one over, Hebrew and line breaks preserved (P13, P16).
     - _Requirements: 5.6, 19.1, 19.2, 19.5_
     - _Design: Task content DTO, Task-type registry, U-5, U-7_
-  - [ ] 9.2 Implement the `mobile_plan` completeness rule and missing-field keys
+  - [x] 9.2 Implement the `mobile_plan` completeness rule and missing-field keys
     - A variant is incomplete while instructions, scenario, either offer, or an offer's company, plan name, price, data allowance or plan details is blank. Marketing text, domestic browsing, clarifications and countries are optional. An incomplete variant still saves as a draft, `missing_fields` returns stable keys such as `offers.1.tabs.plan_details`, and the path rule reports `VARIANT_CONTENT_INCOMPLETE` for each affected activity.
     - Tests: one test per required field in both offers shows that removing it makes the variant incomplete and the path non-assignable, and filling it restores assignability. An incomplete draft is accepted. A path of `plain_text` variants is unaffected (E22).
     - _Requirements: 6.8, 6.11, 9.9, 19.3_
     - _Design: Task-type registry, U-6, P14_
-  - [ ] 9.3 Return typed `mobile_plan` content under a reference
+  - [x] 9.3 Return typed `mobile_plan` content under a reference
     - `get_task_variant_content` returns the typed union for `mobile_plan` with `schema_version`, both offers in stored order, all text exactly as entered, and no condition or task description. The contract's output shape is the approved one.
     - Tests: round trip under a `definition_ref`. A `mobile_plan` and a `plain_text` variant return their own shapes. A variant of the referenced definition returns the same content after later failed edits.
     - _Requirements: 6.6, 13.1, 13.5, 19.2_
     - _Design: Task content DTO, P4, P13_
-  - [ ] 9.4 Add the separate Full V1 seed profile with fictional `mobile_plan` content
+  - [x] 9.4 Add the separate Full V1 seed profile with fictional `mobile_plan` content
     - Add a separate deterministic Full V1 seed profile: a second experiment with its own fixed label and identifiers that holds one `plain_text` task and one `mobile_plan` task with two fully fictional variants (invented companies, plans and countries), used in two counterbalanced paths. The profile is created complete through the normal creation path before any participant is assigned to it, and never by editing the frozen Minimum V1 experiment. If a developer database already holds assignments to the Minimum experiment, the Full profile is added beside it, or the dev and test database is rebuilt by the controlled reset and reseed, which is limited to development and test databases and never touches research data. Both profiles are idempotent and independent, and a Minimum V1 demo uses only the Minimum profile.
     - Test: running both profiles twice leaves two experiments with the same identifiers, the Minimum experiment's `revision` and content unchanged by the Full profile, the Full experiment complete and assignable before its first assignment, and no seed text matching a real company. A rerun after the participant seed has assigned to the Minimum experiment does not mutate it or raise a freeze error.
     - _Requirements: 17.6_

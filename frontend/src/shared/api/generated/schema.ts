@@ -636,6 +636,72 @@ export interface components {
             /** Activity Id */
             activity_id?: string | null;
         };
+        /** MobilePlanContent */
+        MobilePlanContent: {
+            /**
+             * Task Type
+             * @default mobile_plan
+             * @constant
+             */
+            task_type: "mobile_plan";
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Offers */
+            offers: components["schemas"]["MobilePlanOffer"][];
+        };
+        /** MobilePlanOffer */
+        MobilePlanOffer: {
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Plan Name
+             * @default
+             */
+            plan_name: string;
+            /**
+             * Advertised Price
+             * @default
+             */
+            advertised_price: string;
+            /**
+             * Data Allowance
+             * @default
+             */
+            data_allowance: string;
+            /**
+             * Marketing Text
+             * @default
+             */
+            marketing_text: string;
+            tabs?: components["schemas"]["MobilePlanTabs"];
+        };
+        /** MobilePlanTabs */
+        MobilePlanTabs: {
+            /**
+             * Plan Details
+             * @default
+             */
+            plan_details: string;
+            /**
+             * Domestic Browsing
+             * @default
+             */
+            domestic_browsing: string;
+            /**
+             * Clarifications
+             * @default
+             */
+            clarifications: string;
+            /** Countries */
+            countries?: string[];
+        };
         /**
          * NamedId
          * @description An identifier with its display name by identifier. An unavailable name is stated.
@@ -1339,7 +1405,8 @@ export interface components {
              * @default
              */
             scenario: string;
-            content?: components["schemas"]["PlainTextContent"];
+            /** Content */
+            content?: components["schemas"]["PlainTextContent"] | components["schemas"]["MobilePlanContent"];
         };
         /** VariantOut */
         VariantOut: {
@@ -1359,7 +1426,8 @@ export interface components {
             instructions: string;
             /** Scenario */
             scenario: string;
-            content: components["schemas"]["PlainTextContent"];
+            /** Content */
+            content: components["schemas"]["PlainTextContent"] | components["schemas"]["MobilePlanContent"];
             /** Missing Fields */
             missing_fields: string[];
             /** Version */
@@ -1378,7 +1446,8 @@ export interface components {
             instructions?: string;
             /** Scenario */
             scenario?: string;
-            content?: components["schemas"]["PlainTextContent"];
+            /** Content */
+            content?: components["schemas"]["PlainTextContent"] | components["schemas"]["MobilePlanContent"];
         };
     };
     responses: never;

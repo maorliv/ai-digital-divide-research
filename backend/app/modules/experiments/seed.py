@@ -5,7 +5,7 @@ paths, all created through the normal authoring functions. Every identifier is f
 reset and reseed gives the same ones. The experiment is found again by its reserved identifier
 and never by its name, which a researcher may also use, so a second run changes nothing.
 Assigning a participant freezes an experiment, so this experiment is never extended afterwards.
-The Full V1 content is a separate profile (Task 9.4).
+The Full V1 content is a separate profile in `seed_full.py`, added beside this experiment.
 Fictional content only: no real company, offer or participant data.
 """
 
@@ -21,6 +21,7 @@ from app.modules.experiments import authoring
 from app.modules.experiments.authoring import IdFactory
 from app.modules.experiments.models import Condition, Experiment
 from app.modules.experiments.schemas import ActivityIn, PathSave, TaskCreate, VariantCreate
+from app.modules.experiments.seed_full import seed_full_experiment
 from app.modules.experiments.task_types import PlainTextContent
 
 SEED_EXPERIMENT_NAME = "ניסוי דמה - פרופיל מינימלי"
@@ -51,7 +52,13 @@ SEED_EXPERIMENT_ID: EntityId = _fixed_ids("experiment")()
 
 
 def seed_experiments(db: Session, profile: Profile) -> None:
-    """Create the seed experiment once; the Full profile adds nothing here yet."""
+    """Create the Minimum experiment once; the Full profile adds its own beside it."""
+    _seed_minimum_experiment(db)
+    if profile == "full":
+        seed_full_experiment(db)
+
+
+def _seed_minimum_experiment(db: Session) -> None:
     if db.scalar(select(Experiment.id).where(Experiment.id == SEED_EXPERIMENT_ID)):
         return
     clock = SystemClock()

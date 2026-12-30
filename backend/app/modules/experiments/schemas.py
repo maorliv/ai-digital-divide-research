@@ -22,6 +22,7 @@ from app.modules.experiments.task_types import (
     SCENARIO_MAX,
     TASK_TYPES,
     PlainTextContent,
+    TaskContent,
 )
 
 
@@ -101,14 +102,14 @@ class VariantCreate(_Request):
     name: CleanName
     instructions: str = Field("", max_length=INSTRUCTIONS_MAX)
     scenario: str = Field("", max_length=SCENARIO_MAX)
-    content: PlainTextContent = Field(default_factory=PlainTextContent)
+    content: TaskContent = Field(default_factory=PlainTextContent)
 
 
 class VariantUpdate(_PatchRequest):
     name: CleanName | None = None
     instructions: str | None = Field(None, max_length=INSTRUCTIONS_MAX)
     scenario: str | None = Field(None, max_length=SCENARIO_MAX)
-    content: PlainTextContent | None = None
+    content: TaskContent | None = None
 
 
 class ExperimentSummary(BaseModel):
@@ -131,7 +132,7 @@ class VariantOut(BaseModel):
     name: str
     instructions: str
     scenario: str
-    content: PlainTextContent
+    content: TaskContent
     missing_fields: list[str]
     version: int
     updated_at: datetime
@@ -257,7 +258,7 @@ class TaskVariantContentOut(BaseModel):
 
     instructions: str
     scenario: str | None = None
-    content: PlainTextContent
+    content: TaskContent
 
 
 class DefinitionLabelsOut(BaseModel):

@@ -22,7 +22,9 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
   const [name, setName] = useState(variant?.name ?? '');
   const [instructions, setInstructions] = useState(variant?.instructions ?? '');
   const [scenario, setScenario] = useState(variant?.scenario ?? '');
-  const [sourceMaterials, setSourceMaterials] = useState(variant?.content.source_materials ?? '');
+  const [sourceMaterials, setSourceMaterials] = useState(
+    variant?.content.task_type === 'plain_text' ? (variant.content.source_materials ?? '') : '',
+  );
   const save = useSave();
 
   // A read-only creation form is kept only to show text entered before the freeze.

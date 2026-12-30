@@ -19,7 +19,7 @@ export interface RosterSnapshot {
 
 /** A response that cannot be applied. It is a read problem and never an empty roster. */
 export class RosterReadError extends Error {
-  readonly reason: 'unreadable_roster' | 'wrong_experiment';
+  readonly reason: 'unreadable_roster' | 'wrong_experiment' | 'wrong_generation';
   constructor(reason: RosterReadError['reason']) {
     super(`Roster read rejected (${reason})`);
     this.name = 'RosterReadError';
@@ -50,6 +50,10 @@ export function useRosterOverview(experimentId: string): {
       // The identifier echoed by the server must be the one being viewed (11.10).
       if (overview.experiment_id !== experimentId) {
         throw new RosterReadError('wrong_experiment');
+      }
+      // So must the generation: a response of another refresh is never applied as this one.
+      if (overview.snapshot.request_generation !== generation) {
+        throw new RosterReadError('wrong_generation');
       }
       if (overview.rows === null || overview.rows === undefined) {
         throw new RosterReadError('unreadable_roster');

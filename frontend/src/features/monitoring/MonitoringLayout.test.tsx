@@ -52,6 +52,14 @@ const rows = [
   },
 ] as unknown as MonitoringOverview['rows'];
 
+/** Answers as the server does: the response echoes the generation of its own request. */
+function echo(data: MonitoringOverview | Promise<MonitoringOverview>) {
+  return async (_id: string, _signal?: AbortSignal, generation?: number) => {
+    const body = await data;
+    return { ...body, snapshot: { ...body.snapshot, request_generation: generation ?? null } };
+  };
+}
+
 function renderTab() {
   const router = createMemoryRouter(
     [{ path: '/experiments/:experimentId', children: monitoringTabRoutes }],
@@ -68,7 +76,7 @@ afterEach(() => {
 
 describe('Monitoring roster page', () => {
   it('shows the four fields, the no-path marker, the dash and the synthetic notice', async () => {
-    vi.mocked(api.readMonitoringOverview).mockResolvedValue(overview(rows));
+    vi.mocked(api.readMonitoringOverview).mockImplementation(echo(overview(rows)));
     const router = renderTab();
 
     expect(await screen.findByText('104104')).toBeTruthy();
@@ -85,7 +93,7 @@ describe('Monitoring roster page', () => {
   });
 
   it('renders no search, sort or filter control and no link to a detail route', async () => {
-    vi.mocked(api.readMonitoringOverview).mockResolvedValue(overview(rows));
+    vi.mocked(api.readMonitoringOverview).mockImplementation(echo(overview(rows)));
     renderTab();
     await screen.findByText('104104');
 
@@ -110,13 +118,13 @@ describe('Monitoring roster page', () => {
   });
 
   it('treats an unreadable roster as an error and a known empty one as empty', async () => {
-    vi.mocked(api.readMonitoringOverview).mockResolvedValueOnce(overview(null));
+    vi.mocked(api.readMonitoringOverview).mockImplementationOnce(echo(overview(null)));
     renderTab();
     expect(await screen.findByRole('button', { name: 'נסו שוב' })).toBeTruthy();
     expect(screen.getByText(messageCatalog['MC-13'])).toBeTruthy();
     cleanup();
 
-    vi.mocked(api.readMonitoringOverview).mockResolvedValueOnce(overview([]));
+    vi.mocked(api.readMonitoringOverview).mockImplementationOnce(echo(overview([])));
     renderTab();
     expect(await screen.findByText('אין משתתפים בניסוי זה')).toBeTruthy();
   });
@@ -141,7 +149,7 @@ describe('Monitoring feature rules', () => {
 
   it('does not touch the Storage API at run time', async () => {
     const spies = [vi.spyOn(Storage.prototype, 'setItem'), vi.spyOn(Storage.prototype, 'getItem')];
-    vi.mocked(api.readMonitoringOverview).mockResolvedValue(overview(rows));
+    vi.mocked(api.readMonitoringOverview).mockImplementation(echo(overview(rows)));
     renderTab();
     await screen.findByText('104104');
     // React Router keeps its own scroll bookkeeping key. Nothing of this feature uses storage.

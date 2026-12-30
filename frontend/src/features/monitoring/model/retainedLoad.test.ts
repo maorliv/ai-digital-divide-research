@@ -129,4 +129,43 @@ describe('earlier states (DG-14)', () => {
     const next = nextEarlierStates(first, overview('t2'), [row('p1', 'completed')]);
     expect(next.get('p1')?.state).toBe('completed');
   });
+
+  /** An unknown state after successful reads, for example every activity done and no finish value. */
+  function unknownRow(changes: { missing?: string[]; conflicts?: string[]; plan?: string } = {}) {
+    return {
+      participant_id: 'p1',
+      state: {
+        value: 'unknown',
+        reason: changes.conflicts ? 'conflicting' : 'evidence_insufficient',
+        missing_evidence: changes.missing ?? ['participation_end_reported_by_runtime'],
+        conflicts: changes.conflicts ?? [],
+        possible_read_skew: false,
+      },
+      inputs: {
+        plan: { status: changes.plan ?? 'current' },
+        progress: { status: 'current', read_marker: 'progress-unknown' },
+        submissions: { status: 'current' },
+      },
+    } as unknown as RosterRow;
+  }
+  const failedRow = row('p1', 'unknown', 'progress_read_failed');
+
+  it('keeps a consistent unknown as the earlier state, not the known state before it', () => {
+    const first = nextEarlierStates(new Map(), overview('t1'), [row('p1', 'in_progress')]);
+    const second = nextEarlierStates(first, overview('t2'), [unknownRow()]);
+    const third = nextEarlierStates(second, overview('t3'), [failedRow]);
+    expect(third.get('p1')).toEqual({ state: 'unknown', readMarker: 'progress-unknown' });
+  });
+
+  it.each([
+    ['a contradiction', { conflicts: ['rows_and_submissions_disagree'], missing: [] }],
+    ['withheld records', { missing: ['clean_read'] }],
+    ['a foreign envelope', { missing: ['progress_envelope_match'] }],
+    ['unread submissions', { missing: ['submissions_read'] }],
+    ['an unread plan', { plan: 'unavailable' }],
+  ])('does not take an unknown state from %s as an earlier state', (_name, changes) => {
+    const first = nextEarlierStates(new Map(), overview('t1'), [row('p1', 'in_progress')]);
+    const second = nextEarlierStates(first, overview('t2'), [unknownRow(changes)]);
+    expect(second.get('p1')).toEqual(first.get('p1'));
+  });
 });

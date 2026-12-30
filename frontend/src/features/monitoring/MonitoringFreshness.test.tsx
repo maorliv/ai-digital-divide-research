@@ -79,6 +79,14 @@ const sevenRows = [
   makeRow('g', '107', 'unknown'),
 ];
 
+/** Answers as the server does: the response echoes the generation of its own request. */
+function echo(data: MonitoringOverview | Promise<MonitoringOverview>) {
+  return async (_id: string, _signal?: AbortSignal, generation?: number) => {
+    const body = await data;
+    return { ...body, snapshot: { ...body.snapshot, request_generation: generation ?? null } };
+  };
+}
+
 function renderTab(path = '/experiments/e1/monitoring') {
   const router = createMemoryRouter(
     [{ path: '/experiments/:experimentId', children: monitoringTabRoutes }],
@@ -108,7 +116,7 @@ afterEach(() => {
 
 describe('Status cards', () => {
   it('shows one card per state, summing to the roster size, with the list labels (MT-1)', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows)));
     renderTab();
     await screen.findByText('101');
     const cards = [...document.querySelectorAll('[data-state-card]')];
@@ -127,7 +135,7 @@ describe('Status cards', () => {
   });
 
   it('shows a zero for every state on a known empty experiment', async () => {
-    read().mockResolvedValue(overview('e1', T1, []));
+    read().mockImplementation(echo(overview('e1', T1, [])));
     renderTab();
     await screen.findByText('אין משתתפים בניסוי זה');
     const counts = [...document.querySelectorAll('[data-card-count]')].map((c) => c.textContent);
@@ -135,7 +143,7 @@ describe('Status cards', () => {
   });
 
   it('shows "לא זמין" and no number when the summary is unavailable', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows, { summary: { counts: null } }));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows, { summary: { counts: null } })));
     renderTab();
     await screen.findByText('101');
     const values = [...document.querySelectorAll('[data-card-count]')];
@@ -146,10 +154,12 @@ describe('Status cards', () => {
   });
 
   it('follows the server for coverage and integrity and shows no number', async () => {
-    read().mockResolvedValue(
-      overview('e1', T1, sevenRows, {
-        coverage: { complete: false, affected_sources: ['progress'], integrity_warning: true },
-      }),
+    read().mockImplementation(
+      echo(
+        overview('e1', T1, sevenRows, {
+          coverage: { complete: false, affected_sources: ['progress'], integrity_warning: true },
+        }),
+      ),
     );
     renderTab();
     await screen.findByText('101');
@@ -169,11 +179,13 @@ describe('Status cards', () => {
       started_at: '2027-01-05T10:00:00Z',
       duration_ms: 61000,
     };
-    read().mockResolvedValue(
-      overview('e1', T1, sevenRows, {
-        unmatched: [record],
-        coverage: { complete: false, affected_sources: [], integrity_warning: false },
-      }),
+    read().mockImplementation(
+      echo(
+        overview('e1', T1, sevenRows, {
+          unmatched: [record],
+          coverage: { complete: false, affected_sources: [], integrity_warning: false },
+        }),
+      ),
     );
     renderTab();
     const section = await screen.findByRole('region', { name: 'רשומות שלא הותאמו' });
@@ -186,14 +198,14 @@ describe('Status cards', () => {
   });
 
   it('shows no unmatched section when there is no such record', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows)));
     renderTab();
     await screen.findByText('101');
     expect(screen.queryByText('רשומות שלא הותאמו')).toBeNull();
   });
 
   it('shows no coverage bar when the server reports complete coverage', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows)));
     renderTab();
     await screen.findByText('101');
     expect(screen.queryByTestId('coverage-bar')).toBeNull();
@@ -202,7 +214,7 @@ describe('Status cards', () => {
 
 describe('Freshness, refresh and partial failure', () => {
   it('shows the server update time and that the view does not update by itself', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows)));
     renderTab();
     await screen.findByText('101');
     expect(document.body.textContent).toContain(formatReadTime(T1));
@@ -212,8 +224,8 @@ describe('Freshness, refresh and partial failure', () => {
   it('sends one request for a double press and keeps focus on the control', async () => {
     const second = deferred<MonitoringOverview>();
     read()
-      .mockResolvedValueOnce(overview('e1', T1, sevenRows))
-      .mockReturnValueOnce(second.promise);
+      .mockImplementationOnce(echo(overview('e1', T1, sevenRows)))
+      .mockImplementationOnce(echo(second.promise));
     renderTab();
     await screen.findByText('101');
     const button = refreshButton();
@@ -231,8 +243,8 @@ describe('Freshness, refresh and partial failure', () => {
   it('applies only the newest result and ignores a response that was aborted', async () => {
     const first = deferred<MonitoringOverview>();
     read()
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValue(overview('e2', T2, sevenRows));
+      .mockImplementationOnce(echo(first.promise))
+      .mockImplementation(echo(overview('e2', T2, sevenRows)));
     const router = renderTab();
     await router.navigate('/experiments/e2/monitoring');
     // The late answer of the earlier experiment is dropped.
@@ -242,7 +254,7 @@ describe('Freshness, refresh and partial failure', () => {
 
   it('keeps the earlier data as stale with its original time and a retry after a failed refresh', async () => {
     read()
-      .mockResolvedValueOnce(overview('e1', T1, sevenRows))
+      .mockImplementationOnce(echo(overview('e1', T1, sevenRows)))
       .mockRejectedValueOnce(new Error('network'))
       .mockRejectedValueOnce(new Error('network'));
     renderTab();
@@ -266,9 +278,26 @@ describe('Freshness, refresh and partial failure', () => {
     );
   });
 
+  it('rejects a response that echoes another generation and keeps the retained data (11.10)', async () => {
+    const late = overview('e1', T2, [makeRow('x', 'LATE', 'completed')]);
+    read()
+      .mockImplementationOnce(echo(overview('e1', T1, sevenRows)))
+      .mockResolvedValueOnce({ ...late, snapshot: { ...late.snapshot, request_generation: 1 } });
+    renderTab();
+    await screen.findByText('101');
+    fireEvent.click(refreshButton());
+    await waitFor(() =>
+      expect(document.querySelector('[data-message-class="MC-6"]')?.textContent).toContain(
+        formatReadTime(T1),
+      ),
+    );
+    expect(screen.queryByText('LATE')).toBeNull();
+    expect(screen.getByText('101')).toBeTruthy();
+  });
+
   it('shows an error with a retry and no empty data when nothing was retained, and keeps focus', async () => {
     const second = deferred<MonitoringOverview>();
-    read().mockRejectedValueOnce(new Error('network')).mockReturnValueOnce(second.promise);
+    read().mockRejectedValueOnce(new Error('network')).mockImplementationOnce(echo(second.promise));
     renderTab();
     const retry = await screen.findByRole('button', { name: 'נסו שוב' });
     expect(screen.queryByRole('table')).toBeNull();
@@ -284,9 +313,9 @@ describe('Freshness, refresh and partial failure', () => {
 
   it('keeps focus when the stale notice disappears after a successful retry', async () => {
     read()
-      .mockResolvedValueOnce(overview('e1', T1, sevenRows))
+      .mockImplementationOnce(echo(overview('e1', T1, sevenRows)))
       .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValueOnce(overview('e1', T2, sevenRows));
+      .mockImplementationOnce(echo(overview('e1', T2, sevenRows)));
     renderTab();
     await screen.findByText('101');
     fireEvent.click(refreshButton());
@@ -299,13 +328,15 @@ describe('Freshness, refresh and partial failure', () => {
   });
 
   it('labels a source that failed as unavailable, not as stale, with its own time', async () => {
-    read().mockResolvedValue(
-      overview('e1', T1, sevenRows, {
-        sources: [
-          { source: 'roster', status: 'current', read_marker: T1 },
-          { source: 'progress', status: 'unavailable' },
-        ],
-      }),
+    read().mockImplementation(
+      echo(
+        overview('e1', T1, sevenRows, {
+          sources: [
+            { source: 'roster', status: 'current', read_marker: T1 },
+            { source: 'progress', status: 'unavailable' },
+          ],
+        }),
+      ),
     );
     renderTab();
     await screen.findByText('101');
@@ -319,9 +350,9 @@ describe('Freshness, refresh and partial failure', () => {
   it('shows the earlier state beside the unknown one with its original time (DG-14, MT-4)', async () => {
     const failedRows = [makeRow('c', '103', 'unknown', 'progress_read_failed')];
     read()
-      .mockResolvedValueOnce(overview('e1', T1, [makeRow('c', '103', 'in_progress')]))
-      .mockResolvedValueOnce(overview('e1', T2, failedRows))
-      .mockResolvedValueOnce(overview('e1', '2027-01-05T10:40:00Z', failedRows));
+      .mockImplementationOnce(echo(overview('e1', T1, [makeRow('c', '103', 'in_progress')])))
+      .mockImplementationOnce(echo(overview('e1', T2, failedRows)))
+      .mockImplementationOnce(echo(overview('e1', '2027-01-05T10:40:00Z', failedRows)));
     renderTab();
     await screen.findByText('103');
     fireEvent.click(refreshButton());
@@ -349,8 +380,8 @@ describe('Freshness, refresh and partial failure', () => {
   it('never shows the previous experiment data after a change of experiment (MT-6)', async () => {
     const e2 = deferred<MonitoringOverview>();
     read()
-      .mockResolvedValueOnce(overview('e1', T1, [makeRow('a', 'ONLY-E1', 'completed')]))
-      .mockReturnValueOnce(e2.promise);
+      .mockImplementationOnce(echo(overview('e1', T1, [makeRow('a', 'ONLY-E1', 'completed')])))
+      .mockImplementationOnce(echo(e2.promise));
     const router = renderTab();
     await screen.findByText('ONLY-E1');
     await router.navigate('/experiments/e2/monitoring');
@@ -361,7 +392,7 @@ describe('Freshness, refresh and partial failure', () => {
   });
 
   it('does not repeat the read when the router revalidates the shell loader', async () => {
-    read().mockResolvedValue(overview('e1', T1, sevenRows));
+    read().mockImplementation(echo(overview('e1', T1, sevenRows)));
     const router = renderTab();
     await screen.findByText('101');
     await act(async () => {

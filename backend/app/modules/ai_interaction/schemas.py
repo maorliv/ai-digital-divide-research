@@ -43,3 +43,7 @@ class InteractionMessage(BaseModel):
 class ChatTurnResponse(BaseModel):
     participant_message: InteractionMessage
     assistant_message: InteractionMessage
+
+
+class ChatHistoryResponse(BaseModel):
+    messages: list[InteractionMessage]  # ordered by sequence; an empty list is valid

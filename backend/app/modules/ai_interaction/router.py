@@ -4,10 +4,9 @@
 """
 
 from datetime import datetime
-from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -22,6 +21,7 @@ from app.modules.ai_interaction.gateways import ParticipantsGateway, RuntimeGate
 from app.modules.ai_interaction.mock_source import MockResponseSource, ScriptedMockSource
 from app.modules.ai_interaction.repository import ChatTurn, StoredMessage
 from app.modules.ai_interaction.schemas import (
+    ChatHistoryResponse,
     ChatTurnResponse,
     InteractionMessage,
     SendMessageRequest,
@@ -117,7 +117,10 @@ def send_message(
     return _response(service.send_message(auth, body, received_at))
 
 
-# The history is Batch 4. An authorized request still fails closed and serves nothing.
 @router.get(MESSAGES)
-def get_history(auth: Authorized) -> None:
-    raise HTTPException(status_code=HTTPStatus.NOT_IMPLEMENTED)
+def get_history(
+    auth: Authorized, service: Annotated[ChatService, Depends(get_chat_service)]
+) -> ChatHistoryResponse:
+    """Only the identified participant's conversation in the authorized activity (6.1 to 6.5).
+    Creates no record. A failed read is a 503, never an empty list."""
+    return ChatHistoryResponse(messages=[_view(m) for m in service.get_history(auth)])

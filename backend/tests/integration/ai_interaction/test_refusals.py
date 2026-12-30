@@ -132,8 +132,9 @@ def test_only_an_allowed_active_context_reaches_the_handler(chat_session, clock)
     headers = {"Authorization": f"Bearer {CREDENTIAL}"}
     body = {"request_key": str(uuid.uuid4()), "content": "synthetic message"}
     assert _send(client, headers, body).status_code == 200
-    # The history is Batch 4 and still serves nothing.
-    assert client.get(URL.format(uuid.uuid4()), headers=headers).status_code == 501
+    history = client.get(URL.format(uuid.uuid4()), headers=headers)
+    assert history.status_code == 200
+    assert history.json() == {"messages": []}
     assert len(activity.calls) == 2
     assert len(source.calls) == 1
     assert _rows(conn) == before + 2

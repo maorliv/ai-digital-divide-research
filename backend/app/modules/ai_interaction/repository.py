@@ -75,6 +75,19 @@ class InteractionRepository:
         by_sender = {record.sender: _message(record) for record in records}
         return FoundTurn(by_sender.get(PARTICIPANT), by_sender.get(ASSISTANT))
 
+    def list_conversation(
+        self, participant_id: EntityId, activity_id: EntityId
+    ) -> list[StoredMessage]:
+        records = self.db.scalars(
+            select(InteractionRecord)
+            .where(
+                InteractionRecord.participant_id == participant_id,
+                InteractionRecord.activity_id == activity_id,
+            )
+            .order_by(InteractionRecord.sequence)
+        ).all()
+        return [_message(record) for record in records]
+
     def lock_conversation(
         self, participant_id: EntityId, activity_id: EntityId, timeout_ms: int
     ) -> None:

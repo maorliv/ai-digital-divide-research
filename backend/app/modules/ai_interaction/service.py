@@ -142,6 +142,17 @@ class ChatService:
         assert turn is not None
         return turn
 
+    def get_history(self, auth: AuthorizedActivity) -> list[StoredMessage]:
+        """The conversation of the identified participant in the authorized activity, ordered by
+        sequence (6.1 to 6.4). A read only; a failed read is never an empty list."""
+        try:
+            messages = self.repository.list_conversation(auth.participant_id, auth.activity_id)
+            self.db.rollback()
+        except SQLAlchemyError as exc:
+            self._rollback()
+            raise TechnicalFailure("read_failed") from exc
+        return messages
+
     def _persist(
         self,
         key: TurnKey,

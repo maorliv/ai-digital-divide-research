@@ -1115,6 +1115,7 @@
           "ai-interaction"
         ],
         "summary": "Get History",
+        "description": "Only the identified participant's conversation in the authorized activity (6.1 to 6.5).\nCreates no record. A failed read is a 503, never an empty list.",
         "operationId": "get_history_api_v1_ai_interaction_activities__activity_id__messages_get",
         "security": [
           {
@@ -1138,7 +1139,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistoryResponse"
+                }
               }
             }
           },
@@ -1437,6 +1440,22 @@
           "observed_state"
         ],
         "title": "AssignmentWriteOut"
+      },
+      "ChatHistoryResponse": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/InteractionMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatHistoryResponse"
       },
       "ChatTurnResponse": {
         "properties": {

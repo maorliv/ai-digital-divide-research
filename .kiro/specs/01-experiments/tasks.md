@@ -307,28 +307,28 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 17.6_
     - _Design: Migrations and seed data_
 
-- [ ] 10. Batch 10: Mobile-plan authoring form and Full V1 interface refinements (mandatory Full V1)
+- [x] 10. Batch 10: Mobile-plan authoring form and Full V1 interface refinements (mandatory Full V1)
   - Deliverable: the dedicated Hebrew form to configure both offers and their details, task-type selection in the task editor, and the refinements that make the researcher interface complete for Full V1.
   - Prerequisites: Batches 8 and 9 merged.
   - Verification: Vitest and React Testing Library for the form and parsing logic, plus manual accessibility checks.
   - Completion: a researcher can author a complete `mobile_plan` variant in the browser, see exactly which fields are missing, and use it in a path.
   - Stop point: report and wait for approval. Under time pressure, the polish items of 10.3 are the first to be trimmed. The form itself is not.
-  - [ ] 10.1 Build the `mobile_plan` variant form
+  - [x] 10.1 Build the `mobile_plan` variant form
     - Sections for variant name, instructions, scenario, then offer 1 and offer 2, each with its five fields and a details group (three tab texts and a countries text area with one country per line and a live count). The form states that offer order is the order participants see. Required fields are marked from the server's `missing_fields` after each save. It uses MUI outlined fields from the shared theme, keeps values when the shell revalidates, and renders read-only on a frozen experiment.
     - Tests: required markers follow `missing_fields`, the countries parser splits one entry per line and counts them, and a failed save keeps the values.
     - _Requirements: 19.4, 16.1, 16.6, 16.7, 16.8_
     - _Design: Researcher interface behavior, Mobile-plan form_
-  - [ ] 10.2 Add task-type selection to task creation and register the form
+  - [x] 10.2 Add task-type selection to task creation and register the form
     - The task editor offers `plain_text` and `mobile_plan` at creation, shows the type as fixed afterwards, and selects the variant form from the registry. The `plain_text` form is unchanged.
     - Tests: the registry selects the form by type, and an unknown type shows an error instead of a blank form.
     - _Requirements: 19.1, 19.4_
     - _Design: Frontend structure, variant-forms registry_
-  - [ ] 10.3 Add the header counts and the unsaved-changes guard
+  - [x] 10.3 Add the header counts and the unsaved-changes guard
     - The persistent header shows how many paths are assignable out of all paths, taken from the detail summary, and explains a frozen experiment. A router blocker and `beforeunload` ask before leaving a form with unsaved changes.
     - Tests: the counts follow the summary, and the guard fires only for a dirty form.
     - _Requirements: 16.8_
     - _Design: Researcher interface behavior, Persistent header_
-  - [ ] 10.4 Record the manual checks for this batch
+  - [x] 10.4 Record the manual checks for this batch
     - Manual: author a `mobile_plan` variant by keyboard, screen-reader pass over the form, 200 percent zoom, contrast of required markers. Confirm that content text can be selected and copied in the participant view once Spec 03 renders it, and that no copy or transfer control exists. Record results and gaps.
     - _Requirements: 19.4_
     - _Design: Manual checklist items_

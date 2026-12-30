@@ -3,11 +3,12 @@ import type { MessageClass, ParticipationState } from './api/monitoringApi.ts';
 // The one catalog of Hebrew wording of this feature. A message class has one entry here and is
 // rendered by `MessageText`, which exposes the class as `data-message-class`.
 
-/** Classes the server sends, and MC-20, which the layout states by itself. */
-export type CatalogClass = MessageClass | 'MC-20';
+/** Classes the server sends, and MC-6 and MC-20, which the view states by itself. */
+export type CatalogClass = MessageClass | 'MC-6' | 'MC-20';
 
 export const messageCatalog: Record<CatalogClass, string> = {
   'MC-5': 'הצ׳אט אינו זמין בגרסה זו. ההרשאה המוצגת היא גישה שהוקצתה בלבד.',
+  'MC-6': 'הנתונים מוצגים כפי שנקראו ב‑{time}. הרענון האחרון נכשל, ואפשר לנסות שוב.',
   'MC-7': 'לא ניתן לטעון את ההגשות של משתתף זה. אפשר לנסות שוב.',
   'MC-8': 'מצב לא ידוע. הראיות אינן מספיקות, סותרות או שלא נקראו.',
   'MC-9':
@@ -86,3 +87,35 @@ export const participantsTabLinkLabel = 'לטבלת המשתתפים של הני
 export const loadingText = 'טוען את רשימת המשתתפים…';
 export const emptyRosterText = 'אין משתתפים בניסוי זה';
 export const retryLabel = 'נסו שוב';
+export const timeToken = '{time}';
+export const refreshLabel = 'רענון';
+export const refreshingText = 'מרענן את הנתונים…';
+export const refreshDoneText = 'הנתונים עודכנו.';
+export const lastUpdateLabel = 'עדכון מוצלח אחרון בשרת:';
+export const noAutoUpdateText = 'התצוגה אינה מתעדכנת מעצמה. לעדכון יש ללחוץ על רענון.';
+export const timeZoneNote = '(שעון ישראל)';
+export const unavailableText = 'לא זמין';
+export const cardsHeading = 'מספר המשתתפים בכל מצב';
+export const coverageIncompleteText = 'הכיסוי חלקי. המקורות שהושפעו:';
+export const coverageMarkLabel = 'כיסוי חלקי';
+export const summaryUnavailableText = 'הסיכום אינו זמין, ולכן אין מספרים בכרטיסים.';
+export const sourcesHeading = 'מצב המקורות';
+export const sourceLabels = {
+  roster: 'רשימת המשתתפים',
+  labels: 'שמות',
+  plan: 'תוכנית המסלול',
+  progress: 'התקדמות',
+  submissions: 'הגשות',
+} as const;
+export const portionStatusLabels = {
+  current: 'עדכני',
+  stale: 'ישן',
+  unavailable: 'לא זמין',
+} as const;
+export const staleRowChip = 'נתונים ישנים';
+export function earlierStateText(stateLabel: string, time: string): string {
+  return `קודם: ${stateLabel}, נקרא ב‑${time}`;
+}
+export function readAtText(time: string): string {
+  return `נקרא ב‑${time}`;
+}

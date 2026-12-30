@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { getErrorMessage } from '../../../shared/api/index.ts';
 import {
   readMonitoringOverview,
@@ -6,62 +6,61 @@ import {
   type RosterRow,
 } from '../api/monitoringApi.ts';
 import { messageCatalog } from '../messages.he.ts';
+import { nextEarlierStates, type EarlierState } from '../model/earlierStates.ts';
+import type { Load } from '../model/retainedLoad.ts';
+import { useRetainedLoad } from './useRetainedLoad.ts';
 
-export type RosterLoad =
-  | { kind: 'loading' }
-  | { kind: 'error'; message: string; retry: () => void }
-  | { kind: 'ready'; data: MonitoringOverview; rows: RosterRow[] };
+/** One applied response with the earlier states carried over from the responses before it. */
+export interface RosterSnapshot {
+  overview: MonitoringOverview;
+  rows: RosterRow[];
+  earlier: ReadonlyMap<string, EarlierState>;
+}
 
-type Outcome =
-  | { key: string; kind: 'error'; message: string }
-  | { key: string; kind: 'ready'; data: MonitoringOverview };
+/** A response that cannot be applied. It is a read problem and never an empty roster. */
+export class RosterReadError extends Error {
+  readonly reason: 'unreadable_roster' | 'wrong_experiment';
+  constructor(reason: RosterReadError['reason']) {
+    super(`Roster read rejected (${reason})`);
+    this.name = 'RosterReadError';
+    this.reason = reason;
+  }
+}
+
+export function rosterErrorMessage(error: unknown): string {
+  if (error instanceof RosterReadError && error.reason === 'unreadable_roster') {
+    return messageCatalog['MC-13'];
+  }
+  return getErrorMessage(error instanceof RosterReadError ? null : error);
+}
 
 /**
- * Reads the overview of one experiment, in memory only. The result is selected only when it was
- * stored for the current experiment, so a changed experiment never shows the previous one's data.
- * A failed read is an error and never an empty roster.
+ * Reads the overview of one experiment, in memory only, and again only when asked to. The result
+ * is selected only when it was stored for the current experiment, so a changed experiment never
+ * shows the previous one's data. A failed refresh keeps the earlier response as stale data.
  */
-export function useRosterOverview(experimentId: string): RosterLoad {
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    readMonitoringOverview(experimentId, controller.signal)
-      .then((data) => {
-        // The identifier echoed by the server must be the one being viewed (11.10).
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (data.experiment_id !== experimentId) {
-          setOutcome({ key: experimentId, kind: 'error', message: getErrorMessage(null) });
-        } else if (data.rows === null) {
-          // The roster could not be established. That is a read problem, never an empty roster.
-          setOutcome({ key: experimentId, kind: 'error', message: messageCatalog['MC-13'] });
-        } else {
-          setOutcome({ key: experimentId, kind: 'ready', data });
-        }
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setOutcome({ key: experimentId, kind: 'error', message: getErrorMessage(error) });
-        }
-      });
-    return () => controller.abort();
-  }, [experimentId, attempt]);
-
-  if (outcome === null || outcome.key !== experimentId) {
-    return { kind: 'loading' };
-  }
-  if (outcome.kind === 'error') {
-    return {
-      kind: 'error',
-      message: outcome.message,
-      retry: () => {
-        setOutcome(null);
-        setAttempt((value) => value + 1);
-      },
-    };
-  }
-  return { kind: 'ready', data: outcome.data, rows: outcome.data.rows ?? [] };
+export function useRosterOverview(experimentId: string): {
+  load: Load<RosterSnapshot>;
+  refreshing: boolean;
+  refresh: () => void;
+} {
+  const fetcher = useCallback(
+    async (signal: AbortSignal, generation: number, previous: RosterSnapshot | null) => {
+      const overview = await readMonitoringOverview(experimentId, signal, generation);
+      // The identifier echoed by the server must be the one being viewed (11.10).
+      if (overview.experiment_id !== experimentId) {
+        throw new RosterReadError('wrong_experiment');
+      }
+      if (overview.rows === null || overview.rows === undefined) {
+        throw new RosterReadError('unreadable_roster');
+      }
+      return {
+        overview,
+        rows: overview.rows,
+        earlier: nextEarlierStates(previous?.earlier ?? new Map(), overview, overview.rows),
+      };
+    },
+    [experimentId],
+  );
+  return useRetainedLoad<RosterSnapshot>(experimentId, fetcher);
 }

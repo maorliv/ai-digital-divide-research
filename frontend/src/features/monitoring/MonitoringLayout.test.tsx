@@ -94,8 +94,8 @@ describe('Monitoring roster page', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(document.querySelector('[aria-sort]')).toBeNull();
-    // The only control is the navigation to the participants tab.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // The only button is the manual refresh. The cards are not controls.
+    expect(screen.queryAllByRole('button').map((button) => button.textContent)).toEqual(['רענון']);
     const links = screen.queryAllByRole('link').map((link) => link.getAttribute('href'));
     expect(links).toEqual(['/experiments/e1/participants']);
   });

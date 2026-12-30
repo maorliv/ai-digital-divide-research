@@ -1,4 +1,5 @@
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
@@ -13,12 +14,15 @@ import Typography from '@mui/material/Typography';
 import { MessageText } from '../MessageText.tsx';
 import {
   columnLabels,
+  earlierStateText,
   missingEvidencePrefix,
   progressReadFailedText,
   readProblemChip,
   rosterTableLabel,
+  staleRowChip,
   technicalFailureChip,
 } from '../messages.he.ts';
+import { formatReadTime } from '../model/formatTime.ts';
 import type { RosterRowView } from '../model/rosterModel.ts';
 
 /**
@@ -69,6 +73,14 @@ export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
                       {progressReadFailedText}
                     </Typography>
                   ) : null}
+                  {row.state.earlier ? (
+                    <Typography variant="body2" color="text.secondary" data-earlier-state>
+                      {earlierStateText(
+                        row.state.earlier.label,
+                        formatReadTime(row.state.earlier.readMarker),
+                      )}
+                    </Typography>
+                  ) : null}
                 </Stack>
               </TableCell>
               <TableCell>
@@ -88,6 +100,14 @@ export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
                     <Chip
                       icon={<ReportProblemOutlinedIcon />}
                       label={technicalFailureChip}
+                      variant="outlined"
+                      size="small"
+                    />
+                  ) : null}
+                  {row.indicators.includes('stale') ? (
+                    <Chip
+                      icon={<HistoryOutlinedIcon />}
+                      label={staleRowChip}
                       variant="outlined"
                       size="small"
                     />

@@ -1,4 +1,5 @@
 import type { MessageClass, RosterRow } from '../api/monitoringApi.ts';
+import type { EarlierState } from './earlierStates.ts';
 import {
   countDash,
   countDashLabel,
@@ -14,7 +15,7 @@ import {
   submittedWithoutPlanText,
 } from '../messages.he.ts';
 
-export type RowIndicator = 'read_problem' | 'technical_failure';
+export type RowIndicator = 'read_problem' | 'technical_failure' | 'stale';
 
 export interface RosterRowView {
   /** Opaque route key. It is never shown as a label. */
@@ -29,6 +30,8 @@ export interface RosterRowView {
     /** Hebrew names of the missing evidence. Unlisted codes are left out. */
     missingEvidence: string[];
     progressReadFailed: boolean;
+    /** The last state read before a failed progress read, as an earlier fact and never as the current state. */
+    earlier: { label: string; readMarker: string } | null;
   };
   count: { text: string; label: string };
   indicators: RowIndicator[];
@@ -68,7 +71,7 @@ export function countText(count: Row['count']): { text: string; label: string } 
 }
 
 /** Indicators sit beside the four fields. A row with any unavailable input shows a read problem. */
-export function rowIndicators(row: Row): RowIndicator[] {
+export function rowIndicators(row: Row, stale = false): RowIndicator[] {
   const indicators: RowIndicator[] = [];
   const inputUnavailable = Object.values(row.inputs).some(
     (input) => input.status === 'unavailable',
@@ -79,11 +82,18 @@ export function rowIndicators(row: Row): RowIndicator[] {
   if (row.indicators.includes('technical_failure')) {
     indicators.push('technical_failure');
   }
+  if (stale) {
+    indicators.push('stale');
+  }
   return indicators;
 }
 
 /** The four primary fields of one row plus its indicators. Nothing else reaches the list. */
-export function toRowView(row: Row): RosterRowView {
+export function toRowView(
+  row: Row,
+  options: { earlier?: EarlierState; stale?: boolean } = {},
+): RosterRowView {
+  const progressReadFailed = row.state.reason === progressReadFailedReason;
   return {
     key: row.participant_id,
     code: row.participant_code,
@@ -95,9 +105,13 @@ export function toRowView(row: Row): RosterRowView {
       missingEvidence: row.state.missing_evidence.flatMap((code) =>
         missingEvidenceLabels[code] ? [missingEvidenceLabels[code]] : [],
       ),
-      progressReadFailed: row.state.reason === progressReadFailedReason,
+      progressReadFailed,
+      earlier:
+        progressReadFailed && options.earlier
+          ? { label: stateLabels[options.earlier.state], readMarker: options.earlier.readMarker }
+          : null,
     },
     count: countText(row.count),
-    indicators: rowIndicators(row),
+    indicators: rowIndicators(row, options.stale),
   };
 }

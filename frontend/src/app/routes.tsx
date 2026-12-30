@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack';
 import { Link, Navigate, type RouteObject } from 'react-router';
 
 import { createExperimentsRoutes } from '../features/experiments/index.ts';
+import { monitoringTabRoutes } from '../features/monitoring/index.ts';
 import { participantsTabRoutes } from '../features/participants/index.ts';
 import { runtimeRoutes } from '../features/runtime/index.ts';
 import { AreaHome, NotFound, RoleArea } from './RoleArea.tsx';
@@ -32,7 +33,7 @@ export const appRoutes: RouteObject[] = [
           </Stack>
         ),
       },
-      ...createExperimentsRoutes(participantsTabRoutes),
+      ...createExperimentsRoutes([...participantsTabRoutes, ...monitoringTabRoutes]),
     ],
   },
   { path: '*', element: <NotFound /> },

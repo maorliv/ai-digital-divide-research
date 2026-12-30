@@ -162,28 +162,28 @@ Final Hebrew wording of every message class is written by the developer and need
     - _Requirements: 10.5, 11.7, 11.8, 11.13, 12.1, 12.8, 12.10, 13.4, 13.7, 21.1, 21.2, 21.4, 21.5_
     - _Design: Freshness refresh and honest separate loads, Status and retention keys, HTTP behavior, UT-12_
 
-- [ ] 5. Batch 5: Researcher interface foundation and the roster page
+- [x] 5. Batch 5: Researcher interface foundation and the roster page
   - Deliverable: the Hebrew right-to-left Monitoring tab with the roster, the four primary fields, the status cards, the freshness and refresh behavior, and the synthetic-demonstration notice.
   - Prerequisites: Batch 4 merged. Shared API layer, theme, `app/` routing and the experiment shell (Spec 01, Batch 7), or a stub shell. Approval of the researcher route convention (XD-13).
   - Verification: Vitest for the retained-load reducer, the roster model, the Hebrew messages and the storage rule, plus the manual checks named below.
   - Completion: a researcher sees every participant with code, path, state and count, can refresh by hand, and a partial failure never shows empty data as a result.
   - Stop point: report and wait for approval.
-  - [ ] 5.1 Register the tab, build the layout and the list with its four fields
+  - [x] 5.1 Register the tab, build the layout and the list with its four fields
     - The feature exports its route with the tab metadata and imports nothing from other features. The list shows exactly four primary fields per row: the participant code as the researcher-facing identifier, the assigned path name from the labels (an explicit marker when there is none, a statement when the name is unavailable), the display state with its Hebrew label and evidence, and the confirmed over planned count with an unambiguous reading order in right-to-left layout and a text equivalent stating both numbers, a dash when unassigned, and the submitted-occurrences-without-a-plan wording when the plan is unavailable. Row indicators for stale or unavailable inputs and for a technical failure sit beside the four fields. Details, versions, conditions, evidence and times never appear as list fields. The view states that this release is restricted to synthetic demonstrations, shows entry codes without a researcher login and must not be used with real participants. No control creates participants, changes assignments, cancels, edits definitions or alters execution, and navigation to the owning screens is allowed. Participant identifiers never serve as labels, and no code, output or message is placed in a URL. The screens are never offered as an evaluator interface, because they show condition and identity, and they provide no search, sort or advanced filter.
     - Tests: the four-field row model, the dash and the no-plan count wording, an explicit marker for no path, the synthetic notice present, no use of the storage API and no content in URLs (FT-6), and a check that no evaluator route exists and no search, sort or filter control is rendered.
     - _Requirements: 2.1, 2.2, 13.1, 13.8, 14.7, 6.7, 6.11, 20.7, 20.8_
     - _Design: Researcher interface, List page, Frontend structure, FT-6_
-  - [ ] 5.2 Build the status cards and the Hebrew state labels
+  - [x] 5.2 Build the status cards and the Hebrew state labels
     - One card per state with its count, the same Hebrew label in the cards, the list and the detail, unknown as its own card, a zero for every state on a known empty experiment, and no total card, rate or percentage. A card or summary marked unavailable shows no zero. The summary shows incomplete coverage and which sources are affected.
     - Tests: the label is identical in every place, the cards sum to the roster size on the success fixture (MT-1), and the unavailable and incomplete-coverage states render without a number.
     - _Requirements: 15.2, 5.1, 5.5, 5.6_
     - _Design: Status cards, Hebrew message examples, MT-1_
-  - [ ] 5.3 Build the freshness behavior: refresh, retained load and partial failure
+  - [x] 5.3 Build the freshness behavior: refresh, retained load and partial failure
     - A manual refresh control re-reads the current context and nothing refreshes automatically, on a timer or in the background. The view shows the server Last Successful Update, states that it does not update on its own, keeps a failed refresh's earlier result as stale data with its original time and a retry, gives an error with a retry when nothing was retained, labels each portion current, stale or unavailable with its own time on a partial success, and presents data as unavailable when no earlier success exists. A refresh in progress is shown and a second refresh of the same context is not started. Only the most recent refresh's result is applied. A change of experiment or participant never shows the previous context's data. A successful versus a failed empty read is worded differently in every area that can be empty.
     - Tests (FT-1, MT-5, MT-6): the retained-load reducer with generation, abort, key change, one refresh at a time, partial failure with and without a retained state, original provenance kept over repeated partial failures, and a stale or unavailable summary. A double press sends one request and a context switch during a refresh shows no old data.
     - _Requirements: 11.1, 11.2, 11.4, 11.5, 11.6, 11.9, 11.10, 11.11, 11.12, 12.2_
     - _Design: Freshness, refresh and honest separate loads, Rules, FT-1_
-  - [ ] 5.4 Build the loading, empty, error and stale states, the accessibility and the manual checks
+  - [x] 5.4 Build the loading, empty, error and stale states, the accessibility and the manual checks
     - Distinct loading, empty, error and stale states for the list and for the detail, Hebrew right-to-left layout with the shared theme and Heebo, MUI icons only with directional icons mirrored, errors through the shared mechanism with understandable Hebrew messages, a state never conveyed by color alone, keyboard operation with visible focus, contrast and 200 percent text targets. Manual: keyboard-only pass over cards, rows and refresh, 200 percent zoom, a screen-reader reading of the count, the fixture with seven rows (MT-1) and the P104 and P107 fixtures (MT-2, MT-3), progress failure for one participant (MT-4) and a lost network (MT-5). Record results and gaps, and do not claim accessibility compliance.
     - Tests: the Hebrew wording of every message class against what it must and must not convey, and the exposed class attribute (FT-5). The final Hebrew wording lives in one catalog written by the developer, and the examples in the requirements stay illustrative.
     - _Requirements: 15.1, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 21.3_

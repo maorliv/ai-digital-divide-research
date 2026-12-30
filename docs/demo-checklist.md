@@ -58,26 +58,27 @@ The first assignment freezes an experiment, and the seeded experiment is already
 - No deletion of experiments, tasks, variants or paths.
 - No duplication of an experiment or a path.
 - Assignment adoption depends on Spec 02, and the Runtime presentation of activities depends on Spec 03.
-- The header shows no path counts, and nothing warns before leaving a form with unsaved changes. Both belong to `S01-B10` (task 10.3).
+- The header counts and the unsaved-changes warning were added later, in `S01-B10` (see the Batch 10 section).
 - The `mobile_plan` steps are not part of this section.
 
 ## Spec 01, Experiments: mobile-plan form and Full V1 refinements (Batch 10)
 
-Nobody has run these steps yet. Every status is `Not verified`. Use a fresh, not yet frozen experiment with the same setup as the Minimum V1 section above.
+`Verified (manual)` means that on 2026-12-30 Claude ran the step in Chrome with a script against the real backend, not that a person ran it. Use a fresh, not yet frozen experiment with the same setup as the Minimum V1 section above.
 
 | Step | What to look at | Status |
 | --- | --- | --- |
-| Author a `mobile_plan` variant by keyboard | Create a task of type `mobile_plan`, then fill the whole variant form (name, instructions, scenario, both offers with their five fields, three tab texts and countries) and save, using only Tab, Shift+Tab, Enter and Space. Every control is reachable, focus is always visible, and a field marked as missing loses its marker after a save that completes it. | Not verified |
-| Task type is fixed after creation | The type selector exists only in the new-task form. An existing task shows its type as text. | Not verified |
-| Draft save | Save the variant with required fields empty. It saves, the missing fields are marked with text, and no error message appears. | Not verified |
-| Countries | Type countries one per line with blank lines between them. The live count ignores blank lines, and the saved text comes back exactly as entered. | Not verified |
+| Author a `mobile_plan` variant by keyboard | Create a task of type `mobile_plan`, then fill the whole variant form (name, instructions, scenario, both offers with their five fields, three tab texts and countries) and save, using only Tab, Shift+Tab, Enter and Space. Every control is reachable, focus is always visible, and a field marked as missing loses its marker after a save that completes it. | Partly verified, 2026-12-30: the variant was filled and saved with Tab, typing and Enter, and all markers disappeared. The visible focus indicator was not checked |
+| Task type is fixed after creation | The type selector exists only in the new-task form. An existing task shows its type as text. | Verified (manual), 2026-12-30 |
+| Draft save | Save the variant with required fields empty. It saves, the missing fields are marked with text, and no error message appears. | Verified (manual), 2026-12-30 |
+| Countries | Type countries one per line with blank lines between them. The live count ignores blank lines, and the saved list holds the lines without the blank ones. | Verified (manual), 2026-12-30 |
 | Screen-reader pass | Go through the form with a screen reader. Each field is announced with its label and, where it applies, the missing-field text and the countries count. The offer groups are announced by name. | Not verified |
-| 200 percent zoom | Zoom the browser to 200 percent. No label overlaps a value, nothing is cut off and every control still works. | Not verified |
+| 200 percent zoom | Zoom the browser to 200 percent. No label overlaps a value, nothing is cut off and every control still works. | Partly verified, 2026-12-30: at half the window width nothing overflowed. The browser zoom was not changed |
 | Contrast of required markers | Measure the contrast of the missing-field text and of the focus indicator against their background. Text needs at least 4.5 to 1 and the indicator at least 3 to 1. | Not verified |
-| Use the variant in a path | Add the `mobile_plan` variant to a path and save. The path editor accepts it, and the validation report matches the missing fields shown in the form. | Not verified |
-| Header counts | After saving a path that becomes assignable, the header count of assignable paths out of all paths changes without a reload. | Not verified |
-| Unsaved-changes guard | Type in any form, then switch tab. A dialog asks before leaving. After a save, or after typing the saved text back, no dialog appears. Reloading the page with typed text shows the browser warning. Filtering the participants tab never shows the dialog. | Not verified |
-| Failure and freeze keep the text | With text typed, stop the backend and save, then freeze the experiment from a second tab and save. In both cases the typed text stays on screen, and the frozen experiment is read-only. | Not verified |
+| Rejected values | Enter a company of 121 characters in offer 2 and a country of 101 characters, then save. Each message appears beside its own field and not in the other offer. | Verified (manual), 2026-12-30 |
+| Use the variant in a path | Add the `mobile_plan` variant to a path and save. The path editor accepts it, and the validation report matches the missing fields shown in the form. | Verified (manual), 2026-12-30, for a complete variant. The report of an incomplete one was not run |
+| Header counts | After saving a path that becomes assignable, the header count of assignable paths out of all paths changes without a reload. | Verified (manual), 2026-12-30 |
+| Unsaved-changes guard | Type in any form, then switch tab. A dialog asks before leaving. After a save, or after typing the saved text back, no dialog appears. Reloading the page with typed text shows the browser warning. Filtering the participants tab never shows the dialog. | Verified (manual), 2026-12-30 |
+| Failure and freeze keep the text | With text typed, stop the backend and save, then freeze the experiment from a second tab and save. In both cases the typed text stays on screen, and the frozen experiment is read-only. | Partly verified, 2026-12-30: the text stayed after a rejected save and after a freeze during the save. A stopped backend was not run |
 | Copy in the participant view | After Spec 03 renders `mobile_plan` content, select and copy text in the participant view. Selection and copying work, and no copy or transfer control exists. | Not verified |
 
 ### Known gaps (Batch 10)

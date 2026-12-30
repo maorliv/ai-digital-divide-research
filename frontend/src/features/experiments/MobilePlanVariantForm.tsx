@@ -13,6 +13,7 @@ import {
   emptyOffer,
   offersFromVariant,
   offersToContent,
+  splitFieldErrors,
   type OfferDraft,
 } from './mobilePlanModel.ts';
 import type { VariantFormProps } from './PlainTextVariantForm.tsx';
@@ -25,16 +26,28 @@ type OfferTextKey = keyof OfferDraft;
 const OFFER_FIELDS: { key: OfferTextKey; serverKey: string; label: string; multiline?: boolean }[] =
   [
     { key: 'company', serverKey: 'company', label: 'חברה' },
-    { key: 'planName', serverKey: 'plan_name', label: 'שם המסלול' },
+    { key: 'planName', serverKey: 'plan_name', label: 'שם החבילה' },
     { key: 'advertisedPrice', serverKey: 'advertised_price', label: 'מחיר מפורסם' },
     { key: 'dataAllowance', serverKey: 'data_allowance', label: 'נפח גלישה' },
     { key: 'marketingText', serverKey: 'marketing_text', label: 'טקסט שיווקי', multiline: true },
   ];
 
 const TAB_FIELDS: { key: OfferTextKey; serverKey: string; label: string }[] = [
-  { key: 'planDetails', serverKey: 'tabs.plan_details', label: 'לשונית: פרטי המסלול' },
+  { key: 'planDetails', serverKey: 'tabs.plan_details', label: 'לשונית: פרטי החבילה' },
   { key: 'domesticBrowsing', serverKey: 'tabs.domestic_browsing', label: 'לשונית: גלישה בארץ' },
   { key: 'clarifications', serverKey: 'tabs.clarifications', label: 'לשונית: הבהרות' },
+];
+
+/** Keys of all controls, in the form of the server's locations and `missing_fields`. */
+const CONTROL_KEYS = [
+  'name',
+  'instructions',
+  'scenario',
+  ...Array.from({ length: OFFER_COUNT }, (_, index) =>
+    [...OFFER_FIELDS, ...TAB_FIELDS, { serverKey: 'tabs.countries' }].map(
+      (field) => `offers.${index}.${field.serverKey}`,
+    ),
+  ).flat(),
 ];
 
 /** Variant form of the `mobile_plan` task type: two offers, each with five fields and a details group. */
@@ -95,27 +108,29 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
     );
   }
 
-  const common = { readOnly, fieldErrors: save.fieldErrors };
+  const errors = splitFieldErrors(save.fieldErrors, CONTROL_KEYS);
+  const control = (key: string) => ({
+    name: key,
+    readOnly,
+    fieldErrors: errors.byKey.get(key) ?? [],
+    missing: missing.has(key),
+  });
   const form = (
     <Stack component="form" ref={formRef} tabIndex={-1} spacing={3} onSubmit={handleSubmit}>
-      <FormField name="name" label="שם הגרסה" value={name} onChange={setName} {...common} />
+      <FormField label="שם הגרסה" value={name} onChange={setName} {...control('name')} />
       <FormField
-        name="instructions"
         label="הוראות"
         value={instructions}
         onChange={setInstructions}
         multiline
-        missing={missing.has('instructions')}
-        {...common}
+        {...control('instructions')}
       />
       <FormField
-        name="scenario"
         label="תרחיש"
         value={scenario}
         onChange={setScenario}
         multiline
-        missing={missing.has('scenario')}
-        {...common}
+        {...control('scenario')}
       />
       <Typography>סדר ההצעות כאן הוא הסדר שבו המשתתפים רואים אותן: הצעה 1 מוצגת ראשונה.</Typography>
       {offers.map((offer, index) => (
@@ -132,13 +147,11 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
             {OFFER_FIELDS.map((field) => (
               <FormField
                 key={field.key}
-                name={field.serverKey}
                 label={`${field.label} (הצעה ${index + 1})`}
                 value={offer[field.key]}
                 onChange={(value) => setOfferField(index, field.key, value)}
                 multiline={field.multiline}
-                missing={missing.has(`offers.${index}.${field.serverKey}`)}
-                {...common}
+                {...control(`offers.${index}.${field.serverKey}`)}
               />
             ))}
             <Typography variant="subtitle2" component="h4">
@@ -147,28 +160,28 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
             {TAB_FIELDS.map((field) => (
               <FormField
                 key={field.key}
-                name={field.serverKey}
                 label={`${field.label} (הצעה ${index + 1})`}
                 value={offer[field.key]}
                 onChange={(value) => setOfferField(index, field.key, value)}
                 multiline
-                missing={missing.has(`offers.${index}.${field.serverKey}`)}
-                {...common}
+                {...control(`offers.${index}.${field.serverKey}`)}
               />
             ))}
             <FormField
-              name="countries"
               label={`מדינות, מדינה אחת בכל שורה (הצעה ${index + 1})`}
               value={offer.countriesText}
               onChange={(value) => setOfferField(index, 'countriesText', value)}
               multiline
               hint={`מספר המדינות: ${countCountries(offer.countriesText)}`}
-              {...common}
+              {...control(`offers.${index}.tabs.countries`)}
             />
           </Stack>
         </Paper>
       ))}
       {save.message && <Alert severity="error">{save.message}</Alert>}
+      {errors.unmatched.length > 0 && (
+        <Alert severity="error">{errors.unmatched.map((item) => item.message).join(' ')}</Alert>
+      )}
       {!readOnly && (
         <Button
           type="submit"

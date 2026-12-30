@@ -86,11 +86,40 @@ describe('mobile plan variant form', () => {
     renderForm(variant([]));
     vi.mocked(api.updateVariant).mockRejectedValue(new ApiError({ kind: 'network' }));
     const field = screen.getByLabelText('חברה (הצעה 1)') as HTMLInputElement;
-    fireEvent.change(field, { target: { value: 'סלקום' } });
+    fireEvent.change(field, { target: { value: 'חברה בדויה' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמירת הגרסה' }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-    expect((screen.getByLabelText('חברה (הצעה 1)') as HTMLInputElement).value).toBe('סלקום');
+    expect((screen.getByLabelText('חברה (הצעה 1)') as HTMLInputElement).value).toBe('חברה בדויה');
+  });
+
+  it('shows each rejected value beside its own field and never hides an error', async () => {
+    renderForm(variant([]));
+    // The locations as the real server returns them.
+    const tag = ['body', 'content', '<unknown_field>'];
+    vi.mocked(api.updateVariant).mockRejectedValue(
+      new ApiError({
+        kind: 'http',
+        status: 422,
+        detail: [
+          { loc: [...tag, 'offers', 1, 'company'], type: 'string_too_long' },
+          { loc: [...tag, 'offers', 0, 'tabs', 'plan_details'], type: 'string_too_long' },
+          { loc: [...tag, 'offers', 0, 'tabs', 'countries', 2], type: 'string_too_long' },
+          { loc: [...tag, 'offers', 0, 'surprise'], type: 'extra_forbidden' },
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת הגרסה' }));
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('surprise'));
+    const described = (label: string) => {
+      const id = screen.getByLabelText(label).getAttribute('aria-describedby');
+      return id ? document.getElementById(id)?.textContent : null;
+    };
+    expect(described('חברה (הצעה 1)')).toBeNull();
+    expect(described('חברה (הצעה 2)')).toContain('ארוך מדי');
+    expect(described('לשונית: פרטי החבילה (הצעה 1)')).toContain('ארוך מדי');
+    expect(described('מדינות, מדינה אחת בכל שורה (הצעה 1)')).toContain('מדינות, פריט 3');
   });
 
   it('renders read-only without a save button on a frozen experiment', () => {

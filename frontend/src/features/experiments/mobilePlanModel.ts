@@ -1,4 +1,5 @@
 import type { VariantOut } from './api.ts';
+import type { FieldError } from './errorMessages.ts';
 
 export const OFFER_COUNT = 2;
 
@@ -87,6 +88,23 @@ export function offersToContent(offers: OfferDraft[]) {
       },
     })),
   };
+}
+
+/** Splits the errors of a failed save between the controls, by full path and not by last name. */
+export function splitFieldErrors(errors: FieldError[], keys: readonly string[]) {
+  const byKey = new Map<string, FieldError[]>();
+  const unmatched: FieldError[] = [];
+  for (const error of errors) {
+    // The content union adds one segment that names no field: `content.<unknown_field>.offers.0`.
+    const path = error.path.replace(/^content\.(?:[^.]+\.)?(?=offers\.)/, '');
+    const key = keys.find((item) => path === item || path.startsWith(`${item}.`));
+    if (key === undefined) {
+      unmatched.push(error);
+    } else {
+      byKey.set(key, [...(byKey.get(key) ?? []), { ...error, field: key }]);
+    }
+  }
+  return { byKey, unmatched };
 }
 
 /** Every required field key, used for a new variant before the server has reported anything. */

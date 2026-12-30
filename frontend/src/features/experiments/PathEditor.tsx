@@ -36,7 +36,9 @@ import {
   type DraftActivity,
 } from './pathEditorModel.ts';
 import { PathValidationReport } from './PathValidationReport.tsx';
+import { useFocusOnFreeze } from './useFocusOnFreeze.ts';
 import { useSave } from './useSave.ts';
+import { useUnsavedChangesGuard } from './useUnsavedChangesGuard.ts';
 
 interface PathEditorProps {
   path: PathOut;
@@ -95,6 +97,9 @@ export function PathEditor({
   const [reloading, setReloading] = useState(false);
   const save = useSave();
   const busy = save.pending || reloading;
+  // After a successful save the form is clean even though it stays mounted until the reload.
+  useUnsavedChangesGuard(unsaved && !reloading);
+  useFocusOnFreeze(readOnly, container);
   const { ai, noAi } = toggleConditions(conditions);
   // A 422 on an activity has no field of its own in this form, so it gets one Hebrew message.
   const activityRejected = save.fieldErrors.some((item) => item.path.startsWith('activities'));
@@ -165,6 +170,7 @@ export function PathEditor({
     <Stack
       component="form"
       ref={container}
+      tabIndex={-1}
       spacing={2}
       onSubmit={handleSubmit}
       sx={{ position: 'relative' }}
@@ -197,10 +203,13 @@ export function PathEditor({
                   {`פעילות ${position}`}
                 </Typography>
                 <FormControl fullWidth>
-                  <InputLabel id={`${row.key}-task`}>{taskLabel}</InputLabel>
+                  <InputLabel id={`${row.key}-task`} shrink>
+                    {taskLabel}
+                  </InputLabel>
                   <Select
                     labelId={`${row.key}-task`}
                     label={taskLabel}
+                    notched
                     value={row.taskId ?? ''}
                     readOnly={readOnly || busy}
                     onChange={(event) => {
@@ -215,10 +224,13 @@ export function PathEditor({
                   </Select>
                 </FormControl>
                 <FormControl fullWidth disabled={row.taskId === null}>
-                  <InputLabel id={`${row.key}-variant`}>{variantLabel}</InputLabel>
+                  <InputLabel id={`${row.key}-variant`} shrink>
+                    {variantLabel}
+                  </InputLabel>
                   <Select
                     labelId={`${row.key}-variant`}
                     label={variantLabel}
+                    notched
                     value={row.variantId ?? ''}
                     readOnly={readOnly || busy}
                     onChange={(event) => {

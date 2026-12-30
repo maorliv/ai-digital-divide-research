@@ -62,7 +62,9 @@ The first assignment freezes an experiment, and the seeded experiment is already
 - The `mobile_plan` steps are not part of this section.
 
 ## Spec 05, Monitoring: roster page, cards and freshness (Batch 5)
+
 Same status values as above. None of these checks was run in a browser. Vitest covers the retained-load reducer, the earlier-state rule, the cards, the roster model and the Hebrew message catalog under jsdom only. This section does not claim accessibility compliance.
+
 | Check | What to look at | Status |
 | --- | --- | --- |
 | Seven-row fixture (MT-1) | Open the Monitoring tab of the seven-row fixture. The six cards show 1, 1, 3, 1, 0 and 1, which sum to seven. The synthetic notice is visible and no total, rate or percentage is shown. | Not verified |
@@ -75,6 +77,7 @@ Same status values as above. None of these checks was run in a browser. Vitest c
 | 200 percent zoom | At 200 percent text size the cards, the roster and the freshness bar keep all content, and no label overlaps a value. | Not verified |
 | State not by color alone | Each state, source status and row indicator has text, and indicators have an icon as well. | Not verified |
 | Contrast | Measure card figures, secondary text, chips and the focus indicator. Target 4.5:1 for text and 3:1 for essential indicators. | Not verified |
+
 ## Spec 02, Participants: roster tab (Batch 5)
 
 Same status values as above. None of these checks was run in a browser.

@@ -7,8 +7,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core import seeding
+from app.core.clock import SystemClock
 from app.db_models import Base
 from app.modules.experiments import seed as experiments_seed
+from app.modules.experiments import seed_full as full_seed
 from app.modules.experiments.models import Experiment
 from app.modules.participants import seed as participants_seed
 from app.modules.participants import service
@@ -104,6 +106,95 @@ def test_a_reset_and_reseed_gives_the_same_codes_and_states(session):
     assert [(c, a is None, lk is None) for c, _, _, _, a, lk in _rows(session)] == first
 
 
-def test_the_full_profile_adds_no_participants(session):
+def _full_roster(session: Session):
+    return {
+        row.code: row for row in service.list_roster(session, full_seed.SEED_FULL_EXPERIMENT_ID)
+    }
+
+
+def _full_experiment_state(session: Session):
+    session.expire_all()
+    return session.execute(
+        select(Experiment.revision, Experiment.updated_at, Experiment.frozen_at).where(
+            Experiment.id == full_seed.SEED_FULL_EXPERIMENT_ID
+        )
+    ).one()
+
+
+def test_the_full_set_has_the_four_states_on_the_full_experiment_only(session):
+    assert participants_seed.SEED_FULL_EXPERIMENT_ID == full_seed.SEED_FULL_EXPERIMENT_ID
     _seed(session, "full")
-    assert session.scalar(select(func.count()).select_from(Participant)) == 0
+    roster = _full_roster(session)
+    assert sorted(roster) == ["200001", "200002", "200003", "200004"]
+    assert [roster[c].status for c in sorted(roster)] == [
+        "unassigned",
+        "assigned",
+        "assigned",
+        "locked",
+    ]
+    assert roster["200002"].assigned_path_id != roster["200003"].assigned_path_id
+    assert roster["200004"].assigned_path_id == roster["200002"].assigned_path_id
+    assert session.scalar(select(func.count()).select_from(Participant)) == 4
+
+
+def test_the_full_set_assigns_only_after_its_experiment_is_complete(session):
+    # The Experiments seed ran first and left a complete, still unfrozen experiment.
+    seeding._registry["experiments"](session, "full")
+    session.commit()
+    assert _full_experiment_state(session).frozen_at is None
+    _seed(session, "full")
+    assert _full_experiment_state(session).frozen_at is not None
+
+
+def test_running_the_full_profile_twice_changes_nothing(session):
+    _seed(session, "full")
+    first = _rows(session)
+    state = _full_experiment_state(session)
+    _seed(session, "full")
+    assert _rows(session) == first
+    assert _full_experiment_state(session) == state
+    assert len(first) == 4
+
+
+def test_a_full_rerun_never_overwrites_a_later_assignment(session):
+    _seed(session, "full")
+    roster = _full_roster(session)
+    service.unassign_path(session, SystemClock(), roster["200002"].participant_id)
+    changed = _rows(session)
+    _seed(session, "full")
+    assert _rows(session) == changed
+
+
+def test_the_profiles_do_not_change_each_other(session):
+    _seed(session, "minimum")
+    minimum_rows = _rows(session)
+    minimum_state = session.execute(
+        select(Experiment.revision, Experiment.updated_at, Experiment.frozen_at).where(
+            Experiment.id == experiments_seed.SEED_EXPERIMENT_ID
+        )
+    ).one()
+    _seed(session, "full")
+    session.expire_all()
+    assert [r for r in _rows(session) if r[0].startswith("1")] == minimum_rows
+    assert (
+        session.execute(
+            select(Experiment.revision, Experiment.updated_at, Experiment.frozen_at).where(
+                Experiment.id == experiments_seed.SEED_EXPERIMENT_ID
+            )
+        ).one()
+        == minimum_state
+    )
+    assert sorted(r[0] for r in _rows(session)) == [
+        "100001",
+        "100002",
+        "100003",
+        "100004",
+        "200001",
+        "200002",
+        "200003",
+        "200004",
+    ]
+    # Rerunning both, in the other order, still leaves one set per profile.
+    _seed(session, "full")
+    _seed(session, "minimum")
+    assert len(_rows(session)) == 8

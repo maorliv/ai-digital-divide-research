@@ -103,13 +103,16 @@ def test_the_full_profile_never_touches_the_minimum_experiment_even_after_assign
     _seed(schema_session, "minimum")
 
     assert _experiment_state(schema_session, SEED_EXPERIMENT_ID) == before
-    assert _experiment_state(schema_session, SEED_FULL_EXPERIMENT_ID).frozen_at is None
+    # The Full participant set assigns after the complete experiment exists, which freezes it.
+    assert _experiment_state(schema_session, SEED_FULL_EXPERIMENT_ID).frozen_at is not None
 
 
 def test_the_full_experiment_is_complete_and_assignable_before_its_first_assignment(
     schema_session,
 ):
-    _seed(schema_session, "full")
+    # Only the Experiments seed: the participant seed would assign and freeze the experiment.
+    seeding._registry["experiments"](schema_session, "full")
+    schema_session.commit()
     preview = service.get_assignment_preview(schema_session, SEED_FULL_EXPERIMENT_ID)
     assert not preview.frozen
     assert len(preview.paths) == 2

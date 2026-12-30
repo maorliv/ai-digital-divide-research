@@ -1058,6 +1058,7 @@
           "ai-interaction"
         ],
         "summary": "Send Message",
+        "description": "A new turn and a replay look the same (200). The response is built from what was\ncommitted, so it is sent only after both records are durable (4.4, 7.7).",
         "operationId": "send_message_api_v1_ai_interaction_activities__activity_id__messages_post",
         "security": [
           {
@@ -1091,7 +1092,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurnResponse"
+                }
               }
             }
           },
@@ -1434,6 +1437,22 @@
           "observed_state"
         ],
         "title": "AssignmentWriteOut"
+      },
+      "ChatTurnResponse": {
+        "properties": {
+          "participant_message": {
+            "$ref": "#/components/schemas/InteractionMessage"
+          },
+          "assistant_message": {
+            "$ref": "#/components/schemas/InteractionMessage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participant_message",
+          "assistant_message"
+        ],
+        "title": "ChatTurnResponse"
       },
       "ConditionOut": {
         "properties": {
@@ -1898,6 +1917,46 @@
           "status"
         ],
         "title": "InputStatus"
+      },
+      "InteractionMessage": {
+        "properties": {
+          "interaction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interaction Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "sender": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "assistant"
+            ],
+            "title": "Sender"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interaction_id",
+          "sequence",
+          "sender",
+          "content",
+          "created_at"
+        ],
+        "title": "InteractionMessage",
+        "description": "Participant-facing view of one record. No participant id and no request key."
       },
       "LabelDto": {
         "properties": {
@@ -3018,6 +3077,7 @@
           },
           "content": {
             "type": "string",
+            "maxLength": 10000,
             "title": "Content"
           }
         },

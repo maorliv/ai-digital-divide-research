@@ -1,11 +1,14 @@
 """Per-request enforcement (Spec 04, task 2.2; design Per-request enforcement, LD-5, U-1).
 
-A request that reaches the handler is served. In this batch the handler is a stub that answers
-501, so any other status shows the request stopped before anything was served.
+A request that reaches the handler is served. The send route reaches a recording chat service
+(200) and the history route is still a stub (501, Batch 4), so any other status shows the request
+stopped before anything was served, and only an authorized request reaches the service, hence
+the source and the store.
 """
 
 import itertools
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,6 +21,8 @@ from app.modules.ai_interaction.errors import (
     TechnicalFailure,
 )
 from app.modules.ai_interaction.gateways import ParticipantsGateway, RuntimeGateway
+from app.modules.ai_interaction.router import get_chat_service
+from app.modules.ai_interaction.service import build_turn
 from tests.fakes.ai_interaction import (
     ActivityNotFound,
     FakeActivityContext,
@@ -28,7 +33,8 @@ from tests.fakes.ai_interaction import (
 
 URL = "/api/v1/ai-interaction/activities/{}/messages"
 CREDENTIAL = "synthetic-credential"
-SERVED = 501
+SERVED = {"post": 200, "get": 501}
+NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
 IDENTIFICATIONS = ["valid", "missing", "not_bearer", "invalid", "technical"]
 CONTEXTS = [
@@ -40,6 +46,22 @@ CONTEXTS = [
     "activity_not_found",
     "technical",
 ]
+
+
+class RecordingChatService:
+    def __init__(self) -> None:
+        self.calls: list = []
+
+    def send_message(self, auth, request, received_at):
+        self.calls.append(auth)
+        return build_turn(1, request.content, "synthetic reply", received_at, NOW)
+
+
+def _client(identity: FakeIdentity, activity: FakeActivityContext):
+    app = full_app(identity, activity)
+    service = RecordingChatService()
+    app.dependency_overrides[get_chat_service] = lambda: service
+    return TestClient(app), service
 
 
 def _headers(identification: str) -> dict[str, str]:
@@ -69,13 +91,13 @@ def _set_context(fake: FakeActivityContext, outcome: str) -> None:
         }[outcome]
 
 
-def _expected(identification: str, context: str) -> tuple[int, dict | None]:
+def _expected(method: str, identification: str, context: str) -> tuple[int, dict | None]:
     if identification in ("missing", "not_bearer", "invalid"):
         return 401, {"detail": {"code": INVALID_CREDENTIAL}}
     if identification == "technical" or context == "technical":
         return 503, {"detail": {"code": "technical_failure"}}
     if context == "allowed_active":
-        return SERVED, None
+        return SERVED[method], None
     return 403, {"detail": {"code": CHAT_UNAVAILABLE}}
 
 
@@ -89,7 +111,7 @@ def test_authorization_matrix(method, identification, context):
     if identification == "technical":
         identity.error = TimeoutError("synthetic outage")
     _set_context(activity, context)
-    client = TestClient(full_app(identity, activity))
+    client, service = _client(identity, activity)
     activity_id = uuid.uuid4()
     kwargs = {"headers": _headers(identification)}
     if method == "post":
@@ -97,27 +119,31 @@ def test_authorization_matrix(method, identification, context):
 
     response = getattr(client, method)(URL.format(activity_id), **kwargs)
 
-    status, body = _expected(identification, context)
+    status, body = _expected(method, identification, context)
     assert response.status_code == status
     if body is not None:
         assert response.json() == body
     identified = identification == "valid"
     # Exactly one fresh context read per identified request, for that participant and activity.
     assert activity.calls == ([(participant_id, activity_id)] if identified else [])
+    served = method == "post" and status == SERVED["post"]
+    assert [(a.participant_id, a.activity_id) for a in service.calls] == (
+        [(participant_id, activity_id)] if served else []
+    )
 
 
 def test_context_is_read_fresh_on_every_request():
     identity, activity = FakeIdentity(), FakeActivityContext()
     identity.issue(CREDENTIAL)
-    client = TestClient(full_app(identity, activity))
+    client, _ = _client(identity, activity)
     url = URL.format(uuid.uuid4())
     headers = _headers("valid")
 
-    assert client.get(url, headers=headers).status_code == SERVED
+    assert client.get(url, headers=headers).status_code == SERVED["get"]
     activity.set(ai_access_allowed=True, activity_active=False)
     assert client.get(url, headers=headers).status_code == 403
     activity.set(ai_access_allowed=True, activity_active=True)
-    assert client.get(url, headers=headers).status_code == SERVED
+    assert client.get(url, headers=headers).status_code == SERVED["get"]
     assert len(activity.calls) == 3
     assert len(identity.calls) == 3
 
@@ -125,7 +151,7 @@ def test_context_is_read_fresh_on_every_request():
 def test_identity_comes_from_the_credential_only():
     identity, activity = FakeIdentity(), FakeActivityContext()
     participant_id = identity.issue(CREDENTIAL)
-    client = TestClient(full_app(identity, activity))
+    client, service = _client(identity, activity)
     other_participant = uuid.uuid4()
     activity_id = uuid.uuid4()
 
@@ -145,6 +171,7 @@ def test_identity_comes_from_the_credential_only():
         (["body", "participant_id"], "extra_forbidden")
     ]
     assert activity.calls == [(participant_id, activity_id)]
+    assert service.calls == []
 
 
 @pytest.mark.parametrize("credential", [None, ""])

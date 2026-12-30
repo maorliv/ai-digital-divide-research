@@ -323,7 +323,11 @@ export interface paths {
         /** Get History */
         get: operations["get_history_api_v1_ai_interaction_activities__activity_id__messages_get"];
         put?: never;
-        /** Send Message */
+        /**
+         * Send Message
+         * @description A new turn and a replay look the same (200). The response is built from what was
+         *     committed, so it is sent only after both records are durable (4.4, 7.7).
+         */
         post: operations["send_message_api_v1_ai_interaction_activities__activity_id__messages_post"];
         delete?: never;
         options?: never;
@@ -433,6 +437,11 @@ export interface components {
              */
             outcome: "assigned" | "unassigned";
             observed_state: components["schemas"]["ParticipantStateOut"];
+        };
+        /** ChatTurnResponse */
+        ChatTurnResponse: {
+            participant_message: components["schemas"]["InteractionMessage"];
+            assistant_message: components["schemas"]["InteractionMessage"];
         };
         /** ConditionOut */
         ConditionOut: {
@@ -608,6 +617,31 @@ export interface components {
             status: "current" | "unavailable" | "not_applicable";
             /** Read Marker */
             read_marker?: string | null;
+        };
+        /**
+         * InteractionMessage
+         * @description Participant-facing view of one record. No participant id and no request key.
+         */
+        InteractionMessage: {
+            /**
+             * Interaction Id
+             * Format: uuid
+             */
+            interaction_id: string;
+            /** Sequence */
+            sequence: number;
+            /**
+             * Sender
+             * @enum {string}
+             */
+            sender: "participant" | "assistant";
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** LabelDto */
         LabelDto: {
@@ -2205,7 +2239,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ChatTurnResponse"];
                 };
             };
             /** @description Validation Error */

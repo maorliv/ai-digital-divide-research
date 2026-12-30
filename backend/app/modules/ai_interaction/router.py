@@ -9,11 +9,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.config import get_settings
 from app.core.ids import EntityId
 from app.core.routing import API_PREFIX
 from app.modules.ai_interaction.authorization import ActivityAuthorizer, AuthorizedActivity
 from app.modules.ai_interaction.errors import FailClosedRoute
 from app.modules.ai_interaction.gateways import ParticipantsGateway, RuntimeGateway
+from app.modules.ai_interaction.mock_source import MockResponseSource, ScriptedMockSource
 from app.modules.ai_interaction.schemas import SendMessageRequest
 
 MESSAGES = "/activities/{activity_id}/messages"
@@ -25,6 +27,10 @@ def get_participants_gateway() -> ParticipantsGateway:
 
 def get_runtime_gateway() -> RuntimeGateway:
     return RuntimeGateway()
+
+
+def get_mock_source() -> MockResponseSource:
+    return ScriptedMockSource(delay_ms=get_settings().mock_response_delay_ms)
 
 
 # auto_error=False: a missing or non-bearer header is a Refusal with the module's own code.

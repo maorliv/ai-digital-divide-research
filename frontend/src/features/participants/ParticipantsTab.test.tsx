@@ -209,3 +209,78 @@ describe('status and path filters in the URL', () => {
     expect(loader).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('participants tab filters while reads are running', () => {
+  /** The shell loader above the tab runs on every navigation, as in the application. */
+  function renderUnderShell(shellLoader: () => unknown, rosterLoader: () => unknown) {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          loader: shellLoader,
+          children: [
+            {
+              index: true,
+              loader: rosterLoader,
+              shouldRevalidate: keepRosterOnFilterChange,
+              Component: ParticipantsTab,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+  }
+
+  it('applies filters at once and keeps two quick choices while the shell read is slow', async () => {
+    const waiting: (() => void)[] = [];
+    let slow = false;
+    const router = renderUnderShell(
+      () => (slow ? new Promise((resolve) => waiting.push(() => resolve(null))) : null),
+      () => overview,
+    );
+    const paths = await screen.findByRole('combobox', { name: pathFilterLabel });
+    slow = true;
+    fireEvent.change(paths, { target: { value: 'p1' } });
+    await waitFor(() => expect(codes()).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: /משויכים/ }));
+    await waitFor(() => expect(codes()).toEqual([expect.stringContaining('222222')]));
+    slow = false;
+    waiting.forEach((release) => release());
+    await waitFor(() => expect(router.state.location.search).toBe('?path=p1&status=assigned'));
+    expect(codes()).toEqual([expect.stringContaining('222222')]);
+  });
+
+  it('runs a roster refresh again when a filter change interrupts it', async () => {
+    const updated = {
+      ...overview,
+      participants: [...overview.participants, row('555555', 'unassigned', null)],
+    };
+    let reads = 0;
+    const router = renderUnderShell(
+      () => null,
+      () => {
+        reads += 1;
+        if (reads === 1) return overview;
+        // The refresh after a creation never answers. Only a new one brings the participant.
+        return reads === 2 ? new Promise(() => {}) : updated;
+      },
+    );
+    const unassigned = await screen.findByRole('button', { name: /ללא מסלול \(1\)/ });
+    void router.revalidate();
+    await waitFor(() => expect(reads).toBe(2));
+    fireEvent.click(unassigned);
+    expect(await screen.findByRole('button', { name: /ללא מסלול \(2\)/ })).toBeTruthy();
+    expect(codes()).toHaveLength(2);
+    expect(reads).toBe(3);
+  });
+
+  it('moves focus to the search field when the filters are cleared', async () => {
+    renderTab('/?status=locked&path=p2');
+    fireEvent.click(await screen.findByRole('button', { name: clearFiltersLabel }));
+    expect(codes()).toHaveLength(4);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: searchLabel }));
+  });
+});

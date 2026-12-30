@@ -159,17 +159,17 @@ Accepted limit (DD-11, synthetic V1 only): a closed tab loses the pending metada
 
 ## Spec 02, Participants: roster usability for Full V1 (Batch 8)
 
-Same status values as above. The Vitest tests cover the roster model, the URL filters, the copy fallback and create-another with a mocked API. None of the browser checks below has been run.
+Same status values as above. The Vitest tests cover the roster model, the URL filters, the copy fallback and create-another with a mocked API. `Verified (manual)` means that on 2026-12-30 Claude ran the check in Chrome with a script against the real backend, not that a person ran it.
 
 | Check | What to look at | Status |
 | --- | --- | --- |
-| Copy on a secure address | On `localhost`, press the copy button of a roster code and of the new code in the creation dialog. The clipboard holds the code and "הקוד הועתק" is announced. | Not verified |
-| Copy on an insecure address | Open the app by a LAN IP over HTTP and press a copy button. The code text is selected, the page asks for a manual copy and "הקוד הועתק" is not shown. | Not verified |
-| Search stays in the browser | Type part of a code in the search field and watch the network panel, the address bar and the storage panel. No request is sent and the text appears in none of them. | Not verified |
-| Filters in the address bar | Choose a status and a path, reload the page, and check that both filters and the roster come back. Edit the address to an unknown status or path id: the page shows the whole roster. | Not verified |
-| No match and clearing | Combine filters that match nothing. The page says so and offers "ניקוי הסינון", which brings back the whole roster. | Not verified |
-| Create several in a row | Create a participant with a path, press create-another, and create one more without choosing a path. The roster shows two new participants and the second has no path. | Not verified |
-| Keyboard pass | Reach the summary buttons, search, path filter, copy buttons and create-another with the keyboard only, each with a visible focus indicator. After create-another, focus is on the dialog title. | Not verified |
+| Copy on a secure address | On `localhost`, press the copy button of a roster code and of the new code in the creation dialog. The clipboard holds the code and "הקוד הועתק" is announced. | Verified (manual), 2026-12-30 |
+| Copy on an insecure address | Open the app by a LAN IP over HTTP and press a copy button. The code text is selected, the page asks for a manual copy and "הקוד הועתק" is not shown. | Verified (manual), 2026-12-30 |
+| Search stays in the browser | Type part of a code in the search field and watch the network panel, the address bar and the storage panel. No request is sent and the text appears in none of them. | Verified (manual), 2026-12-30 |
+| Filters in the address bar | Choose a status and a path, reload the page, and check that both filters and the roster come back. Edit the address to an unknown status or path id: the page shows the whole roster. | Verified (manual), 2026-12-30 |
+| No match and clearing | Combine filters that match nothing. The page says so and offers "ניקוי הסינון", which brings back the whole roster. | Verified (manual), 2026-12-30 |
+| Create several in a row | Create a participant with a path, press create-another, and create one more without choosing a path. The roster shows two new participants and the second has no path. | Verified (manual), 2026-12-30 |
+| Keyboard pass | Reach the summary buttons, search, path filter, copy buttons and create-another with the keyboard only, each with a visible focus indicator. After create-another, focus is on the dialog title. | Partly verified, 2026-12-30: Tab reaches every control, the buttons show a focus indicator, focus is on the title after create-another and on the search field after clearing the filters. The focus indicator of the search and path fields was not measured |
 
 ## Spec 02, Participants: Minimum V1 demo steps and known gaps (Batch 9)
 

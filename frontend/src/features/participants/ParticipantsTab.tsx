@@ -4,7 +4,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLoaderData } from 'react-router';
 import type { ParticipantOverview, ParticipantStatus } from './api/participantsApi.ts';
 import { CreationDialog } from './dialogs/CreationDialog.tsx';
@@ -28,6 +28,7 @@ export function ParticipantsTab() {
   );
   // Search text lives in component state only: never in the URL, storage, a request or a log.
   const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const counts = countParticipants(overview.participants);
   const pathNames = new Map(overview.paths.map((path) => [path.path_id, path.path_name]));
   // Held here, above the dialog, so closing the dialog keeps a pending submission. A restored one
@@ -73,6 +74,7 @@ export function ParticipantsTab() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           autoComplete="off"
+          inputRef={searchRef}
           sx={{ minWidth: 240 }}
         />
         <TextField
@@ -80,7 +82,7 @@ export function ParticipantsTab() {
           label={pathFilterLabel}
           value={path ?? ''}
           onChange={(event) => setPath(event.target.value === '' ? null : event.target.value)}
-          slotProps={{ select: { native: true } }}
+          slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
           sx={{ minWidth: 240 }}
         >
           <option value="">{allPathsOption}</option>
@@ -101,6 +103,8 @@ export function ParticipantsTab() {
         onClearFilters={() => {
           clear();
           setSearch('');
+          // The pressed button disappears with the empty state, so focus moves to the filters.
+          searchRef.current?.focus();
         }}
       />
       {creating ? (

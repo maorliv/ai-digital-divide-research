@@ -1,4 +1,11 @@
-import { useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
+import { useEffect, useRef } from 'react';
+import {
+  useLocation,
+  useNavigation,
+  useRevalidator,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router';
 import type { ParticipantStatus } from './api/participantsApi.ts';
 
 const statuses: readonly ParticipantStatus[] = ['unassigned', 'assigned', 'locked'];
@@ -34,9 +41,35 @@ export interface RosterFilters {
  * Status and path filters held in the URL, so they survive a reload. Only these two keys are ever
  * written, and only an enumerated status and a path id. Unknown values are ignored, not shown as
  * an empty roster. The search text is deliberately not handled here.
+ *
+ * The experiment shell reads again on every navigation, so the URL changes only after that read.
+ * The filters therefore come from the pending location while there is one: a choice shows at once,
+ * and a second quick choice builds on the first instead of replacing it.
  */
 export function useRosterFilters(pathIds: readonly string[]): RosterFilters {
-  const [params, setParams] = useSearchParams();
+  const [, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigation = useNavigation();
+  const { state: refreshState, revalidate } = useRevalidator();
+  const pending = navigation.location?.pathname === location.pathname ? navigation.location : null;
+  const params = new URLSearchParams((pending ?? location).search);
+
+  // A filter change that meets a roster refresh, for example after a creation, cancels it and
+  // does not read the roster itself. The refresh is run again once the filter is applied.
+  const interruptedRefresh = useRef(false);
+  useEffect(() => {
+    if (navigation.state === 'loading' && refreshState === 'loading') {
+      interruptedRefresh.current = true;
+    } else if (
+      interruptedRefresh.current &&
+      navigation.state === 'idle' &&
+      refreshState === 'idle'
+    ) {
+      interruptedRefresh.current = false;
+      void revalidate();
+    }
+  }, [navigation.state, refreshState, revalidate]);
+
   const rawStatus = params.get('status');
   const rawPath = params.get('path');
   const status = statuses.find((candidate) => candidate === rawStatus) ?? null;

@@ -237,6 +237,9 @@ Seed run, 2026-12-29, by Claude with the real command on an empty PostgreSQL 16 
 | Start the first activity | Start the first activity in Runtime. The roster row now shows locked, and reassign and unassign are unavailable. | Verified (manual) |
 | No locked participant described as started | Read every text of the locked row and the lock note. None says the participant started or is in progress. | Verified (manual) |
 
+### Full V1 additions (Batch 9, after Batch 8)
+
+The four Batch 8 steps belong to the Spec 02 demo and are written in the section "roster usability for Full V1 (Batch 8)" above: copy a code with the copy button, find a participant by code search, filter by status and path, and create several participants with create-another and confirm that no path is preselected. Their status is the one recorded in that section. The Full V1 seed (`python -m app.core.seeding --profile full seed`) uses only the separate Full V1 experiment and does not change the Minimum experiment.
 ### Known gaps (Batch 9)
 
 - Participant codes are guessable six-digit codes and entry has no attempt limit.

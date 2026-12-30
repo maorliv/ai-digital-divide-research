@@ -77,14 +77,19 @@ export function FreshnessBar({
       <div role="status" aria-live="polite">
         {refreshing ? <Typography>{refreshingText}</Typography> : null}
         {stale ? (
-          <Alert severity="warning" action={<RetryButton
-              onRetry={() => {
-                // The notice disappears when the retry succeeds, so focus moves to the refresh button.
-                refreshRef.current?.focus();
-                onRefresh();
-              }}
-              busy={refreshing}
-            />}>
+          <Alert
+            severity="warning"
+            action={
+              <RetryButton
+                onRetry={() => {
+                  // The notice disappears when the retry succeeds, so focus moves to the refresh button.
+                  refreshRef.current?.focus();
+                  onRefresh();
+                }}
+                busy={refreshing}
+              />
+            }
+          >
             <MessageText messageClass="MC-6" time={time} />
           </Alert>
         ) : null}

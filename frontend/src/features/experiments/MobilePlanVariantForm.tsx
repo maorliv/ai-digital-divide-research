@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { createVariant, updateVariant } from './api.ts';
 import { FormField } from './FormField.tsx';
 import {
@@ -16,7 +16,9 @@ import {
   type OfferDraft,
 } from './mobilePlanModel.ts';
 import type { VariantFormProps } from './PlainTextVariantForm.tsx';
+import { useFocusOnFreeze } from './useFocusOnFreeze.ts';
 import { useSave } from './useSave.ts';
+import { useSavedBaseline } from './useUnsavedChangesGuard.ts';
 
 type OfferTextKey = keyof OfferDraft;
 
@@ -44,6 +46,10 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
   // Missing fields as last reported by the server. An incomplete variant is a draft, not an error.
   const [savedMissing, setSavedMissing] = useState<string[] | null>(null);
   const save = useSave();
+  const formRef = useRef<HTMLFormElement>(null);
+  const signature = JSON.stringify([name, instructions, scenario, offers]);
+  const baseline = useSavedBaseline(signature);
+  useFocusOnFreeze(readOnly, formRef);
   const missing = new Set(savedMissing ?? (variant ? variant.missing_fields : allRequiredKeys()));
 
   const empty =
@@ -64,6 +70,7 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const submitted = signature;
     const body = { name, instructions, scenario, content: offersToContent(offers) };
     void save.run(
       async () => {
@@ -74,7 +81,9 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
         return saved;
       },
       () => {
-        if (!variant) {
+        if (variant) {
+          baseline.markSaved(submitted);
+        } else {
           setName('');
           setInstructions('');
           setScenario('');
@@ -88,7 +97,7 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
 
   const common = { readOnly, fieldErrors: save.fieldErrors };
   const form = (
-    <Stack component="form" spacing={3} onSubmit={handleSubmit}>
+    <Stack component="form" ref={formRef} tabIndex={-1} spacing={3} onSubmit={handleSubmit}>
       <FormField name="name" label="שם הגרסה" value={name} onChange={setName} {...common} />
       <FormField
         name="instructions"

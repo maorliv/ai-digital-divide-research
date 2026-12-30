@@ -3,11 +3,13 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import { createVariant, updateVariant, type VariantOut } from './api.ts';
 import { FormField } from './FormField.tsx';
+import { useFocusOnFreeze } from './useFocusOnFreeze.ts';
 import { useSave } from './useSave.ts';
+import { useSavedBaseline } from './useUnsavedChangesGuard.ts';
 
 export interface VariantFormProps {
   taskId: string;
@@ -26,6 +28,10 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
     variant?.content.task_type === 'plain_text' ? (variant.content.source_materials ?? '') : '',
   );
   const save = useSave();
+  const formRef = useRef<HTMLFormElement>(null);
+  const signature = JSON.stringify([name, instructions, scenario, sourceMaterials]);
+  const baseline = useSavedBaseline(signature);
+  useFocusOnFreeze(readOnly, formRef);
 
   // A read-only creation form is kept only to show text entered before the freeze.
   const empty = name === '' && instructions === '' && scenario === '' && sourceMaterials === '';
@@ -35,6 +41,7 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const submitted = signature;
     const body = {
       name,
       instructions,
@@ -48,7 +55,9 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
     void save.run(
       () => (variant ? updateVariant(variant.id, body) : createVariant(taskId, body)),
       () => {
-        if (!variant) {
+        if (variant) {
+          baseline.markSaved(submitted);
+        } else {
           setName('');
           setInstructions('');
           setScenario('');
@@ -61,7 +70,7 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
 
   const common = { readOnly, fieldErrors: save.fieldErrors };
   const form = (
-    <Stack component="form" spacing={2} onSubmit={handleSubmit}>
+    <Stack component="form" ref={formRef} tabIndex={-1} spacing={2} onSubmit={handleSubmit}>
       <FormField name="name" label="שם הגרסה" value={name} onChange={setName} {...common} />
       <FormField
         name="instructions"

@@ -39,7 +39,7 @@ export function FormField({
       multiline={multiline}
       minRows={multiline ? 3 : undefined}
       fullWidth
-      slotProps={{ input: { readOnly }, htmlInput: { dir: 'auto' } }}
+      slotProps={{ input: { readOnly }, htmlInput: { dir: 'auto' }, inputLabel: { shrink: true } }}
     />
   );
 }

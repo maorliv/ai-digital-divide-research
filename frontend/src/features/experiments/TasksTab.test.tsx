@@ -23,7 +23,7 @@ function detail(frozen: boolean): ExperimentDetail {
     updated_at: NOW,
     conditions: [],
     paths: [],
-    summary: {} as ExperimentDetail['summary'],
+    summary: { path_count: 0, assignable_path_count: 0 },
     tasks: [
       {
         id: 't1',

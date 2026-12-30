@@ -8,6 +8,7 @@ import { Link, Outlet, useLoaderData, useLocation, type RouteObject } from 'reac
 import type { ExperimentDetail } from './api.ts';
 import { EditabilityChip } from './EditabilityChip.tsx';
 import { isTabHandle } from './tabRoutes.tsx';
+import { UnsavedChangesProvider } from './UnsavedChangesProvider.tsx';
 
 /** The header renders from loader data, so a revalidation by any child updates it. */
 export function ExperimentShell({ tabRoutes }: { tabRoutes: RouteObject[] }) {
@@ -28,14 +29,24 @@ export function ExperimentShell({ tabRoutes }: { tabRoutes: RouteObject[] }) {
         </Typography>
         <EditabilityChip frozen={experiment.frozen} />
       </Stack>
+      <Typography>
+        {`${String(experiment.summary.assignable_path_count)} מתוך ${String(experiment.summary.path_count)} מסלולים ניתנים לשיוך`}
+      </Typography>
+      {experiment.frozen && (
+        <Typography>
+          הניסוי ננעל לעריכה כי בוצע בו שיוך ראשון של משתתף, ולכן הוא במצב קריאה בלבד.
+        </Typography>
+      )}
       <Tabs value={active} aria-label="חלקי הניסוי">
         {tabs.map((tab) => (
           <Tab key={tab.path} component={Link} to={tab.path} value={tab.path} label={tab.label} />
         ))}
       </Tabs>
-      <Box>
-        <Outlet />
-      </Box>
+      <UnsavedChangesProvider>
+        <Box>
+          <Outlet />
+        </Box>
+      </UnsavedChangesProvider>
     </Stack>
   );
 }

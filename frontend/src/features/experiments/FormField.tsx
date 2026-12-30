@@ -10,6 +10,10 @@ interface FormFieldProps {
   readOnly: boolean;
   fieldErrors: FieldError[];
   multiline?: boolean;
+  /** Marks a required field the server reports as missing. Shown as text, not colour alone. */
+  missing?: boolean;
+  /** Helper text shown when there is no error and the field is not missing. */
+  hint?: string;
 }
 
 /** Text field of an editor: `dir="auto"`, read-only for a frozen experiment, field message from the 422. */
@@ -21,6 +25,8 @@ export function FormField({
   readOnly,
   fieldErrors,
   multiline,
+  missing,
+  hint,
 }: FormFieldProps) {
   const fieldError = fieldErrors.find((item) => item.field === name);
   return (
@@ -29,11 +35,11 @@ export function FormField({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       error={Boolean(fieldError)}
-      helperText={fieldError?.message}
+      helperText={fieldError?.message ?? (missing ? 'שדה חובה, עדיין חסר' : hint)}
       multiline={multiline}
       minRows={multiline ? 3 : undefined}
       fullWidth
-      slotProps={{ input: { readOnly }, htmlInput: { dir: 'auto' } }}
+      slotProps={{ input: { readOnly }, htmlInput: { dir: 'auto' }, inputLabel: { shrink: true } }}
     />
   );
 }

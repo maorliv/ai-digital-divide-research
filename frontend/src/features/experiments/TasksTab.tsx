@@ -58,7 +58,9 @@ function TaskCard({
             <VariantForm taskId={task.id} readOnly={readOnly} onSaved={onSaved} />
           </Stack>
         ) : (
-          <Alert severity="info">אין עורך לסוג המשימה הזה.</Alert>
+          <Alert severity="error">
+            {`סוג המשימה "${task.task_type}" אינו מוכר, ולכן אי אפשר לערוך את הגרסאות שלו.`}
+          </Alert>
         )}
       </Stack>
     </Paper>

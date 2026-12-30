@@ -20,6 +20,15 @@ const fieldLabels: Record<string, string> = {
   source_materials: 'חומרי מקור',
   content: 'תוכן',
   task_type: 'סוג המשימה',
+  company: 'חברה',
+  plan_name: 'שם החבילה',
+  advertised_price: 'מחיר מפורסם',
+  data_allowance: 'נפח גלישה',
+  marketing_text: 'טקסט שיווקי',
+  plan_details: 'פרטי החבילה',
+  domestic_browsing: 'גלישה בארץ',
+  clarifications: 'הבהרות',
+  countries: 'מדינות',
 };
 
 /** Message per 422 `type`, built from the Hebrew field name so the rejected field is named. */
@@ -43,6 +52,16 @@ export interface FieldError {
   message: string;
 }
 
+/** The field name, with the position for an item of a list, for example `countries.2`. */
+function fieldLabel(location: readonly (string | number)[]): string {
+  const last = String(location[location.length - 1] ?? '');
+  const list = fieldLabels[String(location[location.length - 2] ?? '')];
+  if (list !== undefined && /^\d+$/.test(last)) {
+    return `${list}, פריט ${Number(last) + 1}`;
+  }
+  return fieldLabels[last] ?? last;
+}
+
 /** One Hebrew message per 422 issue, each naming the rejected field. */
 export function getFieldErrors(error: unknown): FieldError[] {
   if (!(error instanceof ApiError)) {
@@ -51,7 +70,7 @@ export function getFieldErrors(error: unknown): FieldError[] {
   return error.validationIssues.map((issue) => {
     const location = issue.loc.filter((part) => part !== 'body');
     const field = String(location[location.length - 1] ?? '');
-    const label = fieldLabels[field] ?? field;
+    const label = fieldLabel(location);
     const build = issueMessages[issue.type] ?? genericFieldMessage;
     return { path: location.join('.'), field, message: build(label) };
   });

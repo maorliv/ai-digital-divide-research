@@ -10,11 +10,13 @@ import { FormField } from './FormField.tsx';
 import { EXPERIMENT_ROUTE_ID } from './loaders.ts';
 import { PathEditor } from './PathEditor.tsx';
 import { useSave } from './useSave.ts';
+import { useUnsavedChangesGuard } from './useUnsavedChangesGuard.ts';
 
 function NewPathForm({ experimentId, readOnly }: { experimentId: string; readOnly: boolean }) {
   const [name, setName] = useState('');
   const save = useSave();
   const revalidator = useRevalidator();
+  useUnsavedChangesGuard(name !== '');
   // A read-only creation form is kept only to show text entered before the freeze.
   if (readOnly && name === '' && !save.message) {
     return null;

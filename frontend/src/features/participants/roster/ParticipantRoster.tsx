@@ -13,6 +13,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useState, type ReactElement } from 'react';
 import type { ParticipantState, ParticipantStatus } from '../api/participantsApi.ts';
+import { CodeWithCopy } from './CodeWithCopy.tsx';
 import { AssignmentDialog } from '../dialogs/AssignmentDialog.tsx';
 import {
   assignButtonLabel,
@@ -89,7 +90,7 @@ export function ParticipantRoster({
                   return (
                     <TableRow key={participant.participant_id}>
                       <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
-                        {participant.code}
+                        <CodeWithCopy code={participant.code} />
                       </TableCell>
                       <TableCell>
                         <StatusChip status={participant.status} />

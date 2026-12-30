@@ -64,4 +64,17 @@ describe('filterRoster', () => {
   it('filters participants without a path', () => {
     expect(filterRoster(roster, { path: 'none' }).map((p) => p.code)).toEqual(['100000']);
   });
+
+  it('searches a substring of the code and trims the text', () => {
+    expect(filterRoster(roster, { search: ' 00000' }).map((p) => p.code)).toHaveLength(4);
+    expect(filterRoster(roster, { search: '2000' }).map((p) => p.code)).toEqual(['200000']);
+    expect(filterRoster(roster, { search: '   ' })).toHaveLength(4);
+  });
+
+  it('combines status, path and search', () => {
+    expect(
+      filterRoster(roster, { status: 'assigned', path: 'p1', search: '4' }).map((p) => p.code),
+    ).toEqual(['400000']);
+    expect(filterRoster(roster, { status: 'locked', path: 'p2' })).toEqual([]);
+  });
 });

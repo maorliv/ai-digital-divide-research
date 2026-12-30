@@ -1,8 +1,8 @@
 """End to end refusals (Spec 04, task 2.2; Requirements 2, 3 and 5.5; design LD-5, I-3).
 
 The application is composed by the real `main.py` in Full V1 with contract-conforming fakes of
-`participants` and `runtime`. The handler of this batch is a stub that answers 501, so any other
-status shows that nothing was served.
+`participants` and `runtime`. A refused or failed request never reaches the handler, so it calls
+no source and writes no row.
 """
 
 import uuid
@@ -17,6 +17,7 @@ from tests.fakes.ai_interaction import (
     ActivityNotFound,
     FakeActivityContext,
     FakeIdentity,
+    FakeSource,
     NotAssigned,
     full_app,
 )
@@ -120,12 +121,19 @@ def test_authorized_request_with_a_client_participant_id_is_rejected(conn, setup
     assert _rows(conn) == before
 
 
-def test_only_an_allowed_active_context_reaches_the_handler(conn, setup):
-    _, activity, client = setup
+def test_only_an_allowed_active_context_reaches_the_handler(chat_session, clock):
+    identity, activity, source = FakeIdentity(), FakeActivityContext(), FakeSource()
+    identity.issue(CREDENTIAL)
+    client = TestClient(
+        full_app(identity, activity, session=chat_session, clock=clock, source=source)
+    )
+    conn = chat_session.connection()
     before = _rows(conn)
     headers = {"Authorization": f"Bearer {CREDENTIAL}"}
     body = {"request_key": str(uuid.uuid4()), "content": "synthetic message"}
-    assert _send(client, headers, body).status_code == 501
+    assert _send(client, headers, body).status_code == 200
+    # The history is Batch 4 and still serves nothing.
     assert client.get(URL.format(uuid.uuid4()), headers=headers).status_code == 501
     assert len(activity.calls) == 2
-    assert _rows(conn) == before
+    assert len(source.calls) == 1
+    assert _rows(conn) == before + 2

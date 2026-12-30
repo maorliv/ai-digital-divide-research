@@ -7,6 +7,7 @@ reassignment-before-lock cases against the real Spec 02 lock.
 """
 
 import inspect
+import typing
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -145,8 +146,12 @@ def test_provider_dto_fields_match_the_consumed_dto(consumed, provided):
 
 
 def test_provider_content_carries_the_typed_content_keys():
-    content = experiments_schemas.TaskVariantContentOut.model_fields["content"].annotation
-    assert set(gateways.TaskContent.model_fields) <= set(content.model_fields)
+    # The provider's content is a union keyed by `task_type`; every member carries the keys.
+    union = experiments_schemas.TaskVariantContentOut.model_fields["content"].annotation
+    members = [typing.get_args(m)[0] for m in typing.get_args(union)]
+    assert {m.__name__ for m in members} == {"PlainTextContent", "MobilePlanContent"}
+    for member in members:
+        assert set(gateways.TaskContent.model_fields) <= set(member.model_fields)
 
 
 @pytest.mark.parametrize(

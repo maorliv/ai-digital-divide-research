@@ -236,7 +236,9 @@ def test_unknown_content_keys_and_wrong_content_type_are_rejected(client, schema
         f"{BASE}/tasks/{task_id}/variants",
         json={"name": "x", "content": {"task_type": "mobile_plan"}},
     )
-    assert _only_error(response)[0] == "literal_error"
+    # `mobile_plan` is a registered type now, so its content needs its two offers.
+    error_type, loc = _only_error(response)
+    assert (error_type, loc[:2], loc[-1]) == ("missing", ["body", "content"], "offers")
     # A task of another type stored in the database: content must match the task's type.
     schema_session.execute(text("UPDATE tasks SET task_type = 'mobile_plan'"))
     schema_session.commit()

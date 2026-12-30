@@ -1,4 +1,5 @@
-"""Participant HTTP request and response shapes (design, Participant HTTP API, Validation)."""
+"""Participant HTTP request and response shapes (design, Participant HTTP API, Validation) and
+the DTO of the interface provided to `monitoring`."""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -47,3 +48,18 @@ class ChatTurnResponse(BaseModel):
 
 class ChatHistoryResponse(BaseModel):
     messages: list[InteractionMessage]  # ordered by sequence; an empty list is valid
+
+
+class InteractionRecordDto(BaseModel):
+    """One record as `monitoring` reads it (`ai-interaction-records-access.md`). Never an ORM
+    object, and no request key."""
+
+    model_config = ConfigDict(frozen=True)
+
+    interaction_id: UUID
+    participant_id: UUID
+    activity_id: UUID
+    sequence: int
+    sender: Literal["participant", "assistant"]
+    content: str
+    created_at: datetime

@@ -13,6 +13,7 @@ import type {
 import {
   assignCreatedLabel,
   closeLabel,
+  copyCodeLabel,
   createAnotherLabel,
   createSubmitLabel,
   creationAlreadyExistedText,
@@ -315,5 +316,45 @@ describe('outcomes', () => {
     expect(screen.queryByRole('button', { name: retryCreationLabel })).toBeNull();
     expect(api.createParticipant).toHaveBeenCalledTimes(1);
     expect(randomUuid).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('create another (DD-15)', () => {
+  it('makes a second participant with a new request, no remembered path and focus on the title', async () => {
+    vi.mocked(api.createParticipant)
+      .mockResolvedValueOnce(made({ code: '111111', participant_id: 'a' }))
+      .mockResolvedValueOnce(made({ code: '222222', participant_id: 'b' }));
+    renderHost();
+    await choose();
+    await press(createSubmitLabel);
+    await press(freezeWarningConfirmLabel);
+    await screen.findByText(creationCreatedNowText);
+    expect(screen.getByRole('button', { name: `${copyCodeLabel} 111111` })).toBeTruthy();
+    await press(createAnotherLabel);
+    await screen.findByText('לא נבחר מסלול. המשתתף ייווצר ללא מסלול.');
+    const radios = await screen.findAllByRole('radio');
+    expect(radios.every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    await waitFor(() => expect(document.activeElement?.id).toBe('creation-dialog-title'));
+    expect(sessionStorage.length).toBe(0);
+    await press(createSubmitLabel);
+    await screen.findByText(creationCreatedNowText);
+    expect(screen.getByRole('button', { name: `${copyCodeLabel} 222222` })).toBeTruthy();
+    const [first, second] = vi.mocked(api.createParticipant).mock.calls;
+    expect(second![1].request_id).not.toBe(first![1].request_id);
+    expect(second![1].path_id).toBeNull();
+    expect(second![1].confirmation).toBeUndefined();
+  });
+
+  it('is offered after a definite rejection and never while the outcome is unknown', async () => {
+    vi.mocked(api.createParticipant)
+      .mockRejectedValueOnce(http(422))
+      .mockRejectedValueOnce(timeout());
+    renderHost();
+    expect(screen.queryByRole('button', { name: createAnotherLabel })).toBeNull();
+    await press(createSubmitLabel);
+    await press(createAnotherLabel);
+    await press(createSubmitLabel);
+    await screen.findByRole('button', { name: retryCreationLabel });
+    expect(screen.queryByRole('button', { name: createAnotherLabel })).toBeNull();
   });
 });

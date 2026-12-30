@@ -89,3 +89,13 @@ export const pendingDiscardedNotice =
   'נמצא רישום שמור לא תקין של שליחה קודמת, והוא הוסר. לא שוחזרה שליחה.';
 export const storageUnavailableNotice =
   'אחסון הדפדפן אינו זמין, ולכן לא ניתן יהיה לשחזר שליחה שלא הסתיימה לאחר רענון הדף.';
+export const copyCodeLabel = 'העתקת הקוד';
+export const codeCopiedText = 'הקוד הועתק';
+export const copyFallbackText =
+  'לא ניתן להעתיק אוטומטית. הקוד מסומן, יש להעתיק אותו ידנית (Ctrl+C).';
+export const searchLabel = 'חיפוש לפי קוד';
+export const statusFilterLabel = 'סינון לפי סטטוס';
+export const pathFilterLabel = 'סינון לפי מסלול';
+export const allPathsOption = 'כל המסלולים';
+export const noPathOption = 'ללא מסלול';
+export const clearFiltersLabel = 'ניקוי הסינון';

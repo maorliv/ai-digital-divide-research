@@ -238,7 +238,8 @@ def test_no_assignment_at_the_lock_stays_no_path_assigned(client, session, flow,
 
 
 @pytest.mark.parametrize(
-    ("task_type", "version"), [("unknown_type", 1), ("plain_text", 2), ("mobile_plan", 9)]
+    ("task_type", "version"),
+    [("unknown_type", 1), ("plain_text", 2), ("mobile_plan", 9), ("mobile_plan", 1)],
 )
 def test_unsupported_content_is_a_content_failure(
     client, session, flow, experiments, task_type, version
@@ -267,24 +268,9 @@ def test_resume_failure_keeps_state_and_original_started_at(
     assert _rows(session)[0].started_at == started_at
 
 
-def test_plain_text_and_mobile_plan_pass_through_unchanged(
-    client, session, flow, experiments, clock
-):
-    plan = {"plans": [{"name": "A", "tabs": ["x", "y"]}, {"name": "B", "tabs": []}]}
-    experiments.add_content(
-        flow.activities[1].task_variant_id, flow.ref, plain_content("m", "mobile_plan", 1, **plan)
-    )
+def test_plain_text_content_passes_through_unchanged(client, flow):
     first = _start(client, flow).json()["content"]
     assert first == {"task_type": "plain_text", "schema_version": 1, "text": "text 1"}
-    _complete(session, clock, 1)
-    second = _start(client, flow, flow.id(2)).json()
-    assert second["content"] == {
-        "task_type": "mobile_plan",
-        "schema_version": 1,
-        "text": "m",
-        **plan,
-    }
-    assert second["scenario"] == "scenario m"
 
 
 def test_at_most_one_activity_is_in_progress_after_every_step(client, session, flow, clock):

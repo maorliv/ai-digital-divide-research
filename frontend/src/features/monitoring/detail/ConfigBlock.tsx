@@ -6,6 +6,7 @@ import {
   definitionRefLabel,
   experiencedHeading,
   experiencedNoneText,
+  experiencedUnreadText,
   notRecordedConfigText,
   plannedHeading,
   plannedUnavailableText,
@@ -55,8 +56,11 @@ export function PlannedConfigBlock({ planned }: { planned: PlannedConfig | null 
 /** What Runtime recorded. A part that was not recorded is stated as such, never filled in from the plan. */
 export function ExperiencedConfigBlock({
   experienced,
+  unread = false,
 }: {
   experienced: ExperiencedConfig | null | undefined;
+  /** A source of this block failed to load, so a missing value is not an absence. */
+  unread?: boolean;
 }) {
   return (
     <Stack
@@ -83,7 +87,9 @@ export function ExperiencedConfigBlock({
           ]}
         />
       ) : (
-        <Typography variant="body2">{experiencedNoneText}</Typography>
+        <Typography variant="body2">
+          {unread ? experiencedUnreadText : experiencedNoneText}
+        </Typography>
       )}
     </Stack>
   );

@@ -16,7 +16,8 @@ export type RetainedAction<T> =
   | { type: 'reset'; key: string }
   | { type: 'start'; key: string; generation: number }
   | { type: 'success'; key: string; generation: number; data: T }
-  | { type: 'failure'; key: string; generation: number; error: unknown };
+  /** `definitive`: the server rejected the context itself, so nothing retained may stay. */
+  | { type: 'failure'; key: string; generation: number; error: unknown; definitive?: boolean };
 
 export type Load<T> =
   | { kind: 'loading' }
@@ -60,7 +61,13 @@ export function retainedReducer<T>(
     case 'failure':
       return action.generation !== state.generation
         ? state
-        : { ...state, inFlight: false, failed: true, error: action.error };
+        : {
+            ...state,
+            inFlight: false,
+            retained: action.definitive ? null : state.retained,
+            failed: true,
+            error: action.error,
+          };
   }
 }
 

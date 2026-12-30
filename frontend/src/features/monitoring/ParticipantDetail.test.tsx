@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shared/api/index.ts';
@@ -445,6 +445,73 @@ describe('Participant detail reads and navigation', () => {
     expect(screen.getByRole('list', { name: 'רשימת הפעילויות לפי סדר התוכנית' })).toBeTruthy();
   });
 
+  it('never words an unread experienced configuration as not recorded', async () => {
+    mockDetail(
+      detail({
+        occurrences: [occurrence('a1', 1, { inputs: { progress: { status: 'unavailable' } } })],
+      }),
+    );
+    renderAt(detailPath);
+
+    expect(await screen.findByText('התצורה שנחוותה לא נקראה בגלל בעיית קריאה.')).toBeTruthy();
+    expect(screen.queryByText('לא נרשמה תצורה שנחוותה.')).toBeNull();
+  });
+
+  it('drops the earlier detail when a refresh says the participant is not in the experiment', async () => {
+    mockDetail(detail());
+    renderAt(detailPath);
+    await screen.findByText('104104');
+
+    vi.mocked(api.readParticipantDetail).mockRejectedValue(
+      new ApiError({
+        kind: 'http',
+        status: 404,
+        detail: { code: 'participant_not_in_experiment' },
+      }),
+    );
+    const refresh = screen.getByRole('button', { name: 'רענון' });
+    refresh.focus();
+    fireEvent.click(refresh);
+
+    expect(await screen.findByText('המשתתף לא נמצא בניסוי זה')).toBeTruthy();
+    expect(screen.queryByText('104104')).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('shows the earlier state beside unknown in the header when the progress read fails', async () => {
+    mockDetail(detail());
+    renderAt(detailPath);
+    await screen.findByText('104104');
+    expect(document.querySelector('[data-earlier-state]')).toBeNull();
+
+    mockDetail(
+      detail({
+        snapshot: { read_marker: '2027-01-05T10:50:00Z', consistency: 'shared_snapshot' },
+        participant: {
+          ...row,
+          state: { ...row.state, value: 'unknown', reason: 'progress_read_failed' },
+        },
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'רענון' }));
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-earlier-state]')?.textContent).toContain('12:36:05'),
+    );
+    expect(document.querySelector('[data-earlier-state]')?.textContent).toContain('בביצוע');
+    expect(document.querySelector('[data-state]')?.getAttribute('data-state')).toBe('unknown');
+  });
+
+  it('opens the detail from the ?participant= deep link without reading the roster', async () => {
+    mockDetail(detail());
+    const router = renderAt('/experiments/e1/monitoring?participant=id-104');
+
+    expect(await screen.findByText('104104')).toBeTruthy();
+    expect(router.state.location.pathname).toBe(detailPath);
+    expect(router.state.location.search).toBe('');
+    expect(vi.mocked(api.readMonitoringOverview)).not.toHaveBeenCalled();
+  });
+
   it('opens from the list by id and returns to it without a new roster read', async () => {
     vi.mocked(api.readMonitoringOverview).mockImplementation(async (_id, _signal, generation) => {
       const body = overview();
@@ -453,15 +520,19 @@ describe('Participant detail reads and navigation', () => {
     mockDetail(detail());
     const router = renderAt('/experiments/e1/monitoring');
 
-    fireEvent.click(await screen.findByRole('link', { name: '104104' }));
+    const link = await screen.findByRole('link', { name: '104104' });
+    link.focus();
+    fireEvent.click(link);
     await screen.findByRole('list', { name: 'רשימת הפעילויות לפי סדר התוכנית' });
     expect(router.state.location.pathname).toBe(detailPath);
     expect(router.state.location.pathname + router.state.location.search).not.toContain('104104');
     // The list is hidden while the detail shows.
     expect(screen.queryByRole('table')).toBeNull();
+    expect(document.activeElement?.tagName).toBe('H2');
 
     fireEvent.click(screen.getByRole('link', { name: 'חזרה לרשימה' }));
     expect(await screen.findByRole('table')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: '104104' }));
     expect(router.state.location.pathname).toBe('/experiments/e1/monitoring');
     expect(vi.mocked(api.readMonitoringOverview)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.readParticipantDetail)).toHaveBeenCalledTimes(1);

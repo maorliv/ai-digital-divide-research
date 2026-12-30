@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   detailErrorMessage,
@@ -37,6 +37,13 @@ function DetailView({
   const { load, refreshing, refresh } = useParticipantDetail(experimentId, participantId);
   // The retry button disappears when the loading state replaces the error, so focus moves here.
   const regionRef = useRef<HTMLDivElement>(null);
+  const notFound = load.kind === 'error' && isParticipantNotFound(load.error);
+  // A refresh can end in the not-found page, and then the pressed button is gone.
+  useEffect(() => {
+    if (notFound && document.activeElement === document.body) {
+      regionRef.current?.focus();
+    }
+  }, [notFound]);
   let content;
   if (load.kind === 'loading') {
     content = (
@@ -45,7 +52,7 @@ function DetailView({
         {detailLoadingText}
       </Typography>
     );
-  } else if (load.kind === 'error' && isParticipantNotFound(load.error)) {
+  } else if (notFound) {
     content = (
       <Stack spacing={2} role="status" sx={{ alignItems: 'flex-start' }} data-not-found>
         <Typography variant="h3" component="h3" sx={{ fontSize: '1.375rem' }}>
@@ -76,7 +83,8 @@ function DetailView({
   } else {
     content = (
       <ParticipantDetail
-        detail={load.data}
+        detail={load.data.detail}
+        earlier={load.data.earlier}
         stale={load.stale}
         refreshing={refreshing}
         onRefresh={refresh}

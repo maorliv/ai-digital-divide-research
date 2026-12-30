@@ -2,8 +2,15 @@ import { useCallback } from 'react';
 import { ApiError, getErrorMessage } from '../../../shared/api/index.ts';
 import { readParticipantDetail, type ParticipantDetail } from '../api/monitoringApi.ts';
 import { messageCatalog } from '../messages.he.ts';
+import { nextEarlierStates, type EarlierState } from '../model/earlierStates.ts';
 import type { Load } from '../model/retainedLoad.ts';
 import { useRetainedLoad } from './useRetainedLoad.ts';
+
+/** One applied response with the earlier state carried over from the responses before it. */
+export interface DetailSnapshot {
+  detail: ParticipantDetail;
+  earlier: ReadonlyMap<string, EarlierState>;
+}
 
 /** A response that cannot be applied. It is a read problem and never an empty detail. */
 export class DetailReadError extends Error {
@@ -35,14 +42,14 @@ export function detailErrorMessage(error: unknown): string {
 /**
  * Reads one participant's detail, in memory only, on open and on the refresh control. It does not
  * read the roster. A response of another experiment, participant or refresh is rejected, and an
- * earlier response stays as stale data.
+ * earlier response stays as stale data. A definitive "not in this experiment" drops it (rule 10).
  */
 export function useParticipantDetail(
   experimentId: string,
   participantId: string,
-): { load: Load<ParticipantDetail>; refreshing: boolean; refresh: () => void } {
+): { load: Load<DetailSnapshot>; refreshing: boolean; refresh: () => void } {
   const fetcher = useCallback(
-    async (signal: AbortSignal, generation: number) => {
+    async (signal: AbortSignal, generation: number, previous: DetailSnapshot | null) => {
       const detail = await readParticipantDetail(experimentId, participantId, signal, generation);
       if (detail.experiment_id.toLowerCase() !== experimentId.toLowerCase()) {
         throw new DetailReadError('wrong_experiment');
@@ -53,9 +60,17 @@ export function useParticipantDetail(
       if (detail.snapshot.request_generation !== generation) {
         throw new DetailReadError('wrong_generation');
       }
-      return detail;
+      const kept: ReadonlyMap<string, EarlierState> = previous?.earlier ?? new Map();
+      return {
+        detail,
+        earlier: detail.participant ? nextEarlierStates(kept, detail, [detail.participant]) : kept,
+      };
     },
     [experimentId, participantId],
   );
-  return useRetainedLoad<ParticipantDetail>(`${experimentId}/${participantId}`, fetcher);
+  return useRetainedLoad<DetailSnapshot>(
+    `${experimentId}/${participantId}`,
+    fetcher,
+    isParticipantNotFound,
+  );
 }

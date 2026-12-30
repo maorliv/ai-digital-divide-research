@@ -84,7 +84,13 @@ export function ActivityDetail({
         ) : null}
       </Stack>
       <PlannedConfigBlock planned={occurrence.planned} />
-      <ExperiencedConfigBlock experienced={occurrence.experienced} />
+      <ExperiencedConfigBlock
+        experienced={occurrence.experienced}
+        unread={['progress', 'submissions'].some(
+          (source) =>
+            occurrence.inputs[source as keyof typeof sourceLabels]?.status === 'unavailable',
+        )}
+      />
       <TimingBlock timing={occurrence.timing} />
       <OutputSection occurrence={occurrence} />
     </Stack>

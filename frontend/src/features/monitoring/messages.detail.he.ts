@@ -40,6 +40,7 @@ export const plannedHeading = 'תצורה מתוכננת';
 export const experiencedHeading = 'תצורה שנחוותה';
 export const plannedUnavailableText = 'התוכנית אינה זמינה, ולכן אין תצורה מתוכננת להצגה.';
 export const experiencedNoneText = 'לא נרשמה תצורה שנחוותה.';
+export const experiencedUnreadText = 'התצורה שנחוותה לא נקראה בגלל בעיית קריאה.';
 export const configLabels = {
   task: 'משימה',
   variant: 'גרסת משימה',

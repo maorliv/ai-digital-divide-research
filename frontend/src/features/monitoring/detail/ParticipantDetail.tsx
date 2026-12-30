@@ -23,11 +23,14 @@ import {
 } from '../messages.detail.he.ts';
 import {
   coverageText,
+  earlierStateText,
   missingEvidencePrefix,
   sourceLabels,
   technicalFailureChip,
 } from '../messages.he.ts';
 import { initialOccurrence } from '../model/detailModel.ts';
+import type { EarlierState } from '../model/earlierStates.ts';
+import { formatReadTime } from '../model/formatTime.ts';
 import { toRowView } from '../model/rosterModel.ts';
 import { ActivityDetail } from './ActivityDetail.tsx';
 import { ActivityList } from './ActivityList.tsx';
@@ -68,11 +71,13 @@ function RecordedList({
  */
 export function ParticipantDetail({
   detail,
+  earlier,
   stale,
   refreshing,
   onRefresh,
 }: {
   detail: ParticipantDetailData;
+  earlier: ReadonlyMap<string, EarlierState>;
   stale: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -84,7 +89,12 @@ export function ParticipantDetail({
   const selected =
     occurrences?.find((occurrence) => occurrence.activity_id === selectedId) ??
     (occurrences ? initialOccurrence(occurrences) : null);
-  const row = detail.participant ? toRowView(detail.participant, { stale }) : null;
+  const row = detail.participant
+    ? toRowView(detail.participant, {
+        earlier: earlier.get(detail.participant.participant_id),
+        stale,
+      })
+    : null;
   const planUnavailable = detail.plan.status === 'unavailable';
   const planNote =
     detail.plan.status === 'resolved'
@@ -111,6 +121,14 @@ export function ParticipantDetail({
               {row.path} · <span data-state={row.state.value}>{row.state.label}</span> ·{' '}
               <bdi aria-label={row.count.label}>{row.count.text}</bdi>
             </Typography>
+            {row.state.earlier ? (
+              <Typography variant="body2" color="text.secondary" data-earlier-state>
+                {earlierStateText(
+                  row.state.earlier.label,
+                  formatReadTime(row.state.earlier.readMarker),
+                )}
+              </Typography>
+            ) : null}
             {row.state.messageClass ? (
               <MessageText messageClass={row.state.messageClass} variant="body2" />
             ) : null}

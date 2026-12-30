@@ -1041,7 +1041,7 @@ Each decision below is a Maor-approved recommendation. Its status line says whet
 - **Rationale:** Nothing queries inside the content, so JSONB avoids a migration for each new type. A type on the task keeps variants of one task structurally comparable. (c) cannot validate or present a structured task. (b) multiplies tables and snapshot logic.
 - **Affects:** Requirements glossary, 5.x, 6.x, 9.9, 13.x, 16.x, D4 (RC-1 to RC-6). Contract `get_task_variant_content`. Spec 03 criteria 5.1, 5.2, 10.3, D2.
 - **Owners:** Maor, with Yehli.
-- **Approval status:** The Agreed `experiment-definition-access.md` carries typed content keyed by `task_type` with a `schema_version` (2026-12-22). The field-level schema is an implementation decision of this spec, reviewed in Batch 9. The requirement edits follow the normal review.
+- **Approval status:** The Agreed `experiment-definition-access.md` carries typed content keyed by `task_type` with a `schema_version` (2026-12-22). The field-level schema is an implementation decision of this spec, reviewed in Batch 9. The requirement edits follow the normal review. **Decided 2026-12-30 (DG-08): (a).**
 
 ### U-6. Completeness of a `mobile_plan` variant
 
@@ -1051,7 +1051,7 @@ Each decision below is a Maor-approved recommendation. Its status line says whet
 - **Rationale:** The required set is what a participant needs to compare two plans. Optional fields (marketing text, domestic browsing, clarifications, countries) can legitimately be empty. (b) allows a broken stimulus. (c) blocks legitimate designs. (d) changes the code set that Participants consumes. The cost is a wider meaning of `VARIANT_CONTENT_INCOMPLETE` and a required scenario, which conflicts with the optional scenario of the current text.
 - **Affects:** Glossary "Draft", criteria 6.8, 6.11, 9.9, 13.5, E3, E22 (RC-3). Contract reason code semantics. Spec 02 eligibility, which sees more paths as not assignable.
 - **Owners:** Maor and Yehli.
-- **Approval status:** Carried at the interface level by the Agreed contract, which keeps `VARIANT_CONTENT_INCOMPLETE` and assigns the completeness rule of a `mobile_plan` variant to this spec, reviewed in Batch 9 (contract open decision 3). Adding a reason code would be a contract change.
+- **Approval status:** Carried at the interface level by the Agreed contract, which keeps `VARIANT_CONTENT_INCOMPLETE` and assigns the completeness rule of a `mobile_plan` variant to this spec, reviewed in Batch 9 (contract open decision 3). Adding a reason code would be a contract change. **Decided 2026-12-30 (DG-08): (a).** Marketing text, domestic browsing, clarifications and countries stay optional, and an incomplete variant can still be saved as a draft.
 
 ### U-7. Retain `plain_text`
 
@@ -1136,7 +1136,7 @@ These stay unresolved until the owners approve the changes. Work that depends on
 | # | Conflict | Documents involved | Needed to resolve |
 | --- | --- | --- | --- |
 | C-1 | Structured, type-dependent content versus the plain-text Variant Content definition | Spec 01 glossary, 6.1, 6.6, 13.1, 13.5, 16.2, D4. Contract `get_task_variant_content`. Spec 03 D2 | Carried by the Agreed contract (2026-12-22) |
-| C-2 | Scenario and plan details required for `mobile_plan` assignability versus "optional scenario never an issue" | Spec 01 6.8, 6.11, 9.9, E22, glossary "Draft". Contract reason code | Interface carried by the Agreed contract. The completeness rule is reviewed in Batch 9 (contract open decision 3) |
+| C-2 | Scenario and plan details required for `mobile_plan` assignability versus "optional scenario never an issue" | Spec 01 6.8, 6.11, 9.9, E22, glossary "Draft". Contract reason code | Interface carried by the Agreed contract. The completeness rule is decided (U-6, DG-08, 2026-12-30). Batch 9 implements it |
 | C-3 | A scenario-shaped task type versus criterion 5.6 and the configurable principle | Spec 01 5.6. `product.md` | Wording that allows a type fixing structure only (RC-6). PR disclosure |
 | C-4 | Preview carries `path_name` in a deterministic order, and its content, issues, names, confirmation and frozen flag are one snapshot. Requirement 18.1 now says so (final alignment), and the preview and check raise `ExperimentBusy` in the Agreed contract | Requirement 18.1. Contract preview output and failure cases. Spec 02 criteria that use labels and DD-2 | Carried by the Agreed contract (2026-12-22) |
 | C-5 | The transaction boundary differs by operation: the assignment write is a short `participants` transaction joined by `commit_assignment` and holding the experiment lock until its commit, and `lock_assignment` commits its own transaction before it returns. `shared-conventions.md` decision 9 (Agreed 2026-12-22) now states the boundary per operation, and `participant-entry-and-assignment.md` states that the lock commits its own transaction | `shared-conventions` open decision 2. `participant-entry-and-assignment` open decision 2. Spec 02 criteria 6.1, 11.9, 11.11 and DD-1. Spec 03 criterion 1.7 | Carried by the Agreed contracts. Matching wording in Specs 02 and 03 follows their own synchronization |

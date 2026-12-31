@@ -88,6 +88,25 @@ describe('ChatPanel Discard after a failure (F-5)', () => {
     expect(server.sends[1].body).toEqual(server.sends[0].body);
   });
 
+  it('a send from the composer closes an open confirmation, so a second failure shows Retry', async () => {
+    const server = startServer();
+    render(panel());
+    await sendText('שאלה');
+    await act(() => server.sends[0].reply(503, technicalFailure));
+
+    fireEvent.click(button(chatMessages.discard) as HTMLButtonElement);
+    expect(screen.getByText(chatMessages.discardConfirm)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: chatMessages.send }));
+    expect(server.sends[1].body).toEqual(server.sends[0].body);
+    await act(() => server.sends[1].reply(503, technicalFailure));
+
+    expect(screen.getByText(chatMessages.sendFailed)).toBeTruthy();
+    expect(button(chatMessages.retry)).not.toBeNull();
+    expect(screen.queryByText(chatMessages.discardConfirm)).toBeNull();
+    expect(button(chatMessages.discardConfirmAction)).toBeNull();
+  });
+
   it('drops the key and text, reloads history once and never refills the composer or resends', async () => {
     const server = startServer();
     render(panel());

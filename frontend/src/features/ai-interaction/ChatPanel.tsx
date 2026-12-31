@@ -57,8 +57,8 @@ export function ChatPanel({ activityId }: { activityId: string }) {
   const [state, dispatch] = useReducer(chatReducer, activityId, initialChatState);
   const [historyAttempt, setHistoryAttempt] = useState(0);
   const sendScope = useRef<AbortController | null>(null);
-  // The key of the failed message whose Discard awaits confirmation. A later failure has
-  // another key, so a stale confirmation never shows.
+  // The key of the failed message whose Discard awaits confirmation. Every send closes it,
+  // and a later failure has another key, so a stale confirmation never shows.
   const [discardKey, setDiscardKey] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
@@ -138,6 +138,7 @@ export function ChatPanel({ activityId }: { activityId: string }) {
       view.send.phase === 'send_failed' && view.send.requestKey
         ? view.send.requestKey
         : crypto.randomUUID();
+    setDiscardKey(null);
     dispatch({ type: 'send_started', activityId, requestKey });
     // The request is aborted by its scope or by the timeout. Either way its response is never
     // applied; after a timeout the server may still store the turn, and a retry returns it.

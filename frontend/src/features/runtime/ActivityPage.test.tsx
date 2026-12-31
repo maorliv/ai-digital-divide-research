@@ -52,7 +52,12 @@ function renderActivity(activity = payload()) {
   const onSuperseded = vi.fn();
   const view = render(
     <AppThemeProvider>
-      <ActivityPage activity={activity} onConfirmed={onConfirmed} onSuperseded={onSuperseded} />
+      <ActivityPage
+        activity={activity}
+        activityState="in_progress"
+        onConfirmed={onConfirmed}
+        onSuperseded={onSuperseded}
+      />
     </AppThemeProvider>,
   );
   return { ...view, onConfirmed, onSuperseded };
@@ -102,18 +107,23 @@ describe('ActivityPage content', () => {
     expect(screen.getByText('חומר מקור')).toBeTruthy();
   });
 
-  it('renders the same editor and layout in every condition and no AI element', () => {
+  it('renders the same editor and layout in every condition and no AI element outside the chat region', () => {
     const markups = [true, false, undefined].map((aiAccessAllowed) => {
       const { container, unmount } = renderActivity(
         payload({ ai_access_allowed: aiAccessAllowed }),
       );
+      // The chat region is the one approved condition difference (10.3).
+      const view = container.cloneNode(true) as HTMLElement;
+      const chatRegions = view.querySelectorAll('[data-chat-host]');
+      expect(chatRegions).toHaveLength(aiAccessAllowed === true ? 1 : 0);
+      chatRegions.forEach((region) => region.remove());
       // React's generated element ids differ per render and are not part of the layout.
-      const markup = container.innerHTML.replace(/_r_\w+_/g, 'id');
+      const markup = view.innerHTML.replace(/_r_\w+_/g, 'id');
       expect(screen.getAllByRole('textbox')).toHaveLength(1);
       expect(screen.getByRole('textbox', { name: 'התשובה שלך' }).hasAttribute('disabled')).toBe(
         false,
       );
-      expect(container.textContent).not.toMatch(/AI|בינה מלאכותית|צ'אט|צ׳אט|שיחה/);
+      expect(view.textContent).not.toMatch(/AI|בינה מלאכותית|צ'אט|צ׳אט|שיחה/);
       unmount();
       return markup;
     });

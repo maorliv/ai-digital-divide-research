@@ -4,8 +4,9 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography, { type TypographyProps } from '@mui/material/Typography';
 import { useRef, useState } from 'react';
-import { submitAnswer, type ActivityPayload } from './api/runtimeApi.ts';
+import { submitAnswer, type ActivityPayload, type SessionState } from './api/runtimeApi.ts';
 import { AnswerEditor } from './AnswerEditor.tsx';
+import { ChatHost } from './ChatHost.tsx';
 import {
   classifySubmissionFailure,
   runtimeCodeMessages,
@@ -16,6 +17,8 @@ import { getOrCreateSubmissionKey, removeSubmissionKey } from './submissionKeys.
 interface ActivityPageProps {
   /** The content of the current activity only, from an applied start response. */
   activity: ActivityPayload;
+  /** The state of the current activity from the last applied session state. */
+  activityState: SessionState['activity_state'];
   /** The server confirmed the submission. */
   onConfirmed: () => void;
   /** The server refused the submission because its state moved on. */
@@ -46,10 +49,17 @@ function plainTextSource(content: ActivityPayload['content']): string | null | u
   return typeof source === 'string' && source !== '' ? source : null;
 }
 
-export function ActivityPage({ activity, onConfirmed, onSuperseded }: ActivityPageProps) {
+export function ActivityPage({
+  activity,
+  activityState,
+  onConfirmed,
+  onSuperseded,
+}: ActivityPageProps) {
   const [answer, setAnswer] = useState('');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  // The confirmed activity is no longer in progress, so the chat unmounts at once.
+  const [confirmed, setConfirmed] = useState(false);
   const inFlight = useRef(false);
   const source = plainTextSource(activity.content);
 
@@ -64,6 +74,7 @@ export function ActivityPage({ activity, onConfirmed, onSuperseded }: ActivityPa
     const key = getOrCreateSubmissionKey(activityId);
     try {
       await submitAnswer(activityId, key, answer);
+      setConfirmed(true);
       removeSubmissionKey(activityId);
       onConfirmed();
     } catch (error) {
@@ -106,6 +117,9 @@ export function ActivityPage({ activity, onConfirmed, onSuperseded }: ActivityPa
           >
             הגשה
           </Button>
+          {/* Appended after the shared controls, so the content and editor keep their order
+              and width in every condition (10.3). */}
+          <ChatHost activity={activity} activityState={confirmed ? 'completed' : activityState} />
         </>
       )}
     </Stack>

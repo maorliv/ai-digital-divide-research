@@ -1,6 +1,6 @@
 # Contract: Runtime Results Access
 
-**Status:** Agreed (2026-12-22, Maor and Yehli)
+**Status:** Agreed (2026-12-22, Maor and Yehli; DG-13 closed 2026-12-31: at most one confirmed submission for one `participant_id` and `activity_id`, as "Consistency" states)
 **Owner:** `runtime`
 **Consumers:** `monitoring`
 **V1 scope:** Minimum V1 and Full V1. No operation differs between the two.

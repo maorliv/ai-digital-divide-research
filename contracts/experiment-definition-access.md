@@ -1,6 +1,6 @@
 # Contract: Experiment Definition Access
 
-**Status:** Agreed (2026-12-22, Maor and Yehli; DG-08 closed 2026-12-30: typed content and the `mobile_plan` completeness rule are decided as Spec 01 Design U-5 and U-6 state them)
+**Status:** Agreed (2026-12-22, Maor and Yehli; DG-08 closed 2026-12-30: typed content and the `mobile_plan` completeness rule are decided as Spec 01 Design U-5 and U-6 state them; DG-13 closed 2026-12-31: `activity_id` identifies one occurrence in one path and is never shared, as stated below)
 **Owner:** `experiments`
 **Consumers:** `participants` (assignment preview, eligibility check and assignment commit), `runtime` (execution path and task content), `monitoring` (display labels and the execution path)
 **V1 scope:** Minimum V1 and Full V1. No operation differs between the two.

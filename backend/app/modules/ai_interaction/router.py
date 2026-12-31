@@ -61,16 +61,18 @@ _bearer = HTTPBearer(auto_error=False)
 def authorized_activity(
     activity_id: EntityId,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    db: Annotated[Session, Depends(get_session)],
     participants: Annotated[ParticipantsGateway, Depends(get_participants_gateway)],
     runtime: Annotated[RuntimeGateway, Depends(get_runtime_gateway)],
 ) -> AuthorizedActivity:
     """Runs on every request, a retry included, before the body is validated (LD-5, 9.2).
 
     FastAPI resolves route dependencies before body fields, so a Refusal wins over a body
-    validation error (I-3). The credential is passed on as received and never logged.
+    validation error (I-3). The credential is passed on as received and never logged. `db` is
+    the request's one session, the same one the chat service receives.
     """
     credential = credentials.credentials if credentials is not None else None
-    return ActivityAuthorizer(participants, runtime).authorize(credential, activity_id)
+    return ActivityAuthorizer(participants, runtime).authorize(db, credential, activity_id)
 
 
 Authorized = Annotated[AuthorizedActivity, Depends(authorized_activity)]

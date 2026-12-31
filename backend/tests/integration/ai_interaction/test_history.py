@@ -31,7 +31,7 @@ class ActiveActivities:
         self.active: set[tuple[EntityId, EntityId]] = set()
         self.calls: list[tuple[EntityId, EntityId]] = []
 
-    def __call__(self, participant_id: EntityId, activity_id: EntityId):
+    def __call__(self, db, participant_id: EntityId, activity_id: EntityId):
         self.calls.append((participant_id, activity_id))
         if (participant_id, activity_id) not in self.active:
             raise NotAssigned()

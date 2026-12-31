@@ -1,7 +1,8 @@
 """The only code that reads or writes `interaction_record` (design, Internal components).
 
 Every query takes both the participant and the activity id, so none can omit one (6.1, 12.4).
-There is no update or delete (7.6, 7.8).
+The one exception is the `monitoring` read, which always takes the participant id and takes the
+activity id when given (12.4). There is no update or delete (7.6, 7.8).
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.ids import EntityId
 from app.modules.ai_interaction.models import InteractionRecord
+from app.modules.ai_interaction.schemas import InteractionRecordDto
 
 PARTICIPANT = "participant"
 ASSISTANT = "assistant"
@@ -74,6 +76,41 @@ class InteractionRepository:
             return None
         by_sender = {record.sender: _message(record) for record in records}
         return FoundTurn(by_sender.get(PARTICIPANT), by_sender.get(ASSISTANT))
+
+    def list_conversation(
+        self, participant_id: EntityId, activity_id: EntityId
+    ) -> list[StoredMessage]:
+        records = self.db.scalars(
+            select(InteractionRecord)
+            .where(
+                InteractionRecord.participant_id == participant_id,
+                InteractionRecord.activity_id == activity_id,
+            )
+            .order_by(InteractionRecord.sequence)
+        ).all()
+        return [_message(record) for record in records]
+
+    def list_records(
+        self, participant_id: EntityId, activity_id: EntityId | None = None
+    ) -> list[InteractionRecordDto]:
+        query = select(InteractionRecord).where(InteractionRecord.participant_id == participant_id)
+        if activity_id is not None:
+            query = query.where(InteractionRecord.activity_id == activity_id)
+        records = self.db.scalars(
+            query.order_by(InteractionRecord.activity_id, InteractionRecord.sequence)
+        ).all()
+        return [
+            InteractionRecordDto(
+                interaction_id=record.interaction_id,
+                participant_id=record.participant_id,
+                activity_id=record.activity_id,
+                sequence=record.sequence,
+                sender=record.sender,  # validated against the Literal by the DTO
+                content=record.content,
+                created_at=record.created_at,
+            )
+            for record in records
+        ]
 
     def lock_conversation(
         self, participant_id: EntityId, activity_id: EntityId, timeout_ms: int

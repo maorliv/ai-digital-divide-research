@@ -1,9 +1,8 @@
 """Per-request enforcement (Spec 04, task 2.2; design Per-request enforcement, LD-5, U-1).
 
-A request that reaches the handler is served. The send route reaches a recording chat service
-(200) and the history route is still a stub (501, Batch 4), so any other status shows the request
-stopped before anything was served, and only an authorized request reaches the service, hence
-the source and the store.
+A request that reaches the handler is served. Both routes reach a recording chat service (200),
+so any other status shows the request stopped before anything was served, and only an
+authorized request reaches the service, hence the source and the store.
 """
 
 import itertools
@@ -33,7 +32,7 @@ from tests.fakes.ai_interaction import (
 
 URL = "/api/v1/ai-interaction/activities/{}/messages"
 CREDENTIAL = "synthetic-credential"
-SERVED = {"post": 200, "get": 501}
+SERVED = {"post": 200, "get": 200}
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
 IDENTIFICATIONS = ["valid", "missing", "not_bearer", "invalid", "technical"]
@@ -55,6 +54,10 @@ class RecordingChatService:
     def send_message(self, auth, request, received_at):
         self.calls.append(auth)
         return build_turn(1, request.content, "synthetic reply", received_at, NOW)
+
+    def get_history(self, auth):
+        self.calls.append(auth)
+        return []
 
 
 def _client(identity: FakeIdentity, activity: FakeActivityContext):
@@ -126,7 +129,7 @@ def test_authorization_matrix(method, identification, context):
     identified = identification == "valid"
     # Exactly one fresh context read per identified request, for that participant and activity.
     assert activity.calls == ([(participant_id, activity_id)] if identified else [])
-    served = method == "post" and status == SERVED["post"]
+    served = status == SERVED[method]
     assert [(a.participant_id, a.activity_id) for a in service.calls] == (
         [(participant_id, activity_id)] if served else []
     )

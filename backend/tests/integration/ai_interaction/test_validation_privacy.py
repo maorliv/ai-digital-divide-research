@@ -3,7 +3,7 @@
 Core privacy gate. The application is composed by the real `main.py`, so the test exercises the
 application-level sanitizer that JD-8 (DG-15) selected and fails if it is not active on this
 module's routes. Sentinels must not appear in a response body or in a log line, and no row is
-created. The handler of this batch answers 501, so no 501 shows that nothing was served.
+created.
 """
 
 import logging

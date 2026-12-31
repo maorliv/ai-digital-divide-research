@@ -320,7 +320,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get History */
+        /**
+         * Get History
+         * @description Only the identified participant's conversation in the authorized activity (6.1 to 6.5).
+         *     Creates no record. A failed read is a 503, never an empty list.
+         */
         get: operations["get_history_api_v1_ai_interaction_activities__activity_id__messages_get"];
         put?: never;
         /**
@@ -437,6 +441,11 @@ export interface components {
              */
             outcome: "assigned" | "unassigned";
             observed_state: components["schemas"]["ParticipantStateOut"];
+        };
+        /** ChatHistoryResponse */
+        ChatHistoryResponse: {
+            /** Messages */
+            messages: components["schemas"]["InteractionMessage"][];
         };
         /** ChatTurnResponse */
         ChatTurnResponse: {
@@ -2204,7 +2213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ChatHistoryResponse"];
                 };
             };
             /** @description Validation Error */

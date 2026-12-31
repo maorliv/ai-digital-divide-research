@@ -149,18 +149,18 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
     - _Requirements: 7.4, 9.1, 9.7_
     - _Design: Retries, duplicates and concurrency, Ordering of chat authorization against the Runtime end boundary, I-6, I-7, I-8, I-15_
 
-- [ ] 4. Batch 4: Activity history and records access for Monitoring
+- [x] 4. Batch 4: Activity history and records access for Monitoring
   - Deliverable: the participant history read for the current activity and the read-only `list_interactions` operation for Monitoring.
   - Prerequisites: Batch 3 merged. Contract approval of `ai-interaction-records-access` (JD-1, JD-7) and of the history endpoint (JD-3) before the batch is authorized.
   - Verification: integration tests on real PostgreSQL for scoping, ordering, emptiness and failure semantics, and a no-modification check.
   - Completion: a participant sees only the conversation of the current authorized activity, and Monitoring can read recorded history that is independent of the current activity state and never confuses a failed read with an empty one.
   - Stop point: report and wait for approval. Peer review is mandatory (shared contract, participant isolation).
-  - [ ] 4.1 Implement `GET /activities/{activity_id}/messages`
+  - [x] 4.1 Implement `GET /activities/{activity_id}/messages`
     - Under the same authorizer, returns the messages of the identified participant and the requested activity ordered by `sequence`, an empty list for an activity with no messages, and nothing for another activity or another participant, including when a request names a substituted `activity_id`. No other activity's or participant's message is ever supplied to the mock source. A new activity shows no earlier messages. The route creates no record and the module exposes no operation that updates or deletes a record.
     - Tests (I-2, I-14): empty, ordered, scoped to participant and activity, a substituted activity id, another participant, and no write. The module's routes are `GET` and `POST` only, and no service function updates or deletes. The source receives no message from another conversation.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.6_
     - _Design: Participant HTTP API, History retrieval and refusal, I-2, I-14_
-  - [ ] 4.2 Implement `list_interactions` for `monitoring`
+  - [x] 4.2 Implement `list_interactions` for `monitoring`
     - Takes the caller's `Session` first and a participant id with an optional activity id, returns DTOs only with `interaction_id`, `participant_id`, `activity_id`, `sequence`, `sender`, `content` and `created_at`, ordered by activity and then sequence, with content exactly as persisted. An unknown id or a participant or activity with no messages returns an empty list. It changes no data, calls no Runtime function and checks no assigned access, so recorded history stays readable after the activity ends. A technical failure raises `InteractionStoreError` and is never an empty list. It is not reachable by any participant route, and the module imports nothing from `monitoring`.
     - Tests (I-10): order by activity then sequence, filter by activity, empty for unknown ids, `InteractionStoreError` on a forced failure, DTOs only with no ORM object, row counts unchanged, no route exposes the operation to a participant, and a static check that `monitoring` is not imported.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11_

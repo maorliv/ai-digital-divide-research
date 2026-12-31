@@ -11,9 +11,13 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
-from app.core.ids import new_id
+from app.core.ids import EntityId, new_id
 from app.modules.ai_interaction.authorization import AuthorizedActivity
-from app.modules.ai_interaction.errors import RequestKeyReuse, TechnicalFailure
+from app.modules.ai_interaction.errors import (
+    InteractionStoreError,
+    RequestKeyReuse,
+    TechnicalFailure,
+)
 from app.modules.ai_interaction.mock_source import MockRequest, MockResponseSource, MockSourceError
 from app.modules.ai_interaction.repository import (
     ASSISTANT,
@@ -24,7 +28,7 @@ from app.modules.ai_interaction.repository import (
     StoredMessage,
     TurnKey,
 )
-from app.modules.ai_interaction.schemas import SendMessageRequest
+from app.modules.ai_interaction.schemas import InteractionRecordDto, SendMessageRequest
 
 # PostgreSQL SQLSTATE of a lock wait that exceeded lock_timeout.
 LOCK_NOT_AVAILABLE = "55P03"
@@ -142,6 +146,17 @@ class ChatService:
         assert turn is not None
         return turn
 
+    def get_history(self, auth: AuthorizedActivity) -> list[StoredMessage]:
+        """The conversation of the identified participant in the authorized activity, ordered by
+        sequence (6.1 to 6.4). A read only; a failed read is never an empty list."""
+        try:
+            messages = self.repository.list_conversation(auth.participant_id, auth.activity_id)
+            self.db.rollback()
+        except SQLAlchemyError as exc:
+            self._rollback()
+            raise TechnicalFailure("read_failed") from exc
+        return messages
+
     def _persist(
         self,
         key: TurnKey,
@@ -188,3 +203,23 @@ class ChatService:
         except Exception:
             # The original failure is the one reported.
             pass
+
+
+# Public cross-module function (design, Interface provided to monitoring). It takes the caller's
+# `Session` first and never commits, rolls back or closes it.
+
+
+def list_interactions(
+    db: Session, participant_id: EntityId, activity_id: EntityId | None = None
+) -> list[InteractionRecordDto]:
+    """Recorded messages for `monitoring` (`ai-interaction-records-access.md`), read-only.
+
+    Ordered by activity, then sequence; the order of the activity groups carries no meaning
+    (OD-12). There is no Runtime call and no access check, so history stays readable after the
+    activity ends (12.10). An empty list also stands for unknown ids (12.5). A technical failure
+    raises `InteractionStoreError` and is never an empty list (12.11).
+    """
+    try:
+        return InteractionRepository(db).list_records(participant_id, activity_id)
+    except SQLAlchemyError as exc:
+        raise InteractionStoreError() from exc

@@ -70,13 +70,16 @@ class FakeActivityContext:
     def __init__(self, ai_access_allowed: bool = True, activity_active: bool = True) -> None:
         self.context = Context(ai_access_allowed, activity_active)
         self.calls: list[tuple[EntityId, EntityId]] = []
+        # The session each call received, as `get_activity_context` takes it first.
+        self.sessions: list[Session] = []
         self.error: Exception | None = None
 
     def set(self, ai_access_allowed: bool, activity_active: bool) -> None:
         self.context = Context(ai_access_allowed, activity_active)
 
-    def __call__(self, participant_id: EntityId, activity_id: EntityId) -> Context:
+    def __call__(self, db: Session, participant_id: EntityId, activity_id: EntityId) -> Context:
         self.calls.append((participant_id, activity_id))
+        self.sessions.append(db)
         if self.error is not None:
             raise self.error
         return self.context
@@ -102,7 +105,7 @@ class FakeRuntimeBoundary:
     def commit_submission(self) -> None:
         self.committed_at = self._clock.now()
 
-    def __call__(self, participant_id: EntityId, activity_id: EntityId) -> Context:
+    def __call__(self, db: Session, participant_id: EntityId, activity_id: EntityId) -> Context:
         active = self.committed_at is None
         self.reads.append(active)
         return Context(ai_access_allowed=True, activity_active=active)
@@ -136,7 +139,7 @@ class FakeSource:
 
 def full_app(
     identity: Callable[[str], EntityId],
-    context: Callable[[EntityId, EntityId], Context],
+    context: Callable[[Session, EntityId, EntityId], Context],
     *,
     session: Session | None = None,
     clock: Clock | None = None,

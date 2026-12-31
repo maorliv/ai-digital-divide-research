@@ -8,10 +8,13 @@ authorized request reaches the service, hence the source and the store.
 import itertools
 import uuid
 from datetime import UTC, datetime
+from typing import Annotated
 
 import pytest
+from fastapi import Depends
 from fastapi.testclient import TestClient
 
+from app.core.database import get_session
 from app.modules.ai_interaction.authorization import ActivityAuthorizer
 from app.modules.ai_interaction.errors import (
     CHAT_UNAVAILABLE,
@@ -32,6 +35,8 @@ from tests.fakes.ai_interaction import (
 
 URL = "/api/v1/ai-interaction/activities/{}/messages"
 CREDENTIAL = "synthetic-credential"
+# Stands for the request's session; the fakes never use it.
+SESSION = object()
 SERVED = {"post": 200, "get": 200}
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -135,6 +140,38 @@ def test_authorization_matrix(method, identification, context):
     )
 
 
+@pytest.mark.parametrize("method", ["post", "get"])
+def test_the_context_read_receives_the_request_session(method):
+    # Decision 9 of shared-conventions.md: the provider read takes the caller's session first.
+    identity, activity = FakeIdentity(), FakeActivityContext()
+    identity.issue(CREDENTIAL)
+    app = full_app(identity, activity)
+    opened, received = [], []
+
+    def new_session():
+        # A new object per resolution, so a second session would be visible.
+        opened.append(object())
+        yield opened[-1]
+
+    def chat_service(db: Annotated[object, Depends(get_session)]):
+        received.append(db)
+        return RecordingChatService()
+
+    app.dependency_overrides[get_session] = new_session
+    app.dependency_overrides[get_chat_service] = chat_service
+    kwargs = {"headers": _headers("valid")}
+    if method == "post":
+        kwargs["json"] = {"request_key": str(uuid.uuid4()), "content": "synthetic message"}
+
+    response = getattr(TestClient(app), method)(URL.format(uuid.uuid4()), **kwargs)
+
+    assert response.status_code == SERVED[method]
+    # One session per request, shared by the authorization read and the chat service.
+    assert len(opened) == 1
+    assert activity.sessions == opened
+    assert received == opened
+
+
 def test_context_is_read_fresh_on_every_request():
     identity, activity = FakeIdentity(), FakeActivityContext()
     identity.issue(CREDENTIAL)
@@ -182,7 +219,7 @@ def test_authorizer_refuses_without_a_credential_and_calls_nothing(credential):
     identity, activity = FakeIdentity(), FakeActivityContext()
     authorizer = ActivityAuthorizer(ParticipantsGateway(identity), RuntimeGateway(activity))
     with pytest.raises(Refusal) as refusal:
-        authorizer.authorize(credential, uuid.uuid4())
+        authorizer.authorize(SESSION, credential, uuid.uuid4())
     assert refusal.value.code == INVALID_CREDENTIAL
     assert identity.calls == [] and activity.calls == []
 
@@ -192,7 +229,7 @@ def test_authorizer_returns_the_identified_participant():
     participant_id = identity.issue(CREDENTIAL)
     authorizer = ActivityAuthorizer(ParticipantsGateway(identity), RuntimeGateway(activity))
     activity_id = uuid.uuid4()
-    auth = authorizer.authorize(CREDENTIAL, activity_id)
+    auth = authorizer.authorize(SESSION, CREDENTIAL, activity_id)
     assert (auth.participant_id, auth.activity_id) == (participant_id, activity_id)
 
 
@@ -203,7 +240,7 @@ def test_authorizer_reports_technical_failures_apart_from_refusals(failing):
     (identity if failing == "identity" else activity).error = RuntimeError("synthetic")
     authorizer = ActivityAuthorizer(ParticipantsGateway(identity), RuntimeGateway(activity))
     with pytest.raises(TechnicalFailure) as failure:
-        authorizer.authorize(CREDENTIAL, uuid.uuid4())
+        authorizer.authorize(SESSION, CREDENTIAL, uuid.uuid4())
     assert failure.value.reason == (
         "identification_failed" if failing == "identity" else "context_failed"
     )

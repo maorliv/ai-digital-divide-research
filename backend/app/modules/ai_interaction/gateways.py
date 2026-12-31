@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.orm import Session
+
 from app.modules.ai_interaction.errors import (
     CHAT_UNAVAILABLE,
     INVALID_CREDENTIAL,
@@ -53,14 +55,16 @@ class ParticipantsGateway:
 
 
 class RuntimeGateway:
-    def __init__(self, context_fn: Callable[[UUID, UUID], Any] | None = None) -> None:
+    def __init__(self, context_fn: Callable[[Session, UUID, UUID], Any] | None = None) -> None:
         self._context = context_fn or _default(
             "app.modules.runtime.service", "get_activity_context"
         )
 
-    def get_context(self, participant_id: UUID, activity_id: UUID) -> ActivityContext:
+    def get_context(self, db: Session, participant_id: UUID, activity_id: UUID) -> ActivityContext:
+        """`db` is the request's session, passed first as provider reads require (shared
+        conventions, decision 9). The provider never commits, rolls back or closes it."""
         try:
-            result = self._context(participant_id, activity_id)
+            result = self._context(db, participant_id, activity_id)
             return ActivityContext(
                 ai_access_allowed=bool(result.ai_access_allowed),
                 activity_active=bool(result.activity_active),

@@ -93,6 +93,7 @@ export function ParticipantRuntimePage() {
       <ActivityPage
         key={activity.activity_id}
         activity={activity}
+        activityState={session.activity_state ?? null}
         onConfirmed={() => {
           leave(activity.activity_id, { text: submissionSavedMessage, severity: 'success' });
           runtime.confirmSubmission();

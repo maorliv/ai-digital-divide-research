@@ -11,11 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
 from app.core.ids import EntityId, new_id
+from app.modules.runtime.errors import ActivityNotFound, NotAssigned
 from app.modules.runtime.gateways import (
     ExecutionPath,
     ExperimentsGateway,
     LockedAssignment,
     NoAssignment,
+    ParticipantNotFound,
     ParticipantsGateway,
 )
 from app.modules.runtime.idempotency import (
@@ -31,6 +33,7 @@ from app.modules.runtime.models import (
     SubmissionInterruption,
 )
 from app.modules.runtime.schemas import (
+    ActivityContext,
     ActivityPayload,
     EntryResponse,
     Measurement,
@@ -702,9 +705,73 @@ def get_progress(
     )
 
 
+def get_activity_context(
+    db: Session,
+    participant_id: EntityId,
+    activity_id: EntityId,
+    participants: ParticipantsGateway | None = None,
+    experiments: ExperimentsGateway | None = None,
+) -> ActivityContext:
+    """Assigned AI access and activity state for `ai_interaction` (`runtime-activity-context.md`),
+    Full V1 only and read-only (9.1 to 9.10).
+
+    Both values come from committed state at the time of this read, which is the authorization
+    decision point (XD-8). Columns are selected rather than ORM objects, so a row the caller's
+    session loaded earlier cannot hide a commit. With no participation row the locked assignment
+    and path decide, and nothing is created. Failures other than the named outcomes propagate.
+    """
+    participation_id = db.scalar(
+        select(Participation.id).where(Participation.participant_id == participant_id)
+    )
+    if participation_id is None:
+        return _context_before_rows(db, participant_id, activity_id, participants, experiments)
+    stored = db.execute(
+        select(ActivityProgress.ai_access_allowed, ActivityProgress.state).where(
+            ActivityProgress.participation_id == participation_id,
+            ActivityProgress.activity_id == activity_id,
+        )
+    ).one_or_none()
+    if stored is None:
+        raise ActivityNotFound
+    return ActivityContext(
+        ai_access_allowed=stored.ai_access_allowed, activity_active=stored.state == "in_progress"
+    )
+
+
+def _context_before_rows(
+    db: Session,
+    participant_id: EntityId,
+    activity_id: EntityId,
+    participants: ParticipantsGateway | None,
+    experiments: ExperimentsGateway | None,
+) -> ActivityContext:
+    # The rows exist only after the first start loaded the path, so a missing row is not by
+    # itself a missing lock (9.6, 9.7).
+    gateway = participants if participants is not None else _participants_provider()
+    try:
+        assignment = gateway.get_assignment(db, participant_id)
+    except (NoAssignment, ParticipantNotFound):
+        raise NotAssigned from None
+    if not assignment.locked:
+        raise NotAssigned
+    definitions = experiments if experiments is not None else _experiments_provider()
+    path = definitions.get_execution_path(
+        db, assignment.assigned_path_id, assignment.definition_ref
+    )
+    entry = next((a for a in path.activities if a.activity_id == activity_id), None)
+    if entry is None:
+        raise ActivityNotFound
+    # Not started yet, so never active.
+    return ActivityContext(ai_access_allowed=entry.ai_access_allowed, activity_active=False)
+
+
 def _participants_provider() -> ParticipantsGateway:
     # Resolved at call time, like the router's dependency, because `router` imports this module.
     return importlib.import_module("app.modules.participants.service")  # type: ignore[return-value]
+
+
+def _experiments_provider() -> ExperimentsGateway:
+    return importlib.import_module("app.modules.experiments.service")  # type: ignore[return-value]
 
 
 def _progress_activity(participation: Participation, row: ActivityProgress) -> ProgressActivity:

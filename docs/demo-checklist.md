@@ -196,6 +196,22 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
 
+## Spec 03, Runtime: chat hosting and layout parity (Batch 10)
+
+Same status values as above. `ChatHost` mounts a stub `ChatPanel` that draws the mock label and makes no request. The real component replaces it at the joint checkpoint Spec 04, Batch 7. Vitest covers the availability rule, the unmount after confirmation, the independence of the editor from chat requests and the layout parity under jsdom only.
+
+Layout parity finding (Task 10.3, 2026-12-31): the chat region is appended to the activity column after the submit button. Apart from that region, the heading, the task text, the source materials, the answer field and the submit button keep the same order, text and controls in every condition, and the region does not narrow the content or the editor. The remaining differences are the chat region itself, which Requirements 4.4 and 10.3 approve, and the longer page below the submit button. No research reader has reviewed this placement yet, so no research decision is claimed. If the review finds a condition difference, a layout change that removes it is a Batch 10 change, and one that needs a research decision is reported as a gap.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Side-by-side review of both conditions | With `release_scope` `full`, open an activity with AI access and one without it in two windows. Apart from the chat region below the submit button, the content, the editor and the controls look the same. | Not verified |
+| Research reader review of the chat region | A research reader decides whether the chat region's position or the longer page counts as a condition difference. Record the decision here. | Not verified |
+| One mock label in an eligible activity | In an activity with AI access, exactly one mock label is shown. No label and no chat element appear in Minimum V1 or in an activity without AI access. | Not verified |
+| Chat removed after the confirmation | After the confirmation the chat region disappears, and the browser's network log shows no further chat request from the view. | Not verified |
+| Keyboard and focus in the host region | The host region keeps the right-to-left layout, and the editor and submit button remain reachable by keyboard with a visible focus indicator while the chat is mounted. | Not verified |
+
+No accessibility compliance is claimed.
+
 ## Spec 02, Participants: creation dialog and the request lifecycle (Batch 7)
 
 Same status values as above, plus `Verified (manual)` for a check that was run by hand. The Vitest tests use a mocked API module and a fake `sessionStorage` under jsdom. The developer waived an automated Vitest run against the real backend for this batch. Instead, on 2026-12-28 at commit `31de8dd`, Claude ran the replay cases in Chrome against the real backend and PostgreSQL. All four passed:

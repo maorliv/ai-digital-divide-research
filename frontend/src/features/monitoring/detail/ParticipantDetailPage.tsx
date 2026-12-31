@@ -17,6 +17,7 @@ import {
   participantNotFoundText,
 } from '../messages.detail.he.ts';
 import { ParticipantDetail } from './ParticipantDetail.tsx';
+import { ParticipantHistory } from './ParticipantHistory.tsx';
 
 function BackLink() {
   // One route segment up is the list. The list keeps its retained data and is not read again.
@@ -82,13 +83,23 @@ function DetailView({
     );
   } else {
     content = (
-      <ParticipantDetail
-        detail={load.data.detail}
-        earlier={load.data.earlier}
-        stale={load.stale}
-        refreshing={refreshing}
-        onRefresh={refresh}
-      />
+      <Stack spacing={3}>
+        <ParticipantDetail
+          detail={load.data.detail}
+          earlier={load.data.earlier}
+          stale={load.stale}
+          refreshing={refreshing}
+          onRefresh={refresh}
+        />
+        {/* The history load starts only after the detail returned the full scope (FT-7). */}
+        {load.data.detail.release_scope === 'full' ? (
+          <ParticipantHistory
+            experimentId={experimentId}
+            participantId={participantId}
+            occurrences={load.data.detail.occurrences ?? []}
+          />
+        ) : null}
+      </Stack>
     );
   }
   return (

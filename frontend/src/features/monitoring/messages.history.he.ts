@@ -11,6 +11,7 @@ export const sequenceLabel = 'מספר סידורי';
 export const createdAtLabel = 'זמן רישום';
 export const recordedMessagesLabel = 'הודעות מתועדות';
 export const messagesRegionLabel = 'תוכן הודעה מתועדת';
+export const noOccurrencesText = 'לא נמצאו למשתתף זה פעילויות מתוכננות או מתועדות.';
 export const showMoreLabel = 'הצג עוד';
 export const unmatchedMessagesHeading = 'הודעות שלא הותאמו להיסטוריה';
 export const unmatchedMessagesNote = 'מוצגים פרטי רישום בלבד, ללא תוכן.';

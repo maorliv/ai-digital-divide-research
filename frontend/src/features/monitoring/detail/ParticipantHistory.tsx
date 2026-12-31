@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   HistoryMessage,
   Occurrence,
@@ -12,7 +12,7 @@ import type {
 } from '../api/monitoringApi.ts';
 import { useParticipantHistory } from '../hooks/useParticipantHistory.ts';
 import { MessageText } from '../MessageText.tsx';
-import { retryLabel, readAtText } from '../messages.he.ts';
+import { readAtText, retryLabel, type CatalogClass } from '../messages.he.ts';
 import { activityTitle, permissionLabel, permissionValues } from '../messages.detail.he.ts';
 import {
   createdAtLabel,
@@ -20,6 +20,7 @@ import {
   historyLoadingText,
   messageCountText,
   messagesRegionLabel,
+  noOccurrencesText,
   recordedMessagesLabel,
   senderLabels,
   sequenceLabel,
@@ -33,6 +34,41 @@ import { PlainText } from './PlainText.tsx';
 
 /** Turns beyond the first block render on request, so a long conversation does not block the page. */
 export const MESSAGE_BLOCK = 20;
+
+/** A message about a read that did not succeed, always with a way to read again. */
+function RetryNotice({
+  messageClass,
+  onRetry,
+}: {
+  messageClass: CatalogClass;
+  onRetry: () => void;
+}) {
+  return (
+    <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+      <MessageText messageClass={messageClass} />
+      <Button variant="outlined" onClick={onRetry}>
+        {retryLabel}
+      </Button>
+    </Stack>
+  );
+}
+
+/**
+ * A failed source that no occurrence of the response states by itself: with no occurrence the
+ * list is empty, and without the plan or progress it can be partial.
+ */
+function readProblem(history: ParticipantHistoryData): CatalogClass | null {
+  const failed = new Set(
+    history.sources.filter((s) => s.status === 'unavailable').map((s) => s.source),
+  );
+  const empty = !history.occurrences?.length;
+  if (empty && failed.has('interactions')) {
+    return 'MC-2';
+  }
+  return failed.has('plan') || failed.has('progress') || (empty && failed.size > 0)
+    ? 'MC-13'
+    : null;
+}
 
 function MessageView({
   message,
@@ -122,12 +158,10 @@ function OccurrenceHistoryView({
       {group.message_class === 'MC-21' ? (
         <OccurrenceMessages group={group} qualifier={qualifier} />
       ) : group.message_class === 'MC-2' ? (
-        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-          <MessageText messageClass="MC-2" />
-          <Button variant="outlined" onClick={onRetry}>
-            {retryLabel}
-          </Button>
-        </Stack>
+        <RetryNotice messageClass="MC-2" onRetry={onRetry} />
+      ) : group.reason === 'link_check_unavailable' ? (
+        // The conversation was withheld because a read failed, so reading again can help.
+        <RetryNotice messageClass="MC-4" onRetry={onRetry} />
       ) : (
         <MessageText messageClass={group.message_class} />
       )}
@@ -147,17 +181,15 @@ function HistoryBody({
   const qualifier = formatReadTime(history.snapshot.read_marker);
   const planned = new Map(occurrences.map((occurrence) => [occurrence.activity_id, occurrence]));
   if (!history.participant_verified || history.occurrences === null || !history.occurrences) {
-    return (
-      <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-        <MessageText messageClass="MC-4" />
-        <Button variant="outlined" onClick={onRetry}>
-          {retryLabel}
-        </Button>
-      </Stack>
-    );
+    return <RetryNotice messageClass="MC-4" onRetry={onRetry} />;
   }
+  const problem = readProblem(history);
   return (
     <Stack spacing={3}>
+      {problem ? <RetryNotice messageClass={problem} onRetry={onRetry} /> : null}
+      {!problem && history.occurrences.length === 0 ? (
+        <Typography>{noOccurrencesText}</Typography>
+      ) : null}
       {history.occurrences.map((group) => (
         <OccurrenceHistoryView
           key={group.activity_id}
@@ -199,12 +231,22 @@ export function ParticipantHistory({
   experimentId,
   participantId,
   occurrences,
+  refreshCount,
 }: {
   experimentId: string;
   participantId: string;
   occurrences: readonly Occurrence[];
+  /** Presses of the page's refresh control. Each one reads the history again as well. */
+  refreshCount: number;
 }) {
   const { load, refresh } = useParticipantHistory(experimentId, participantId);
+  const seenRefresh = useRef(refreshCount);
+  useEffect(() => {
+    if (seenRefresh.current !== refreshCount) {
+      seenRefresh.current = refreshCount;
+      refresh();
+    }
+  }, [refreshCount, refresh]);
   let body;
   if (load.kind === 'loading') {
     body = (
@@ -215,18 +257,23 @@ export function ParticipantHistory({
     );
   } else if (load.kind === 'error') {
     body = (
-      <Stack spacing={1} sx={{ alignItems: 'flex-start' }} data-history-failed>
-        <MessageText messageClass="MC-2" />
-        <Button variant="outlined" onClick={refresh}>
-          {retryLabel}
-        </Button>
-      </Stack>
+      <div data-history-failed>
+        <RetryNotice messageClass="MC-2" onRetry={refresh} />
+      </div>
     );
   } else {
     body = (
       <Stack spacing={2}>
         {load.stale ? (
-          <Alert severity="warning">
+          <Alert
+            severity="warning"
+            data-history-stale
+            action={
+              <Button color="inherit" size="small" onClick={refresh}>
+                {retryLabel}
+              </Button>
+            }
+          >
             <MessageText
               messageClass="MC-6"
               time={formatReadTime(load.data.snapshot.read_marker)}

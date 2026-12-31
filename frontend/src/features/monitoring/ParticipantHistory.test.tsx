@@ -301,6 +301,96 @@ describe('Participant history presentation (FT-7, FT-8)', () => {
     await waitFor(() => expect(vi.mocked(api.readParticipantHistory)).toHaveBeenCalledTimes(2));
   });
 
+  it('reads the history again with the page refresh and shows the new messages', async () => {
+    mockLoads('full');
+    renderDetail();
+    const section = await historySection();
+    await waitFor(() =>
+      expect(section.querySelectorAll('[data-message-class="MC-3"]')).toHaveLength(2),
+    );
+    mockLoads(
+      'full',
+      history({
+        occurrences: [
+          group('a1', 1, {
+            message_class: 'MC-21',
+            message_count: 1,
+            messages: [message(1, 'participant', 'חדש')],
+          }),
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'רענון' }));
+    await waitFor(() => expect(section.querySelector('[data-sequence="1"]')).not.toBeNull());
+    expect(vi.mocked(api.readParticipantHistory)).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the earlier history marked stale, with a retry, after a failed refresh', async () => {
+    mockLoads('full');
+    renderDetail();
+    const section = await historySection();
+    await waitFor(() => expect(section.querySelector('[data-activity-id="a1"]')).not.toBeNull());
+    mockLoads('full', new Error('down'));
+    fireEvent.click(screen.getByRole('button', { name: 'רענון' }));
+    await waitFor(() => expect(section.querySelector('[data-history-stale]')).not.toBeNull());
+    expect(section.querySelector('[data-activity-id="a1"]')).not.toBeNull();
+    mockLoads('full');
+    fireEvent.click(within(section).getByRole('button', { name: 'נסו שוב' }));
+    await waitFor(() => expect(section.querySelector('[data-history-stale]')).toBeNull());
+  });
+
+  it.each([
+    ['the messages', ['interactions'], [], 'MC-2'],
+    ['the plan and progress', ['plan', 'progress'], [], 'MC-13'],
+    ['the link check', ['submissions'], [], 'MC-13'],
+    ['the plan, with a started occurrence', ['plan'], [group('a1', 1)], 'MC-13'],
+  ])('states a failed read of %s with a retry', async (_, failed, occurrences, expected) => {
+    mockLoads(
+      'full',
+      history({
+        occurrences,
+        sources: failed.map((source) => ({ source, status: 'unavailable' })),
+      }),
+    );
+    renderDetail();
+    const section = await historySection();
+    await waitFor(() =>
+      expect(section.querySelector(`[data-message-class="${expected}"]`)).not.toBeNull(),
+    );
+    expect(section.textContent).not.toContain('לא נמצאו למשתתף זה פעילויות');
+    fireEvent.click(within(section).getByRole('button', { name: 'נסו שוב' }));
+    await waitFor(() => expect(vi.mocked(api.readParticipantHistory)).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers a retry only for a conversation withheld because a read failed', async () => {
+    const withheld = { verification: 'not_verifiable', message_class: 'MC-4', message_count: null };
+    mockLoads(
+      'full',
+      history({
+        occurrences: [
+          group('a1', 1, { ...withheld, reason: 'link_check_unavailable' }),
+          group('a2', 2, { ...withheld, reason: 'ambiguous_confirmations' }),
+        ],
+      }),
+    );
+    renderDetail();
+    const section = await historySection();
+    await waitFor(() => expect(section.querySelector('[data-activity-id="a2"]')).not.toBeNull());
+    const retries = (id: string) =>
+      within(section.querySelector(`[data-activity-id="${id}"]`) as HTMLElement).queryAllByRole(
+        'button',
+        { name: 'נסו שוב' },
+      );
+    expect(retries('a1')).toHaveLength(1);
+    expect(retries('a2')).toHaveLength(0);
+  });
+
+  it('states that a participant without activities has none, with no claim about chat', async () => {
+    mockLoads('full', history({ occurrences: [] }));
+    renderDetail();
+    expect(await screen.findByText(/לא נמצאו למשתתף זה פעילויות/)).toBeTruthy();
+  });
+
   it('lists an unmatched message apart as metadata only', async () => {
     mockLoads(
       'full',

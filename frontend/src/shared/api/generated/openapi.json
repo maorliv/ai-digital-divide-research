@@ -1157,6 +1157,76 @@
           }
         }
       }
+    },
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/participants/{participant_id}/history": {
+      "get": {
+        "tags": [
+          "researcher"
+        ],
+        "summary": "Get Participant History",
+        "operationId": "get_participant_history_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__history_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          },
+          {
+            "name": "participant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Participant Id"
+            }
+          },
+          {
+            "name": "request_generation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Generation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1907,6 +1977,194 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HistoryMessageDto": {
+        "properties": {
+          "interaction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interaction Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "sender": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "assistant"
+            ],
+            "title": "Sender"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "unanswered": {
+            "type": "boolean",
+            "title": "Unanswered",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "interaction_id",
+          "sequence",
+          "sender",
+          "content",
+          "created_at"
+        ],
+        "title": "HistoryMessageDto",
+        "description": "One recorded message, exactly as persisted. Never stated as received, shown or read."
+      },
+      "HistoryOut": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "participant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participant Id"
+          },
+          "release_scope": {
+            "type": "string",
+            "enum": [
+              "minimum",
+              "full"
+            ],
+            "title": "Release Scope"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotDto"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/HistorySourceStatus"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "participant_verified": {
+            "type": "boolean",
+            "title": "Participant Verified"
+          },
+          "occurrences": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OccurrenceHistoryDto"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrences"
+          },
+          "unmatched_messages": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedMessageDto"
+            },
+            "type": "array",
+            "title": "Unmatched Messages",
+            "default": []
+          },
+          "integrity_warning": {
+            "type": "boolean",
+            "title": "Integrity Warning",
+            "default": false
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageDto"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "participant_id",
+          "release_scope",
+          "snapshot",
+          "sources",
+          "participant_verified"
+        ],
+        "title": "HistoryOut"
+      },
+      "HistorySourceStatus": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "roster",
+              "plan",
+              "progress",
+              "submissions",
+              "interactions"
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "read_marker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Marker"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "provider_error",
+                  "not_supported",
+                  "not_recognized",
+                  "snapshot_aborted",
+                  "partial",
+                  "no_reference",
+                  "ambiguous_reference"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "status"
+        ],
+        "title": "HistorySourceStatus"
+      },
       "InputStatus": {
         "properties": {
           "status": {
@@ -2011,6 +2269,10 @@
           "message_class": {
             "type": "string",
             "enum": [
+              "MC-1",
+              "MC-2",
+              "MC-3",
+              "MC-4",
               "MC-5",
               "MC-7",
               "MC-8",
@@ -2021,6 +2283,7 @@
               "MC-13",
               "MC-18",
               "MC-19",
+              "MC-21",
               "MC-22",
               "MC-23",
               "MC-24"
@@ -2328,6 +2591,112 @@
           "inputs"
         ],
         "title": "OccurrenceDto"
+      },
+      "OccurrenceHistoryDto": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "not_verifiable"
+            ],
+            "title": "Verification"
+          },
+          "read_status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "not_read"
+            ],
+            "title": "Read Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "guarantees_absent",
+                  "link_check_unavailable",
+                  "ambiguous_confirmations",
+                  "tainted_read",
+                  "not_decidable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "message_class": {
+            "type": "string",
+            "enum": [
+              "MC-1",
+              "MC-2",
+              "MC-3",
+              "MC-4",
+              "MC-5",
+              "MC-7",
+              "MC-8",
+              "MC-9",
+              "MC-10",
+              "MC-11",
+              "MC-12",
+              "MC-13",
+              "MC-18",
+              "MC-19",
+              "MC-21",
+              "MC-22",
+              "MC-23",
+              "MC-24"
+            ],
+            "title": "Message Class"
+          },
+          "message_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Count"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryMessageDto"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "verification",
+          "read_status",
+          "message_class"
+        ],
+        "title": "OccurrenceHistoryDto"
       },
       "OverviewOut": {
         "properties": {
@@ -3360,6 +3729,10 @@
               {
                 "type": "string",
                 "enum": [
+                  "MC-1",
+                  "MC-2",
+                  "MC-3",
+                  "MC-4",
                   "MC-5",
                   "MC-7",
                   "MC-8",
@@ -3370,6 +3743,7 @@
                   "MC-13",
                   "MC-18",
                   "MC-19",
+                  "MC-21",
                   "MC-22",
                   "MC-23",
                   "MC-24"
@@ -3763,6 +4137,35 @@
         "additionalProperties": false,
         "type": "object",
         "title": "UnassignRequest"
+      },
+      "UnmatchedMessageDto": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "sender": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "assistant"
+            ],
+            "title": "Sender"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence",
+          "sender",
+          "created_at"
+        ],
+        "title": "UnmatchedMessageDto",
+        "description": "A message that matches no verified occurrence of the participant: metadata only, with no\ncontent and no activity identifier."
       },
       "UnmatchedRecordDto": {
         "properties": {

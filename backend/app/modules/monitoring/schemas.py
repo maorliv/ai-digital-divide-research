@@ -270,3 +270,73 @@ class ParticipantDetailOut(BaseModel):
     submitted_without_plan: list[RecordedSubmissionDto] = []
     coverage: CoverageDto
     messages: list[MessageDto] = []
+
+
+# ---- Full V1 conversation history (L3) ----
+
+HistorySourceName = Literal["roster", "plan", "progress", "submissions", "interactions"]
+HistoryReason = Literal[
+    "guarantees_absent",
+    "link_check_unavailable",
+    "ambiguous_confirmations",
+    "tainted_read",
+    "not_decidable",
+]
+
+
+class HistorySourceStatus(BaseModel):
+    source: HistorySourceName
+    status: InputState
+    read_marker: datetime | None = None
+    cause: FailureCauseName | None = None
+
+
+class HistoryMessageDto(BaseModel):
+    """One recorded message, exactly as persisted. Never stated as received, shown or read."""
+
+    interaction_id: EntityId
+    sequence: int
+    sender: Literal["participant", "assistant"]
+    content: str
+    created_at: datetime
+    # True only under the pairing guarantee, for a participant message with no recorded assistant
+    # message directly after it. It states a missing record, never a failure or a receipt (16.12).
+    unanswered: bool = False
+
+
+class UnmatchedMessageDto(BaseModel):
+    """A message that matches no verified occurrence of the participant: metadata only, with no
+    content and no activity identifier."""
+
+    sequence: int
+    sender: Literal["participant", "assistant"]
+    created_at: datetime
+
+
+class OccurrenceHistoryDto(BaseModel):
+    activity_id: EntityId
+    position: int | None = None
+    verification: Literal["verified", "not_verifiable"]
+    # `not_read` only when the history is withheld before the records are read.
+    read_status: Literal["succeeded", "failed", "not_read"]
+    reason: HistoryReason | None = None
+    # MC-21 messages present, MC-3 verified empty, MC-2 failed read, MC-4 cannot be verified.
+    message_class: MessageClass
+    # Only for a verified group that was read successfully and is not tainted.
+    message_count: int | None = None
+    messages: list[HistoryMessageDto] = []
+
+
+class HistoryOut(BaseModel):
+    experiment_id: EntityId
+    participant_id: EntityId
+    release_scope: Literal["minimum", "full"]
+    snapshot: SnapshotDto
+    sources: list[HistorySourceStatus]
+    # False when the roster could not establish membership: then nothing is verified or shown.
+    participant_verified: bool
+    # None when the participant could not be verified, so no occurrence is known.
+    occurrences: list[OccurrenceHistoryDto] | None = None
+    unmatched_messages: list[UnmatchedMessageDto] = []
+    integrity_warning: bool = False
+    messages: list[MessageDto] = []

@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   detailErrorMessage,
@@ -17,6 +17,7 @@ import {
   participantNotFoundText,
 } from '../messages.detail.he.ts';
 import { ParticipantDetail } from './ParticipantDetail.tsx';
+import { ParticipantHistory } from './ParticipantHistory.tsx';
 
 function BackLink() {
   // One route segment up is the list. The list keeps its retained data and is not read again.
@@ -35,6 +36,7 @@ function DetailView({
   participantId: string;
 }) {
   const { load, refreshing, refresh } = useParticipantDetail(experimentId, participantId);
+  const [refreshCount, setRefreshCount] = useState(0);
   // The retry button disappears when the loading state replaces the error, so focus moves here.
   const regionRef = useRef<HTMLDivElement>(null);
   const notFound = load.kind === 'error' && isParticipantNotFound(load.error);
@@ -82,13 +84,27 @@ function DetailView({
     );
   } else {
     content = (
-      <ParticipantDetail
-        detail={load.data.detail}
-        earlier={load.data.earlier}
-        stale={load.stale}
-        refreshing={refreshing}
-        onRefresh={refresh}
-      />
+      <Stack spacing={3}>
+        <ParticipantDetail
+          detail={load.data.detail}
+          earlier={load.data.earlier}
+          stale={load.stale}
+          refreshing={refreshing}
+          onRefresh={() => {
+            refresh();
+            setRefreshCount((count) => count + 1);
+          }}
+        />
+        {/* The history load starts only after the detail returned the full scope (FT-7). */}
+        {load.data.detail.release_scope === 'full' ? (
+          <ParticipantHistory
+            experimentId={experimentId}
+            participantId={participantId}
+            occurrences={load.data.detail.occurrences ?? []}
+            refreshCount={refreshCount}
+          />
+        ) : null}
+      </Stack>
     );
   }
   return (

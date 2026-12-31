@@ -17,6 +17,9 @@ export type SubmissionOut = Schemas['SubmissionOutDto'];
 export type ExperiencedConfig = Schemas['ExperiencedConfigDto'];
 export type PlannedConfig = Schemas['PlannedConfigDto'];
 export type Label = Schemas['LabelDto'];
+export type ParticipantHistory = Schemas['HistoryOut'];
+export type OccurrenceHistory = Schemas['OccurrenceHistoryDto'];
+export type HistoryMessage = Schemas['HistoryMessageDto'];
 
 registerErrorMessages({
   experiment_not_found: 'לא ניתן לאמת שהניסוי קיים.',
@@ -52,6 +55,23 @@ export function readParticipantDetail(
   return apiRequest(
     'GET',
     `/researcher/experiments/${experimentId}/monitoring/participants/${participantId}`,
+    { query: { request_generation: requestGeneration }, signal },
+  );
+}
+
+/**
+ * Reads the recorded conversation history of one participant. The server registers the route only
+ * in Full V1, so the caller asks only after the detail returned the full scope.
+ */
+export function readParticipantHistory(
+  experimentId: string,
+  participantId: string,
+  signal?: AbortSignal,
+  requestGeneration?: number,
+): Promise<ParticipantHistory> {
+  return apiRequest(
+    'GET',
+    `/researcher/experiments/${experimentId}/monitoring/participants/${participantId}/history`,
     { query: { request_generation: requestGeneration }, signal },
   );
 }

@@ -61,8 +61,8 @@ export function ChatPanel({ activityId }: { activityId: string }) {
   const sendScope = useRef<AbortController | null>(null);
   const labelId = useId();
 
-  // A send belongs to the activity it was made for. Changing the activity or unmounting aborts
-  // it, and the response of an aborted send is never applied (14.14).
+  // A send belongs to the activity it was made for. Changing the activity, unmounting or a
+  // refusal aborts it, and the response of an aborted send is never applied (14.14, 14.15).
   useEffect(() => {
     const scope = new AbortController();
     sendScope.current = scope;
@@ -78,9 +78,13 @@ export function ChatPanel({ activityId }: { activityId: string }) {
         }
       },
       (error: unknown) => {
-        if (!controller.signal.aborted) {
-          dispatch({ type: isRefusal(error) ? 'refused' : 'history_failed', activityId });
+        if (controller.signal.aborted) {
+          return;
         }
+        if (isRefusal(error)) {
+          sendScope.current?.abort();
+        }
+        dispatch({ type: isRefusal(error) ? 'refused' : 'history_failed', activityId });
       },
     );
     return () => controller.abort();
@@ -114,9 +118,14 @@ export function ChatPanel({ activityId }: { activityId: string }) {
         }
       },
       (error: unknown) => {
-        if (!scope.signal.aborted) {
-          dispatch(sendErrorAction(activityId, error));
+        if (scope.signal.aborted) {
+          return;
         }
+        // After a refusal nothing of this activity is applied any more (14.15).
+        if (isRefusal(error)) {
+          scope.abort();
+        }
+        dispatch(sendErrorAction(activityId, error));
       },
     );
   }

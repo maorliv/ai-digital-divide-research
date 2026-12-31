@@ -63,6 +63,29 @@ describe('chatReducer (F-1)', () => {
     expect(state.status).toBe('ready');
   });
 
+  it('after a refusal ignores every late response and never re-enables the composer (F-2)', () => {
+    let state = chatReducer(initialChatState(ACTIVITY), {
+      type: 'history_loaded',
+      activityId: ACTIVITY,
+      messages: [m1, m2],
+    });
+    state = chatReducer(state, { type: 'draft_changed', activityId: ACTIVITY, text: 'טיוטה' });
+    state = chatReducer(state, { type: 'send_started', activityId: ACTIVITY, requestKey: 'k1' });
+    state = chatReducer(state, { type: 'refused', activityId: ACTIVITY });
+    const refused = state;
+    expect(refused).toMatchObject({ status: 'unavailable', messages: {}, draft: '' });
+
+    state = chatReducer(state, {
+      type: 'turn_received',
+      activityId: ACTIVITY,
+      turn: { participant_message: m3, assistant_message: m4 },
+    });
+    state = chatReducer(state, { type: 'history_loaded', activityId: ACTIVITY, messages: [m1] });
+    state = chatReducer(state, { type: 'send_failed', activityId: ACTIVITY });
+    state = chatReducer(state, { type: 'draft_changed', activityId: ACTIVITY, text: 'x' });
+    expect(state).toBe(refused);
+  });
+
   it('keeps the conversation of one activity only', () => {
     let state = chatReducer(initialChatState(ACTIVITY), {
       type: 'history_loaded',

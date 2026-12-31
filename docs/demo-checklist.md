@@ -63,13 +63,19 @@ The first assignment freezes an experiment, and the seeded experiment is already
 
 ### Full V1 additions (Batch 11, after Batches 9 and 10)
 
-| Step | What to look at | Status |
+On 2026-12-31 Claude ran these steps in Chrome with a script, not a person, on commit `c2593fc` against the real backend with `release_scope` set to `full` and a scratch database seeded with `--profile full`. They are newer than the rows of the Batch 10 section below where both cover the same check.
+
+| Step | What was done | Status |
 | --- | --- | --- |
-| Create a `mobile_plan` task with two variants and use them in both paths | In a fresh, not yet frozen experiment add a task of type `mobile_plan` with two complete variants. Put one variant in each of the two paths and save. The paths save, the validation report shows no issue for them, and the header counts show both paths as assignable. | Not run in the `S01-B11.full` run of 2026-12-31. The parts are verified separately in the Batch 10 section (form, use of a complete variant in a path, header counts). The two-path flow as one run has not been done |
+| Seeded Full experiment | "ניסוי דמה - פרופיל מלא" opened read-only with one `plain_text` and one `mobile_plan` task. All four variants were complete, both paths held four activities with no issue, and the header read that two of two paths are assignable. | Verified (manual) |
+| Create a `mobile_plan` task with two variants and use them in both paths | In a fresh experiment one `mobile_plan` task got two variants, one for each path. While the second variant was incomplete, its path reported the incomplete content and the header read one of two. After it was completed, neither path had an issue and the header read two of two. | Verified (manual) |
+| Visible focus in the variant form | Tab moved through 24 controls of the form and each showed a focus indicator. | Verified (manual) |
+| Enlarged text | At a root text size of 200 percent the page did not scroll sideways, no label overlapped a value and nothing was cut off. | Verified (manual). The browser zoom itself was not changed |
+| Stopped backend | With the backend stopped, a save showed an error and kept the typed text. After a restart the same text was saved. | Verified (manual) |
 
 The automated checks over the `mobile_plan` code were run on 2026-12-31 at 4b8dfbd: Ruff check and format, the Alembic single-head check, `uv run pytest` (1574 passed), ESLint, Prettier, `tsc --noEmit`, Vitest (332 passed) and `npm run gen:api` (no drift in the working tree).
 
-Known gaps added by the Full V1 work: the unrun items of the Batch 10 section (screen reader, contrast, browser zoom, participant-view copy, stopped backend) stay open.
+Known gaps added by the Full V1 work: a screen reader, contrast of the focus indicator and copying in the participant view were not run. The last one waits for `S03-B09`.
 
 ## Spec 01, Experiments: mobile-plan form and Full V1 refinements (Batch 10)
 

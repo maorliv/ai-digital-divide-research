@@ -43,7 +43,7 @@ The first assignment freezes an experiment, and the seeded experiment is already
 | Create a `plain_text` task and two variants | Add one task of type `plain_text` and two variants with different text. Both variants are listed under the task. | Verified (manual), 2026-12-29 |
 | Create two paths | Create two paths with rows that use the task and its variants, each row with its AI access value. Both paths save. | Verified (manual), 2026-12-29 |
 | Validation report | Save a path that has issues. The validation report lists each issue with its position, and each issue also appears beside its row. | Verified (manual), 2026-12-29 |
-| Header counts | The header shows how many paths are assignable out of all paths. | Not available yet: the counts are built in `S01-B10` (task 10.3) and are checked in `S01-B11.full` |
+| Header counts | The header shows how many paths are assignable out of all paths. | Verified (manual) in the Batch 10 section below, 2026-12-30. See the Full V1 additions of this section |
 | Fix every reason code | Fix each reported issue in turn. Each reason code disappears after its fix, and finally the report shows no issue. | Verified (manual), 2026-12-29, for no activities, variant not selected, condition not selected and incomplete content. `REFERENCE_INVALID` cannot be produced from the interface |
 | Reorder by keyboard | Move rows up and down with the keyboard only. Focus stays on the moved row's button and the live region announces the new position. | Verified (manual), 2026-12-29 |
 | Assign through Spec 02 | In the roster tab assign a synthetic participant to a path of the fresh experiment. The assignment succeeds. | Verified (manual), 2026-12-29 |
@@ -59,7 +59,17 @@ The first assignment freezes an experiment, and the seeded experiment is already
 - No duplication of an experiment or a path.
 - Assignment adoption depends on Spec 02, and the Runtime presentation of activities depends on Spec 03.
 - The header counts and the unsaved-changes warning were added later, in `S01-B10` (see the Batch 10 section).
-- The `mobile_plan` steps are not part of this section.
+- The `mobile_plan` steps are not part of this section. See the Full V1 additions below.
+
+### Full V1 additions (Batch 11, after Batches 9 and 10)
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| Create a `mobile_plan` task with two variants and use them in both paths | In a fresh, not yet frozen experiment add a task of type `mobile_plan` with two complete variants. Put one variant in each of the two paths and save. The paths save, the validation report shows no issue for them, and the header counts show both paths as assignable. | Not run in the `S01-B11.full` run of 2026-12-31. The parts are verified separately in the Batch 10 section (form, use of a complete variant in a path, header counts). The two-path flow as one run has not been done |
+
+The automated checks over the `mobile_plan` code were run on 2026-12-31 at 4b8dfbd: Ruff check and format, the Alembic single-head check, `uv run pytest` (1574 passed), ESLint, Prettier, `tsc --noEmit`, Vitest (332 passed) and `npm run gen:api` (no drift in the working tree).
+
+Known gaps added by the Full V1 work: the unrun items of the Batch 10 section (screen reader, contrast, browser zoom, participant-view copy, stopped backend) stay open.
 
 ## Spec 01, Experiments: mobile-plan form and Full V1 refinements (Batch 10)
 

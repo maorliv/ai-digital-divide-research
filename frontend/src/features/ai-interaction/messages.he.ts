@@ -9,4 +9,11 @@ export const chatMessages = {
   unavailable: "הצ'אט אינו זמין כרגע.",
   senderParticipant: 'את/ה',
   senderAssistant: 'עוזר מדומה',
+  composerLabel: 'הודעה',
+  send: 'שליחה',
+  sendHint: 'Ctrl+Enter שולח את ההודעה.',
+  pending: 'ממתין לתשובה…',
+  blankContent: 'יש להקליד הודעה לפני השליחה.',
+  tooLong: 'ההודעה ארוכה מדי. אפשר לשלוח עד 10,000 תווים.',
+  sendFailed: 'השליחה נכשלה או שלא ניתן היה לאשר אותה. אפשר לנסות שוב.',
 } as const;

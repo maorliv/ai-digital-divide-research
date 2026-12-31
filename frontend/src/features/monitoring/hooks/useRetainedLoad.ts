@@ -17,20 +17,24 @@ export type Fetcher<T> = (
 /**
  * Reads one context in memory only. The read starts when the key changes and again only on an
  * explicit refresh: nothing refreshes by itself. A refresh while another is running does nothing.
+ * An error for which `isDefinitive` is true also drops the retained value.
  */
 export function useRetainedLoad<T>(
   key: string,
   fetcher: Fetcher<T>,
+  isDefinitive?: (error: unknown) => boolean,
 ): { load: Load<T>; refreshing: boolean; refresh: () => void } {
   const [state, dispatch] = useReducer(retainedReducer<T>, key, initialRetainedState<T>);
   const stateRef = useRef<RetainedState<T>>(state);
   const fetcherRef = useRef(fetcher);
+  const isDefinitiveRef = useRef(isDefinitive);
   const generationRef = useRef(0);
   const inFlightRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   useEffect(() => {
     stateRef.current = state;
     fetcherRef.current = fetcher;
+    isDefinitiveRef.current = isDefinitive;
   });
 
   const run = useCallback(() => {
@@ -55,7 +59,8 @@ export function useRetainedLoad<T>(
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           inFlightRef.current = false;
-          dispatch({ type: 'failure', key, generation, error });
+          const definitive = isDefinitiveRef.current?.(error) ?? false;
+          dispatch({ type: 'failure', key, generation, error, definitive });
         }
       });
   }, [key]);

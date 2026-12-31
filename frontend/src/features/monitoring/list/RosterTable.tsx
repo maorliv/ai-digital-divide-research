@@ -11,6 +11,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import { Link } from 'react-router';
 import { MessageText } from '../MessageText.tsx';
 import {
   columnLabels,
@@ -27,9 +28,9 @@ import type { RosterRowView } from '../model/rosterModel.ts';
 
 /**
  * One row per participant with the four primary fields. Indicators sit beside them, and details,
- * versions, conditions, evidence and times are not list fields. The code is plain text: the
- * detail page is a later node, so no link to it is offered. The list has no search, sort or
- * filter control, and no code is placed in a URL.
+ * versions, conditions, evidence and times are not list fields. The code links to the detail with
+ * the opaque participant id, so no code is placed in a URL. The list has no search, sort or filter
+ * control.
  */
 export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
   return (
@@ -48,7 +49,9 @@ export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
           {rows.map((row) => (
             <TableRow key={row.key}>
               <TableCell component="th" scope="row">
-                <bdi>{row.code}</bdi>
+                <Link to={`participants/${encodeURIComponent(row.key)}`}>
+                  <bdi>{row.code}</bdi>
+                </Link>
               </TableCell>
               <TableCell>{row.path}</TableCell>
               <TableCell>

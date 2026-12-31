@@ -1,4 +1,4 @@
-import type { MonitoringOverview, ParticipationState, RosterRow } from '../api/monitoringApi.ts';
+import type { ParticipationState, RosterRow } from '../api/monitoringApi.ts';
 import { progressReadFailedReason } from '../messages.he.ts';
 
 /** The last state read successfully for one participant, with the time it was read (DG-14). */
@@ -35,7 +35,7 @@ function isConsistentState(row: RosterRow): boolean {
  */
 export function nextEarlierStates(
   previous: ReadonlyMap<string, EarlierState>,
-  overview: MonitoringOverview,
+  response: { snapshot: { read_marker: string } },
   rows: readonly RosterRow[],
 ): Map<string, EarlierState> {
   const next = new Map<string, EarlierState>();
@@ -44,7 +44,7 @@ export function nextEarlierStates(
     if (isConsistentState(row)) {
       next.set(row.participant_id, {
         state: row.state.value,
-        readMarker: row.inputs.progress?.read_marker ?? overview.snapshot.read_marker,
+        readMarker: row.inputs.progress?.read_marker ?? response.snapshot.read_marker,
       });
     } else if (kept) {
       next.set(row.participant_id, kept);

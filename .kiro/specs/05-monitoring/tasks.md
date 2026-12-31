@@ -189,23 +189,23 @@ Final Hebrew wording of every message class is written by the developer and need
     - _Requirements: 15.1, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 21.3_
     - _Design: Accessibility and layout, FT-5, MT-1 to MT-5, MT-9_
 
-- [ ] 6. Batch 6: Participant detail page
+- [x] 6. Batch 6: Participant detail page
   - Deliverable: the participant detail page with every planned occurrence, outputs, timing, permission, outcomes and the honest separate sections, rendered as plain text with no interpretation.
   - Prerequisites: Batch 5 merged. Batch 4 detail load.
   - Verification: Vitest for the time formatting and the output rendering, plus the manual checks named below.
   - Completion: a researcher can open a participant and see what was planned, what was recorded and what is missing, with every value labeled by its source and none invented.
   - Stop point: report and wait for approval.
-  - [ ] 6.1 Build the occurrence list and the detail sections
+  - [x] 6.1 Build the occurrence list and the detail sections
     - Every planned occurrence in plan order including future ones, each with its position, labels, planned and experienced configuration shown separately and not merged, the permission line labeled as assigned access, the occurrence status with a distinct label per state, outcome and technical failure indication on that occurrence, and the Last Successful Update of every source the detail uses. In Minimum V1 each occurrence states that the chat is unavailable in this release, including where permission is true, and the absence of interaction records is never presented as a finding that no AI use occurred. The sections for mismatched records and for submitted occurrences not validated against a plan are separate. The detail changes no record when opened, closed or refreshed, and the experiment-level integrity warning shows no excluded content or count.
     - Tests: with a plan unavailable the submitted occurrences section states that they are not validated against a plan, a Minimum V1 detail makes no history request, and opening or refreshing writes nothing.
     - _Requirements: 2.2, 2.3, 2.7, 2.8, 3.15, 7.3, 7.4, 10.1, 10.2, 10.7_
     - _Design: Detail page, Hebrew message examples_
-  - [ ] 6.2 Build output and timing presentation
+  - [x] 6.2 Build output and timing presentation
     - Confirmed output labeled as a confirmed submission with its identifier and `submitted_at`, partial output with a distinct label stating that it is saved partial output and not a submission, both when both exist, a statement when no output is recorded that differs from an unavailable one, and a statement that content entered in the participant's client that never reached the server is not visible. Output renders as plain text preserving line breaks and whitespace, interprets no markup or script, and shows Hebrew and mixed-direction text legibly. Times show start, end and duration with the Runtime operation each comes from, a measured zero as zero, an absent value with its cause or as a read problem, both values when two operations differ, an invalid negative duration unchanged with an invalid marker, every time with an explicit time zone, and no ticking clock or computed elapsed time for an in-progress occurrence.
     - Tests (FT-4, MT-11): time formatting with zone, preserved fractional digits and a lossless duration. An answer with markup, line breaks and mixed Hebrew and English renders as text.
     - _Requirements: 8.1, 8.2, 8.5, 8.6, 8.7, 8.9, 9.1, 9.3, 9.5, 9.6, 9.7, 9.9, 9.10, 9.11_
     - _Design: Outputs and timing, Detail page, FT-4, MT-11_
-  - [ ] 6.3 Build the direct-link and navigation behavior and the manual checks
+  - [x] 6.3 Build the direct-link and navigation behavior and the manual checks
     - An unknown participant id shows the not-found page, a deep link opens the detail without loading the roster in the background, and returning to the list keeps filter-free state and scroll. Manual: the P104 detail with four occurrences and CV B selectable (MT-2), deep link with an unknown id (MT-8), keyboard-only pass over tabs and rows, 200 percent zoom and a screen-reader reading. Record results and gaps. Previous and next navigation and the state-card filter are not part of this plan.
     - _Requirements: 2.7, 15.4_
     - _Design: Routes, Detail page, MT-2, MT-8, MT-9_

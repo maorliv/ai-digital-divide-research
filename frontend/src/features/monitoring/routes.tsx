@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { ParticipantDetailPage } from './detail/ParticipantDetailPage.tsx';
 import { MonitoringLayout } from './MonitoringLayout.tsx';
 
 /**
@@ -11,6 +12,7 @@ export const monitoringTabRoutes: RouteObject[] = [
   {
     path: 'monitoring',
     element: <MonitoringLayout />,
+    children: [{ path: 'participants/:participantId', element: <ParticipantDetailPage /> }],
     handle: { tab: { label: 'מעקב' } },
   },
 ];

@@ -92,7 +92,7 @@ describe('Monitoring roster page', () => {
     expect(vi.mocked(api.readMonitoringOverview)).toHaveBeenCalledTimes(1);
   });
 
-  it('renders no search, sort or filter control and no link to a detail route', async () => {
+  it('renders no search, sort or filter control and links each code to its detail by id', async () => {
     vi.mocked(api.readMonitoringOverview).mockImplementation(echo(overview(rows)));
     renderTab();
     await screen.findByText('104104');
@@ -105,7 +105,11 @@ describe('Monitoring roster page', () => {
     // The only button is the manual refresh. The cards are not controls.
     expect(screen.queryAllByRole('button').map((button) => button.textContent)).toEqual(['רענון']);
     const links = screen.queryAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(links).toEqual(['/experiments/e1/participants']);
+    expect(links).toEqual([
+      '/experiments/e1/participants',
+      '/experiments/e1/monitoring/participants/id-104',
+      '/experiments/e1/monitoring/participants/id-105',
+    ]);
   });
 
   it('shows an error with a retry and no empty roster when the read fails', async () => {

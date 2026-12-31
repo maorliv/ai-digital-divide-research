@@ -8,9 +8,19 @@ export type RosterRow = Schemas['RosterRowDto'];
 export type UnmatchedRecord = Schemas['UnmatchedRecordDto'];
 export type ParticipationState = Schemas['ParticipationState'];
 export type MessageClass = NonNullable<Schemas['StateDto']['message_class']>;
+export type ParticipantDetail = Schemas['ParticipantDetailOut'];
+export type Occurrence = Schemas['OccurrenceDto'];
+export type Timing = Schemas['TimingDto'];
+export type TimedValue = Timing['values'][number];
+export type RecordedSubmission = Schemas['RecordedSubmissionDto'];
+export type SubmissionOut = Schemas['SubmissionOutDto'];
+export type ExperiencedConfig = Schemas['ExperiencedConfigDto'];
+export type PlannedConfig = Schemas['PlannedConfigDto'];
+export type Label = Schemas['LabelDto'];
 
 registerErrorMessages({
   experiment_not_found: 'לא ניתן לאמת שהניסוי קיים.',
+  participant_not_in_experiment: 'המשתתף לא נמצא בניסוי זה',
 });
 
 /**
@@ -27,4 +37,21 @@ export function readMonitoringOverview(
     query: { request_generation: requestGeneration },
     signal,
   });
+}
+
+/**
+ * Reads one participant of one experiment. The identifier is the opaque route key and never a
+ * participant code. Membership is decided by the server (13).
+ */
+export function readParticipantDetail(
+  experimentId: string,
+  participantId: string,
+  signal?: AbortSignal,
+  requestGeneration?: number,
+): Promise<ParticipantDetail> {
+  return apiRequest(
+    'GET',
+    `/researcher/experiments/${experimentId}/monitoring/participants/${participantId}`,
+    { query: { request_generation: requestGeneration }, signal },
+  );
 }

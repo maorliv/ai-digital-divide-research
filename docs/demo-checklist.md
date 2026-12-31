@@ -104,6 +104,23 @@ Same status values as above. `Verified (manual)` means that on 2026-12-30 Claude
 | State not by color alone | Each state, source status and row indicator has text, and indicators have an icon as well. | Not verified |
 | Contrast | Measure card figures, secondary text, chips and the focus indicator. Target 4.5:1 for text and 3:1 for essential indicators. | Not verified |
 
+## Spec 05, Monitoring: participant detail page (Batch 6)
+
+Same status values as above. `Verified (manual)` means that on 2026-12-30 Claude ran the check in Chrome with a script against the real backend and the seeded experiment, not that a person ran it. Vitest covers the time formatting, the plain-text rendering of an answer, the occurrence list, the not-found page and the return to the list under jsdom only. This section does not claim accessibility compliance.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| P104 detail with four occurrences (MT-2) | Open P104 from its code in the list. The four planned occurrences show in plan order, the one in progress is selected, and a later one can be selected and shows "המדידה טרם החלה" with no output. Planned and experienced configuration appear in separate blocks. Every occurrence states that the chat is unavailable and says nothing about AI use having been absent. | Partly verified, 2026-12-30, with a seeded participant of two activities, one completed and one future. The P104 fixture with four activities is not in the seed |
+| Deep link with an unknown id (MT-8) | Open `/researcher/experiments/<id>/monitoring?participant=<unknown uuid>`. The address changes to the detail page. The page reads "המשתתף לא נמצא בניסוי זה" with a link back to the list, and no roster request is sent. | Verified (manual), 2026-12-30 |
+| Deep link and return | Open a detail by its URL, then press "חזרה לרשימה". The list loads once. Open a detail from the list and return: the list keeps its data and scroll position and sends no new request. | Verified (manual), 2026-12-30 |
+| Failed read after a successful one | With the progress table unreadable, a refresh shows the state as unknown with the earlier state and its time beside it, and no value is worded as absent. With the network down, the earlier detail stays and is marked stale. | Verified (manual), 2026-12-30 |
+| Output as plain text | An answer with markup, line breaks and mixed Hebrew and English shows as typed, long text scrolls in a region that takes focus, and a saved partial text is labeled as not a submission. | Partly verified, 2026-12-30, for a submission. Saved partial text was not run |
+| Times and durations | Start, end and duration show with the Runtime operation and an explicit time zone, a zero reads "0 מילישניות, נמדד", a negative duration shows unchanged with "ערך לא תקין", and an occurrence in progress shows no live clock. | Partly verified, 2026-12-30, for a completed and an in-progress activity. A zero and a negative duration are covered by Vitest only |
+| Keyboard-only pass over tabs and rows | Tab to a roster code link, open it with Enter, move through the activity list and the detail, and return. Every control is reachable and shows a visible focus indicator. Focus is never lost after a retry or a selection. | Partly verified, 2026-12-30: a code link opened with Enter, focus moved to the page heading, and it returned to the same link. Focus stayed after a retry. The visible focus indicator was not checked |
+| Narrow screen focus | Below the medium breakpoint, selecting an activity moves focus to the detail heading. | Verified (manual), 2026-12-30 |
+| 200 percent zoom | At 200 percent text size the activity list, the timing block and the output keep all content, and no label overlaps a value. | Partly verified, 2026-12-30: at half the window width nothing overflowed. The browser text size was not changed |
+| Screen-reader reading (MT-9) | A screen reader reads the activity list with the selected item, the permission as assigned access, and the output regions by name. | Not verified |
+
 ## Spec 02, Participants: roster tab (Batch 5)
 
 Same status values as above. None of these checks was run in a browser.

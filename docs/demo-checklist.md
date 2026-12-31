@@ -341,3 +341,31 @@ On 2026-12-31 Claude ran these checks in Chrome with a script, not a person, on 
 - A screen reader and contrast measurement were not run, and saved partial output was not shown.
 - There are no review flags and no cancelled state, and the state-card filter is not built.
 - There is no researcher authorization, so the screens are for synthetic demonstrations only.
+
+## Minimum V1 acceptance run (ACC-0)
+
+On 2026-12-31 Claude ran the whole Minimum V1 flow in Chrome with a script, not a person, on `main` at `f4b5c5d`, with `release_scope` set to `minimum` and a scratch PostgreSQL database seeded with `--profile minimum`. All steps used the real screens and the real backend. Defining and assigning used a new experiment, because the seeded one is already frozen. The same flow on the seeded participants 100001 to 100004 is in the section "Seeded Minimum V1 checkpoint" above. Both developers sign off in the pull request that adds this section.
+
+| Step | Result | Status |
+| --- | --- | --- |
+| Define | One `plain_text` task with two variants, and two linear paths: "מסלול א" without and then with AI access, "מסלול ב" the reverse. No validation issue, and the header read that two of two paths are assignable. | Passed |
+| Assign | Two participant codes were created. The first assignment warned that it freezes the experiment and then froze it. Each participant was assigned to a different path. | Passed |
+| Enter and perform | Each participant entered with the code and completed two activities in path order. A page reload during an activity returned to the same activity. | Passed |
+| Submit | Four answers were confirmed. For one, the response was lost after the server stored it: the page said that the outcome is unknown and kept the text, and sending again confirmed it without a second submission. | Passed |
+| View results | Both participants read completed and "2 מתוך 2". The four answers showed exactly as submitted, each beside its variant, its assigned AI access and its server times. | Passed |
+| Condition enforcement | No participant screen mentioned AI or chat in either condition, and the activity payload held no AI access field. A direct chat request returned 404, no `ai-interaction` route was mounted, the browser sent no chat or history request, and `interaction_record` stayed empty. | Passed |
+
+Automated checks on the same commit:
+
+| Check | Result |
+| --- | --- |
+| `uv run ruff check .` and `uv run ruff format --check .` | Passed |
+| `uv run pytest` on real PostgreSQL | 1535 passed |
+| `uv run alembic heads`, `upgrade head` on an empty database, `check` | One head `0006`, applied, no new operations |
+| `npm run lint`, `format:check`, `typecheck`, `build` | Passed |
+| `npx vitest run` | 39 files, 315 tests passed |
+| `npm run gen:api` | No drift |
+| `python scripts/contract_sync.py check --require-agreed` | OK for the five specs |
+| CI on `main` | Green |
+
+Not run: a pass by a person, a screen reader, contrast measurement, and a stopped backend during a submission. The known gaps are those of the module sections above and of `docs/known-gaps.md`. This run is a synthetic demonstration. It claims neither accessibility compliance nor readiness for real participants.

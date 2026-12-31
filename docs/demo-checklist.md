@@ -267,3 +267,26 @@ The four Batch 8 steps belong to the Spec 02 demo and are written in the section
 - There is no cancellation and no bulk creation of participants.
 - Integration depends on Specs 01, 03, 04 and 05.
 - No accessibility compliance is claimed.
+
+## Spec 05, Monitoring: Minimum V1 integration checkpoint (Batch 8, Task 8.1)
+
+Status values as above. On 2026-12-31 the commands below ran once on this branch against the local PostgreSQL container. The checkpoint uses the real Experiments, Participants and Runtime providers. The test modules `test_contract_experiments.py`, `test_contract_participants.py`, `test_contract_runtime_activity_context.py`, `test_contract_runtime_results_access.py` and `test_contract_real_providers.py` ran as part of the full backend suite. This section does not claim accessibility compliance.
+
+| Command | Result |
+| --- | --- |
+| `uv run ruff check .` (backend) | Passed |
+| `uv run ruff format --check .` (backend) | Passed, 207 files formatted |
+| `uv run pytest` (backend, real PostgreSQL) | 1509 passed, 1 warning (httpx deprecation in Starlette's test client), 11 min 27 s |
+| `uv run python -m alembic heads` | One head, `0006` |
+| `npm run lint` (frontend) | Passed |
+| `npm run format:check` (frontend) | Passed |
+| `npm run typecheck` (frontend) | Passed |
+| `npx vitest run` (frontend) | 33 files, 280 tests passed |
+| `npm run gen:api` (frontend) | Regenerated files left the working tree unchanged, so there is no drift |
+
+Not run: `alembic upgrade head` on an empty database, the `uv run alembic` entry point (it fails here with "uv trampoline failed to canonicalize script path", so `python -m alembic` was used), the Minimum V1 flow with history off in a browser, and a new manual pass of MT-1 to MT-9 and MT-11. The manual rows of the Batch 5 and Batch 6 sections above keep the status written there.
+
+### Known gaps (Batch 8, Minimum V1)
+
+- Interaction history is not requested and every occurrence states that the chat is unavailable (MT-10 needs Full V1).
+- Manual scenarios MT-1 to MT-9 and MT-11 are only as verified as their rows in the Batch 5 and Batch 6 sections.

@@ -166,23 +166,23 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11_
     - _Design: Interface provided to monitoring, I-10, JD-7_
 
-- [ ] 5. Batch 5: Chat panel core
+- [x] 5. Batch 5: Chat panel core
   - Deliverable: the exported `ChatPanel` component with history, sending, the pending state, validation and refusal handling, and the single mock label, working against a stub host and the real endpoints.
   - Prerequisites: Batches 3 and 4 merged. Shared API layer, generated types for the `full` schema, theme and the bearer header. Contract approval of the hosting mechanism (JD-3).
   - Verification: Vitest and React Testing Library for the reducer, the discard of late responses, validation, refusal and the independence from the editor, with a stub host.
   - Completion: a participant can send a message, see the answer once in order, reload and see the same conversation, and a refused or unavailable chat shows no input and no conversation.
   - Stop point: report and wait for approval.
-  - [ ] 5.1 Build the component shell, history load and message list
+  - [x] 5.1 Build the component shell, history load and message list
     - `index.ts` exports `ChatPanel` only, and it takes only `activityId`. The component loads the persisted conversation of that activity only through the shared API layer, renders messages as plain text with line breaks preserved, merges history and responses by `interaction_id` so each persisted message shows at most once and in conversation order, and shows an assistant message only after the server returned a successful response. It follows the shared theme, Hebrew right-to-left layout and component standards. The chat interface and conversation content appear only while chat is available for the activity.
     - Tests: the reducer merges history and responses by `interaction_id`, shows each message once and sorts by sequence (F-1). Message text is rendered literally with line breaks (F-7).
     - _Requirements: 14.1, 14.2, 14.7, 14.8, 14.16_
     - _Design: Participant-Facing Chat Interface, Hosting and ownership, F-1, F-7_
-  - [ ] 5.2 Implement sending, the pending state and validation handling
+  - [x] 5.2 Implement sending, the pending state and validation handling
     - The composer applies the same two rules as the server before sending. A message is not shown as sent or answered before the server confirms. A pending state shows until the response or an error arrives. A validation error shows a Hebrew message that says what to correct, keeps the entered text in the client only and shows no sent message, and the corrected message goes out as a new message. The panel never disables the Runtime editor or submit controls while a request is pending, and does not read or write Runtime state.
     - Tests: a validation error keeps the text and shows no sent message (F-3). With a fake Runtime editor beside the panel, a pending request does not disable the editor or the submit control (F-6).
     - _Requirements: 14.5, 14.6, 14.9, 14.17, 14.18, 10.1, 10.2, 10.3_
     - _Design: States, Behavior rules, F-3, F-6_
-  - [ ] 5.3 Implement refusal handling and availability states
+  - [x] 5.3 Implement refusal handling and availability states
     - A refusal disables the input for that activity, hides the conversation, shows a Hebrew message that chat access is unavailable, and offers no retry that bypasses authorization. When the activity is not active, no input and no conversation content show. A response that arrives after the participant moved to another activity, after unmount or after the panel learned that access is no longer authorized is discarded and its content never displayed. No difference between conditions is introduced other than the presence of the chat interface, and no sensitive information, internal identifier or technical detail appears in any message.
     - Tests: a refusal disables input, hides the conversation and offers no retry (F-4). A response after an activity change, unmount or refusal is discarded (F-2). A response that arrives after chat became unavailable never re-enables the input. Two-tab test with two panel instances against one fake server and one fake Runtime, in both orderings (F-9): tab B sends before tab A's submission commits and its response reaches tab B before tab B learns of the end, so the turn is stored and tab B may display it (the documented limitation, no cross-tab mechanism); the submission commits first and tab B then gets a Refusal and shows no content and no enabled input. After tab B has learned of the end, a late response is discarded. In every ordering the submit control of tab A works while tab B has a pending request, and submission never waits for chat.
     - _Requirements: 14.3, 14.4, 14.10, 14.13, 14.14, 14.15, 14.19, 14.21_

@@ -286,9 +286,23 @@ Status values as above. On 2026-12-31 the commands below ran once on this branch
 
 The `uv run alembic` entry point fails on that machine with "uv trampoline failed to canonicalize script path", so `python -m alembic` was used there. In a second environment on the same day `uv run alembic upgrade head` on an empty database passed and `uv run alembic check` found no new operations. Monitoring reads the real providers in `backend/tests/integration/monitoring/`.
 
+### Seeded Minimum V1 checkpoint
+
+This is the checkpoint that `docs/integration-plan.md` Section 4.7 requires. On 2026-12-31 Claude ran it in Chrome with a script, not a person, on commit `ac24006`, with `release_scope` set to `minimum` (the default) and a scratch database. The data came from `uv run python -m app.core.seeding --profile minimum reset` and then `uv run python -m app.core.seeding --profile minimum seed`: the experiment "ניסוי דמה - פרופיל מינימלי" with two activities per path and the participants 100001 to 100004. The submissions came from the participant screen only, and no seeded row was changed by hand.
+
+| Participant | What the participant did | What the Monitoring tab showed after a refresh |
+| --- | --- | --- |
+| 100001 | Entered the code. The page said that no activities are defined yet. | No path, not assigned, a dash for the count |
+| 100002 | Submitted both activities and reached the end page. | Path "מסלול ב", completed, "2 מתוך 2". The detail showed both answers exactly as submitted |
+| 100003 | Submitted activity 1 and started activity 2. | Path "מסלול א", in progress, "1 מתוך 2". The detail showed the first answer, and no output for the second activity |
+| 100004 | Entered the code and did not start. | Path "מסלול ב", assigned and not started, "0 מתוך 2" |
+
+- The cards read 1, 3, 0, 0, 0 and 0 before the flow, and 1, 1, 1, 1, 0 and 0 after it. The database held three submissions of two participants.
+- History off: the browser sent 24 API requests and none for interaction records or history. The running app mounted 18 paths and none under `ai-interaction`, `interaction_record` stayed empty, and each opened occurrence stated that the chat is unavailable. No activity screen mentioned AI or chat.
+
 ### Minimum V1 flow and manual scenarios
 
-On 2026-12-31 Claude ran these checks in Chrome with a script, not a person, on the head of this branch with `release_scope` set to `minimum`, against the real backend and a scratch PostgreSQL database. The data was one synthetic experiment with a path of four plain-text activities and seven participants. The results are newer than the rows of the Batch 5 and Batch 6 sections above where both cover the same check.
+On 2026-12-31 Claude ran these checks in Chrome with a script, not a person, on commit `26090f3` with `release_scope` set to `minimum`, against the real backend and a scratch PostgreSQL database. The data was one synthetic experiment with a path of four plain-text activities and seven participants. This custom fixture covers edge cases that the seed does not hold and does not replace the seeded checkpoint above. The results are newer than the rows of the Batch 5 and Batch 6 sections above where both cover the same check.
 
 | Check | What was done | Status |
 | --- | --- | --- |

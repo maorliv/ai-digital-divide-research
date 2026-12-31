@@ -46,6 +46,9 @@ function sendErrorAction(activityId: string, error: unknown): ChatAction {
     : { type: 'send_failed', activityId };
 }
 
+/** A send without a response by then is aborted and treated as an unknown outcome (LD-10). */
+const SEND_TIMEOUT_MS = 30_000;
+
 const problemMessages: Record<ContentProblem, string> = {
   blank_content: chatMessages.blankContent,
   too_long: chatMessages.tooLong,
@@ -111,16 +114,36 @@ export function ChatPanel({ activityId }: { activityId: string }) {
         ? view.send.requestKey
         : crypto.randomUUID();
     dispatch({ type: 'send_started', activityId, requestKey });
-    sendChatMessage(activityId, { request_key: requestKey, content }, scope.signal).then(
+    // The request is aborted by its scope or by the timeout. Either way its response is never
+    // applied; after a timeout the server may still store the turn, and a retry returns it.
+    const request = new AbortController();
+    const scopeSignal = scope.signal;
+    const abandon = () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+    const settle = () => {
+      clearTimeout(timer);
+      scopeSignal.removeEventListener('abort', abandon);
+    };
+    const timer = setTimeout(() => {
+      settle();
+      request.abort();
+      dispatch({ type: 'send_failed', activityId });
+    }, SEND_TIMEOUT_MS);
+    scopeSignal.addEventListener('abort', abandon, { once: true });
+    sendChatMessage(activityId, { request_key: requestKey, content }, request.signal).then(
       (turn) => {
-        if (!scope.signal.aborted) {
+        if (!request.signal.aborted) {
+          settle();
           dispatch({ type: 'turn_received', activityId, turn });
         }
       },
       (error: unknown) => {
-        if (scope.signal.aborted) {
+        if (request.signal.aborted) {
           return;
         }
+        settle();
         // After a refusal nothing of this activity is applied any more (14.15).
         if (isRefusal(error)) {
           scope.abort();
@@ -195,7 +218,17 @@ export function ChatPanel({ activityId }: { activityId: string }) {
           </Box>
         )}
         {view.send.phase === 'send_failed' && (
-          <Alert severity="error" sx={{ mt: 2 }}>
+          // Retry resends the same key and text. It exists only in memory, so a refresh or an
+          // unmount removes it, and a refusal replaces the whole panel (14.11, 14.20).
+          <Alert
+            severity="error"
+            sx={{ mt: 2 }}
+            action={
+              <Button variant="outlined" color="inherit" onClick={send}>
+                {chatMessages.retry}
+              </Button>
+            }
+          >
             {chatMessages.sendFailed}
           </Alert>
         )}

@@ -151,7 +151,8 @@ describe('ChatHost availability', () => {
     fireEvent.change(editor(), { target: { value: 'תשובה' } });
     fireEvent.click(submitButton());
     await vi.waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1));
-    expect(panel.unmounts).toEqual([ACTIVITY_ID]);
+    // The unmount happens in the render that follows the confirmation's state update.
+    await vi.waitFor(() => expect(panel.unmounts).toEqual([ACTIVITY_ID]));
     expect(container.querySelector('[data-chat-host]')).toBeNull();
     expect(screen.queryByText(MOCK_LABEL)).toBeNull();
     expect(chatCalls(fetchMock)).toHaveLength(1);

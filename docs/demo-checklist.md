@@ -284,9 +284,30 @@ Status values as above. On 2026-12-31 the commands below ran once on this branch
 | `npx vitest run` (frontend) | 33 files, 280 tests passed |
 | `npm run gen:api` (frontend) | Regenerated files left the working tree unchanged, so there is no drift |
 
-Not run: `alembic upgrade head` on an empty database, the `uv run alembic` entry point (it fails here with "uv trampoline failed to canonicalize script path", so `python -m alembic` was used), the Minimum V1 flow with history off in a browser, and a new manual pass of MT-1 to MT-9 and MT-11. The manual rows of the Batch 5 and Batch 6 sections above keep the status written there.
+The `uv run alembic` entry point fails on that machine with "uv trampoline failed to canonicalize script path", so `python -m alembic` was used there. In a second environment on the same day `uv run alembic upgrade head` on an empty database passed and `uv run alembic check` found no new operations. Monitoring reads the real providers in `backend/tests/integration/monitoring/`.
+
+### Minimum V1 flow and manual scenarios
+
+On 2026-12-31 Claude ran these checks in Chrome with a script, not a person, on the head of this branch with `release_scope` set to `minimum`, against the real backend and a scratch PostgreSQL database. The data was one synthetic experiment with a path of four plain-text activities and seven participants. The results are newer than the rows of the Batch 5 and Batch 6 sections above where both cover the same check.
+
+| Check | What was done | Status |
+| --- | --- | --- |
+| Participant flow in the browser | One participant entered with a code, submitted three activities and started the fourth. A page reload during the second activity returned to the same activity. No participant screen mentioned AI or chat. | Verified (manual) |
+| History off | The browser sent 54 API requests in the whole run and none for interaction records or history. The running app mounts no `ai-interaction` route and `interaction_record` stayed empty. Every occurrence states that the chat is unavailable. | Verified (manual) |
+| MT-1 | The cards showed 1, 1, 3, 1, 0 and 1 for seven rows, with the synthetic notice and no percentage. | Verified (manual) |
+| MT-2 | The participant read "3 מתוך 4" and in progress. Four occurrences showed in plan order, the one in progress was selected, and each could be selected. | Verified (manual), with plain-text activities only. Runtime blocks a mobile plan until S03-B09 |
+| MT-3 | A participant with four confirmed submissions and no recorded end read unknown with the message that Runtime did not report completion. Another read completed. | Verified (manual). The missing end was made by clearing `session_finished_at` in the scratch database, because Runtime always records it |
+| MT-4 | The progress read failed for one participant only, through a temporary database view. (a) On a first load that row read unknown with the retry wording. (b) After a success it also showed the earlier state and its time. (c) A second failed refresh kept both. The cards counted it as unknown with the coverage mark, and the other six rows did not change. | Verified (manual) |
+| MT-5 | Offline, a refresh kept the seven rows marked stale with their time, and a retry recovered. | Verified (manual) |
+| MT-6 | A participant and then an experiment were changed while a refresh was held. The late response showed no data of the previous one. The double press was verified in Batch 5. | Verified (manual) |
+| MT-7 | Return to the list keeps its data and scroll position (Batch 6). The card filter and previous and next navigation are not in this plan. | Not applicable for the rest |
+| MT-8 | An unknown participant id showed the not-found page. | Verified (manual) |
+| MT-9 | Tab reached the links, refresh and every roster code with a visible focus indicator. At a root text size of 200 percent the list and the detail lost no content and had no overlap. The count carries the label "3 מתוך 4 פעילויות עם הגשה מאושרת". | Partly verified: no screen reader was run |
+| MT-11 | An answer with markup, blank lines and mixed Hebrew and English showed exactly as typed, with no element created from it. | Verified (manual) |
 
 ### Known gaps (Batch 8, Minimum V1)
 
 - Interaction history is not requested and every occurrence states that the chat is unavailable (MT-10 needs Full V1).
-- Manual scenarios MT-1 to MT-9 and MT-11 are only as verified as their rows in the Batch 5 and Batch 6 sections.
+- A screen reader and contrast measurement were not run, and saved partial output was not shown.
+- There are no review flags and no cancelled state, and the state-card filter is not built.
+- There is no researcher authorization, so the screens are for synthetic demonstrations only.

@@ -131,6 +131,32 @@ describe('ActivityPage content', () => {
     expect(markups[2]).toBe(markups[0]);
   });
 
+  it('keeps the order, text and controls of the content and editor in every condition', () => {
+    const outlines = [true, false, undefined].map((aiAccessAllowed) => {
+      const { unmount } = renderActivity(payload({ ai_access_allowed: aiAccessAllowed }));
+      const column = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+      const blocks = Array.from(column.children);
+      if (aiAccessAllowed === true) {
+        // The chat region is appended to the same column after the submit control, so the
+        // content and the editor keep their order and their width.
+        expect(blocks.at(-1)?.hasAttribute('data-chat-host')).toBe(true);
+      }
+      const outline = {
+        blocks: blocks
+          .filter((block) => !block.hasAttribute('data-chat-host'))
+          .map((block) => `${block.tagName}:${block.textContent}`),
+        textboxes: screen.getAllByRole('textbox').map((box) => box.getAttribute('aria-invalid')),
+        buttons: screen.getAllByRole('button').map((button) => button.textContent),
+      };
+      unmount();
+      return outline;
+    });
+    expect(outlines[0].blocks.length).toBeGreaterThan(3);
+    expect(outlines[0].buttons).toEqual(['הגשה']);
+    expect(outlines[1]).toEqual(outlines[0]);
+    expect(outlines[2]).toEqual(outlines[0]);
+  });
+
   it('does not render a content type without a view as another type', () => {
     renderActivity(payload({ content: { task_type: 'unknown_type', schema_version: 1 } }));
     expect(screen.getByText(runtimeCodeMessages.content_unavailable)).toBeTruthy();

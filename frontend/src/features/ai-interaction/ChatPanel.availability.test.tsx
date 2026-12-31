@@ -84,6 +84,38 @@ describe('ChatPanel refusal (F-4)', () => {
   });
 });
 
+describe('ChatPanel mock label (F-8, 14.23)', () => {
+  /** Exactly one mock label and the composer, as in every state where chat is available. */
+  function expectAvailable(scope: HTMLElement) {
+    expect(within(scope).getAllByText(chatMessages.label)).toHaveLength(1);
+    expect(composerIn(scope)).not.toBeNull();
+  }
+
+  it('the label and the input exist in the available states and vanish on a refusal', async () => {
+    const server = startServer([A1]);
+    const { container } = render(panel(A1));
+    await screen.findByRole('textbox', { name: chatMessages.composerLabel });
+    expectAvailable(container);
+
+    sendFrom(container, ' ');
+    expect(within(container).getByText(chatMessages.blankContent)).toBeTruthy();
+    expectAvailable(container);
+
+    sendFrom(container, 'שאלה');
+    expect(within(container).getByText(chatMessages.pending)).toBeTruthy();
+    expectAvailable(container);
+
+    await act(() => server.sends[0].reply(503, { detail: { code: 'technical_failure' } }));
+    expect(within(container).getByText(chatMessages.sendFailed)).toBeTruthy();
+    expectAvailable(container);
+
+    server.end(A1);
+    fireEvent.click(within(container).getByRole('button', { name: chatMessages.retry }));
+    await act(() => server.sends[1].respond());
+    expectUnavailable(container);
+  });
+});
+
 describe('ChatPanel discards late responses (F-2)', () => {
   it('discards a response that arrives after the activity changed', async () => {
     const server = startServer([A1, A2]);

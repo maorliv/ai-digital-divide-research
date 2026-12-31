@@ -212,6 +212,19 @@ Layout parity finding (Task 10.3, 2026-12-31): the chat region is appended to th
 
 No accessibility compliance is claimed.
 
+## Spec 04, AI interaction: panel failure, retry and accessibility (Batch 6)
+
+Same status values as above. Until the joint checkpoint Spec 04, Batch 7, Runtime mounts a stub, so the real `ChatPanel` cannot be opened in the running app and none of these checks was run in a browser. Vitest covers Retry with the same key, the 30-second timeout, the refresh that offers no Retry, Discard with its confirmation and focus moves, the Redirect Response and the mock label states (F-1, F-5, F-8) under jsdom only. The module's full checklist section follows in Batch 7.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Keyboard use (M-5) | Tab reaches the composer, Send, Retry, Discard and both confirmation buttons with a visible focus indicator. Ctrl+Enter sends and Enter inserts a new line. Opening the Discard confirmation moves focus to its confirm button, Cancel returns it to Discard, and a confirmed Discard moves it to the composer. | Not verified |
+| Right-to-left layout (M-5) | The panel, the sender labels and the failure and confirmation messages read right to left, and the send icon points in the reading direction. | Not verified |
+| 200 percent text size (M-5) | At a root text size of 200 percent the message list scrolls, the failure buttons wrap below the message, and no text or control is cut off. | Not verified |
+| Screen-reader pass | A screen reader announces each message with its sender label, the pending line, the failure message and the Discard confirmation through the polite message log. | Not verified |
+
+Known gaps: none of the checks above was run, and no contrast was measured. No accessibility compliance is claimed.
+
 ## Spec 02, Participants: creation dialog and the request lifecycle (Batch 7)
 
 Same status values as above, plus `Verified (manual)` for a check that was run by hand. The Vitest tests use a mocked API module and a fake `sessionStorage` under jsdom. The developer waived an automated Vitest run against the real backend for this batch. Instead, on 2026-12-28 at commit `31de8dd`, Claude ran the replay cases in Chrome against the real backend and PostgreSQL. All four passed:

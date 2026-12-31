@@ -65,6 +65,7 @@ class LinkCheck:
 class HistoryInputs:
     participant_id: UUID
     guarantees: bool  # linkage_guarantees in the profile
+    pairing: bool  # pairing_guarantee in the profile (XD-9)
     # Verified occurrences: a planned occurrence or one with a Runtime record of the participant.
     verified: Mapping[UUID, int | None]
     # The plan or the progress read succeeded, so "matches no occurrence" has a meaning.
@@ -116,7 +117,9 @@ def decide(i: HistoryInputs) -> Decision:
         elif i.records is None:
             occurrences.append(_group(aid, pos, "failed", "MC-2"))
         elif messages := by_activity.get(aid):
-            ordered_messages = [_message(r) for r in sorted(messages, key=lambda r: r.sequence)]
+            ordered_messages = _with_pairing(
+                [_message(r) for r in sorted(messages, key=lambda r: r.sequence)], i.pairing
+            )
             occurrences.append(
                 _group(
                     aid,
@@ -145,6 +148,20 @@ def decide(i: HistoryInputs) -> Decision:
     elif outside:
         integrity = True  # not decidable: withheld, only the generic warning remains
     return Decision(occurrences, unmatched, integrity)
+
+
+def _with_pairing(messages: list[HistoryMessageDto], pairing: bool) -> list[HistoryMessageDto]:
+    """Only under the pairing guarantee, a participant message with no assistant message directly
+    after it is flagged. Without it nothing is said about a missing response (16.11), and a
+    stored unanswered message stays in the list either way (16.9)."""
+    if not pairing:
+        return messages
+    for current, following in zip(messages, [*messages[1:], None], strict=True):
+        if current.sender == "participant" and (
+            following is None or following.sender != "assistant"
+        ):
+            current.unanswered = True
+    return messages
 
 
 def _message(r: Any) -> HistoryMessageDto:
@@ -267,6 +284,7 @@ def build_history(
         HistoryInputs(
             participant_id=participant_id,
             guarantees=guarantees,
+            pairing=profile.has(Capability.PAIRING_GUARANTEE),
             verified=verified,
             decidable=plan_resolved or progress_ok,
             link=link,

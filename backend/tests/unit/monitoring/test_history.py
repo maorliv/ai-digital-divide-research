@@ -10,7 +10,13 @@ import pytest
 
 from app.core.clock import FixedClock
 from app.modules.monitoring import history
-from app.modules.monitoring.assumptions import CURRENT, DRAFTED, FULL_HISTORY
+from app.modules.monitoring.assumptions import (
+    CURRENT,
+    DRAFTED,
+    FULL_HISTORY,
+    Capability,
+    ContractProfile,
+)
 from app.modules.monitoring.errors import (
     ExperimentNotFoundForMonitoring,
     ParticipantNotInExperiment,
@@ -296,3 +302,42 @@ def test_membership_is_established_from_the_roster_only():
         out = history.build_history(snap, providers, FULL_HISTORY, EXP, PERSON, "full")
     assert out.participant_verified is False and out.occurrences is None
     assert out.unmatched_messages == [] and "interactions" not in broken.calls
+
+
+LINKAGE_ONLY = ContractProfile(
+    "linkage_only", DRAFTED.capabilities | {Capability.LINKAGE_GUARANTEES}
+)
+
+
+def _unanswered(out, activity_id):
+    return [m.sequence for m in _by_activity(out)[activity_id].messages if m.unanswered]
+
+
+def test_under_the_pairing_guarantee_a_participant_message_without_an_answer_is_flagged():
+    records = [
+        _record(A1, 1),
+        _record(A1, 2, "assistant"),
+        _record(A1, 3),  # last message: no answer recorded
+        _record(A2, 4),
+        _record(A2, 5),  # followed by another participant message, not an answer
+        _record(A2, 6, "assistant"),
+    ]
+    out = _load(World(records=records))
+    assert _unanswered(out, A1) == [3]
+    assert _unanswered(out, A2) == [4]
+    # The unanswered message is preserved with its exact content (16.9).
+    assert [m.content for m in _by_activity(out)[A1].messages] == [CONTENT] * 3
+
+
+def test_without_the_pairing_guarantee_no_missing_response_is_stated():
+    out = _load(World(records=[_record(A1, 1), _record(A1, 2)]), LINKAGE_ONLY)
+    assert _unanswered(out, A1) == []
+    assert [m.sequence for m in _by_activity(out)[A1].messages] == [1, 2]
+
+
+def test_a_failed_read_is_distinct_from_a_missing_reply():
+    failed = _load(World(records=StoreError()))
+    group = _by_activity(failed)[A1]
+    assert group.message_class == "MC-2" and group.messages == []
+    replied = _load(World(records=[_record(A1, 1), _record(A1, 2, "assistant")]))
+    assert _unanswered(replied, A1) == [] and _by_activity(replied)[A1].message_class == "MC-21"

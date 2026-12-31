@@ -2004,6 +2004,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "unanswered": {
+            "type": "boolean",
+            "title": "Unanswered",
+            "default": false
           }
         },
         "type": "object",
@@ -2264,6 +2269,7 @@
           "message_class": {
             "type": "string",
             "enum": [
+              "MC-1",
               "MC-2",
               "MC-3",
               "MC-4",
@@ -2642,6 +2648,7 @@
           "message_class": {
             "type": "string",
             "enum": [
+              "MC-1",
               "MC-2",
               "MC-3",
               "MC-4",
@@ -3722,6 +3729,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "MC-1",
                   "MC-2",
                   "MC-3",
                   "MC-4",

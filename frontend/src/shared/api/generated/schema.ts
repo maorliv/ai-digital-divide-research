@@ -658,6 +658,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Unanswered
+             * @default false
+             */
+            unanswered: boolean;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -770,7 +775,7 @@ export interface components {
              * Message Class
              * @enum {string}
              */
-            message_class: "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
+            message_class: "MC-1" | "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
             /** Source */
             source?: ("roster" | "labels" | "plan" | "progress" | "submissions") | null;
             /** Participant Id */
@@ -925,7 +930,7 @@ export interface components {
              * Message Class
              * @enum {string}
              */
-            message_class: "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
+            message_class: "MC-1" | "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
             /** Message Count */
             message_count?: number | null;
             /**
@@ -1331,7 +1336,7 @@ export interface components {
              */
             possible_read_skew: boolean;
             /** Message Class */
-            message_class?: ("MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24") | null;
+            message_class?: ("MC-1" | "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24") | null;
         };
         /** SubmissionConfirmation */
         SubmissionConfirmation: {

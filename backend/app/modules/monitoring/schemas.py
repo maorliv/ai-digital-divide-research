@@ -299,6 +299,9 @@ class HistoryMessageDto(BaseModel):
     sender: Literal["participant", "assistant"]
     content: str
     created_at: datetime
+    # True only under the pairing guarantee, for a participant message with no recorded assistant
+    # message directly after it. It states a missing record, never a failure or a receipt (16.12).
+    unanswered: bool = False
 
 
 class UnmatchedMessageDto(BaseModel):

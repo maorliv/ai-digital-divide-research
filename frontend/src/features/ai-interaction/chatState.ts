@@ -31,6 +31,7 @@ export type ChatAction =
   | { type: 'send_rejected'; activityId: string; problem: ContentProblem }
   | { type: 'send_failed'; activityId: string }
   | { type: 'turn_received'; activityId: string; turn: ChatTurnResponse }
+  | { type: 'discarded'; activityId: string }
   | { type: 'refused'; activityId: string };
 
 const idleSend: SendState = { phase: 'idle', requestKey: null, problem: null };
@@ -94,6 +95,9 @@ export function chatReducer(current: ChatState, action: ChatAction): ChatState {
         draft: state.send.phase === 'pending' ? '' : state.draft,
         send: state.send.phase === 'pending' ? idleSend : state.send,
       };
+    case 'discarded':
+      // The key and the text are dropped, so the message can only come back as a new one (9.6).
+      return state.send.phase === 'send_failed' ? { ...state, draft: '', send: idleSend } : state;
     case 'refused':
       // A refusal drops the conversation from memory, not only from view (14.10, 14.15).
       return { ...state, status: 'unavailable', messages: {}, draft: '', send: idleSend };

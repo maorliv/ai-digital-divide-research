@@ -8,6 +8,9 @@ from typing import Literal
 from app.modules.monitoring.classification import Classification, ParticipationState
 
 MessageClass = Literal[
+    "MC-2",
+    "MC-3",
+    "MC-4",
     "MC-5",
     "MC-7",
     "MC-8",
@@ -18,6 +21,7 @@ MessageClass = Literal[
     "MC-13",
     "MC-18",
     "MC-19",
+    "MC-21",
     "MC-22",
     "MC-23",
     "MC-24",

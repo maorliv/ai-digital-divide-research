@@ -4,6 +4,8 @@ Only a provider's public `service`, `schemas` and `errors` modules are imported 
 
 from typing import Any
 
+from app.modules.ai_interaction.errors import InteractionStoreError
+from app.modules.ai_interaction.service import list_interactions
 from app.modules.experiments.errors import (
     DefinitionRefNotFound,
     ExperimentBusy,
@@ -20,11 +22,6 @@ from app.modules.runtime.service import get_progress, list_submissions
 
 def _labels(db: Any, request: dict[str, Any], definition_ref: Any) -> Any:
     return get_definition_labels(db, definition_ref=definition_ref, **request)
-
-
-def _no_interactions(*_: Any, **__: Any) -> Any:
-    # No interaction call exists before the history load (L3), which is not part of L1 or L2.
-    raise NotImplementedError
 
 
 def real_providers() -> Providers:
@@ -44,5 +41,8 @@ def real_providers() -> Providers:
         ),
         list_submissions=ProviderOp("submissions", list_submissions),
         get_progress=ProviderOp("progress", get_progress, not_found=(ParticipantNotFound,)),
-        list_interactions=ProviderOp("interactions", _no_interactions),
+        # Only the history load (L3) calls this, and its route exists only in Full V1.
+        list_interactions=ProviderOp(
+            "interactions", list_interactions, technical=(InteractionStoreError,)
+        ),
     )

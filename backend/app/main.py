@@ -11,6 +11,7 @@ from app.modules.ai_interaction.router import router as ai_interaction_router
 from app.modules.experiments import router as _experiments_router  # noqa: F401  (adds routes)
 from app.modules.experiments.errors import register_experiments_error_handlers
 from app.modules.monitoring import router as _monitoring_router  # noqa: F401  (adds routes)
+from app.modules.monitoring.history_router import history_router
 from app.modules.participants import router as _participants_router  # noqa: F401  (adds routes)
 from app.modules.participants.credentials import ensure_secret_configured
 from app.modules.participants.errors import register_participants_error_handlers
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if release_scope == "full":
         register_ai_interaction_error_handlers(app)
         app.include_router(ai_interaction_router)
+        app.include_router(history_router)  # no history route and no records read in minimum
     return app
 
 

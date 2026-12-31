@@ -339,6 +339,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/researcher/experiments/{experiment_id}/monitoring/participants/{participant_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Participant History */
+        get: operations["get_participant_history_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -617,6 +634,88 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HistoryMessageDto
+         * @description One recorded message, exactly as persisted. Never stated as received, shown or read.
+         */
+        HistoryMessageDto: {
+            /**
+             * Interaction Id
+             * Format: uuid
+             */
+            interaction_id: string;
+            /** Sequence */
+            sequence: number;
+            /**
+             * Sender
+             * @enum {string}
+             */
+            sender: "participant" | "assistant";
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /**
+             * Release Scope
+             * @enum {string}
+             */
+            release_scope: "minimum" | "full";
+            snapshot: components["schemas"]["SnapshotDto"];
+            /** Sources */
+            sources: components["schemas"]["HistorySourceStatus"][];
+            /** Participant Verified */
+            participant_verified: boolean;
+            /** Occurrences */
+            occurrences?: components["schemas"]["OccurrenceHistoryDto"][] | null;
+            /**
+             * Unmatched Messages
+             * @default []
+             */
+            unmatched_messages: components["schemas"]["UnmatchedMessageDto"][];
+            /**
+             * Integrity Warning
+             * @default false
+             */
+            integrity_warning: boolean;
+            /**
+             * Messages
+             * @default []
+             */
+            messages: components["schemas"]["MessageDto"][];
+        };
+        /** HistorySourceStatus */
+        HistorySourceStatus: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "roster" | "plan" | "progress" | "submissions" | "interactions";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "unavailable" | "not_applicable";
+            /** Read Marker */
+            read_marker?: string | null;
+            /** Cause */
+            cause?: ("provider_error" | "not_supported" | "not_recognized" | "snapshot_aborted" | "partial" | "no_reference" | "ambiguous_reference") | null;
+        };
         /** InputStatus */
         InputStatus: {
             /**
@@ -671,7 +770,7 @@ export interface components {
              * Message Class
              * @enum {string}
              */
-            message_class: "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-22" | "MC-23" | "MC-24";
+            message_class: "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
             /** Source */
             source?: ("roster" | "labels" | "plan" | "progress" | "submissions") | null;
             /** Participant Id */
@@ -800,6 +899,40 @@ export interface components {
             inputs: {
                 [key: string]: components["schemas"]["InputStatus"];
             };
+        };
+        /** OccurrenceHistoryDto */
+        OccurrenceHistoryDto: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Position */
+            position?: number | null;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "verified" | "not_verifiable";
+            /**
+             * Read Status
+             * @enum {string}
+             */
+            read_status: "succeeded" | "failed" | "not_read";
+            /** Reason */
+            reason?: ("guarantees_absent" | "link_check_unavailable" | "ambiguous_confirmations" | "tainted_read" | "not_decidable") | null;
+            /**
+             * Message Class
+             * @enum {string}
+             */
+            message_class: "MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24";
+            /** Message Count */
+            message_count?: number | null;
+            /**
+             * Messages
+             * @default []
+             */
+            messages: components["schemas"]["HistoryMessageDto"][];
         };
         /** OverviewOut */
         OverviewOut: {
@@ -1198,7 +1331,7 @@ export interface components {
              */
             possible_read_skew: boolean;
             /** Message Class */
-            message_class?: ("MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-22" | "MC-23" | "MC-24") | null;
+            message_class?: ("MC-2" | "MC-3" | "MC-4" | "MC-5" | "MC-7" | "MC-8" | "MC-9" | "MC-10" | "MC-11" | "MC-12" | "MC-13" | "MC-18" | "MC-19" | "MC-21" | "MC-22" | "MC-23" | "MC-24") | null;
         };
         /** SubmissionConfirmation */
         SubmissionConfirmation: {
@@ -1392,6 +1525,25 @@ export interface components {
         UnassignRequest: {
             /** Expected Path Id */
             expected_path_id?: string | null;
+        };
+        /**
+         * UnmatchedMessageDto
+         * @description A message that matches no verified occurrence of the participant: metadata only, with no
+         *     content and no activity identifier.
+         */
+        UnmatchedMessageDto: {
+            /** Sequence */
+            sequence: number;
+            /**
+             * Sender
+             * @enum {string}
+             */
+            sender: "participant" | "assistant";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * UnmatchedRecordDto
@@ -2249,6 +2401,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatTurnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_participant_history_api_v1_researcher_experiments__experiment_id__monitoring_participants__participant_id__history_get: {
+        parameters: {
+            query?: {
+                request_generation?: number | null;
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
                 };
             };
             /** @description Validation Error */

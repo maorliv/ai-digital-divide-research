@@ -1,3 +1,4 @@
+import itertools
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -19,6 +20,8 @@ from tests.fakes.experiments_service import FakeCommitExperiments
 
 BASE = "/api/v1/researcher"
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+# Distinct participant codes. Random ones collided on the unique constraint now and then.
+_codes = itertools.count(700_000)
 
 
 @pytest.fixture(scope="module")
@@ -131,7 +134,7 @@ class Db:
     ) -> uuid.UUID:
         participant_id = uuid.uuid4()
         with self.engine.begin() as conn:
-            code = f"{uuid.uuid4().int % 10**6:06d}"
+            code = f"{next(_codes):06d}"
             conn.execute(
                 text(
                     "INSERT INTO participants (id, experiment_id, code, assigned_path_id,"

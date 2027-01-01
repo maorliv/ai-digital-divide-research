@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   detailErrorMessage,
@@ -40,8 +40,9 @@ function DetailView({
   // The retry button disappears when the loading state replaces the error, so focus moves here.
   const regionRef = useRef<HTMLDivElement>(null);
   const notFound = load.kind === 'error' && isParticipantNotFound(load.error);
-  // A refresh can end in the not-found page, and then the pressed button is gone.
-  useEffect(() => {
+  // A refresh can end in the not-found page, and then the pressed button is gone. Focus moves in
+  // the same commit, so it is never left on the page body.
+  useLayoutEffect(() => {
     if (notFound && document.activeElement === document.body) {
       regionRef.current?.focus();
     }

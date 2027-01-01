@@ -377,6 +377,27 @@ describe('Freshness, refresh and partial failure', () => {
     ).toBe('0');
   });
 
+  it('keeps the earlier state when refresh is pressed as soon as the first rows show', async () => {
+    const failedRows = [makeRow('c', '103', 'unknown', 'progress_read_failed')];
+    read()
+      .mockImplementationOnce(echo(overview('e1', T1, [makeRow('c', '103', 'in_progress')])))
+      .mockImplementationOnce(echo(overview('e1', T2, failedRows)));
+    // The observer runs right after the commit, before React runs passive effects.
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (!pressed && screen.queryByText('103')) {
+        pressed = true;
+        refreshButton().click();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    renderTab();
+    const earlier = await screen.findByText(/קודם:/);
+    observer.disconnect();
+    expect(earlier.textContent).toContain(stateLabels.in_progress);
+    expect(earlier.textContent).toContain(formatReadTime(T1));
+  });
+
   it('never shows the previous experiment data after a change of experiment (MT-6)', async () => {
     const e2 = deferred<MonitoringOverview>();
     read()

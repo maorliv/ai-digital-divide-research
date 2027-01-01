@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import {
   initialRetainedState,
   retainedReducer,
@@ -31,7 +31,8 @@ export function useRetainedLoad<T>(
   const generationRef = useRef(0);
   const inFlightRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
-  useEffect(() => {
+  // In the same commit: a refresh pressed right after new data shows must see that data.
+  useLayoutEffect(() => {
     stateRef.current = state;
     fetcherRef.current = fetcher;
     isDefinitiveRef.current = isDefinitive;

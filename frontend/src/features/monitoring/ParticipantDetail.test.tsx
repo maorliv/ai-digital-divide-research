@@ -478,6 +478,34 @@ describe('Participant detail reads and navigation', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it('moves focus in the same commit that shows the not-found page', async () => {
+    mockDetail(detail());
+    renderAt(detailPath);
+    await screen.findByText('104104');
+    vi.mocked(api.readParticipantDetail).mockRejectedValue(
+      new ApiError({
+        kind: 'http',
+        status: 404,
+        detail: { code: 'participant_not_in_experiment' },
+      }),
+    );
+    // The observer runs right after the commit, before React runs passive effects.
+    let focusedAtCommit: Element | null = null;
+    const observer = new MutationObserver(() => {
+      if (!focusedAtCommit && document.querySelector('[data-not-found]')) {
+        focusedAtCommit = document.activeElement;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const refresh = screen.getByRole('button', { name: 'רענון' });
+    refresh.focus();
+    fireEvent.click(refresh);
+
+    await waitFor(() => expect(focusedAtCommit).not.toBeNull());
+    observer.disconnect();
+    expect(focusedAtCommit).not.toBe(document.body);
+  });
+
   it('shows the earlier state beside unknown in the header when the progress read fails', async () => {
     mockDetail(detail());
     renderAt(detailPath);

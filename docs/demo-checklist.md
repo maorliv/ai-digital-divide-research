@@ -212,6 +212,32 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
 
+### Full V1 steps (Batch 11, Task 11.2)
+
+Run these steps with `release_scope` set to `full` on a database seeded with `--profile full`, using the participant screens on `/participant` and the Monitoring pages on `/researcher`. The statuses come from the Task 11.1 run on 2027-01-02, recorded in the Spec 03, Batch 11 section below. That run used a Playwright script in headless Chrome, and no person ran it.
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| The AI condition shows the chat | Enter with a code whose path gives the current activity AI access and start it. The page shows one chat host with one mock label, and a sent message shows the participant message and the assistant reply. | Verified (manual) |
+| The no-AI condition shows nothing | Start an activity without AI access. The page shows no chat host, no mock label and no chat or AI wording, and it sends no chat request. A direct chat request for that activity returns 403. | Verified (manual) |
+| Same task presentation in both conditions | Compare the same position on two paths with the opposite condition. Apart from the chat region, the heading, the task content, the editor and the submit button are the same. | Verified (manual) by an HTML comparison. No research reader has reviewed it |
+| Complete a mobile-plan activity | Start a `mobile_plan` activity, open an offer card, read its tabs, close the dialog with Escape, write an answer and submit it. After the confirmation the chat region, if shown, is gone and the next activity is offered. | Verified (manual) |
+| Finish the path | Complete every activity of the path. The completion message is shown, and a re-entry with the code returns the finished state. | Verified (API) for `session_finished_at` only. The Full V1 run did not record the completion message or a re-entry |
+| Read the results in Monitoring | Open the participant in Monitoring. The roster shows the completed count, and the detail page lists every activity as completed with its confirmed answer, its assigned AI access and its server times. | Verified (manual) |
+| Read the history in Monitoring | On the same detail page, each activity with AI access lists its messages in order, and each activity without AI access lists none. An empty history means only that a valid read returned no recorded messages, and it is never read as evidence that no chat was attempted. | Verified (manual) |
+
+### Known gaps (Full V1, Batch 11)
+
+These are added to the Minimum V1 gaps above.
+
+- The timing semantics are provisional. The start and end capture points (A1, A2), the state definitions (A3), the progression policy (A4), late submissions (A5) and the retention of partial output (A6) are not research-approved.
+- The stopped-path dead end stays open. A participant whose activity reached a non-completed terminal state cannot continue and cannot finish, and there is no researcher action. V1 transitions never reach such a state (XD-6, A4).
+- No abandonment detection and no time-limit enforcement. An activity that is never submitted stays `in_progress`, and `timed_out` is never applied (AD-1, PD-1).
+- No welcome, consent, withdrawal or closing screens. Requirements 12 to 15 are proposals and are not built (PD-2).
+- No autosave. An answer that was typed and not submitted exists only in the page and is lost on a refresh. Only persisted-state restoration is built.
+- Entry attempts by code are not limited. Any caller can try participant codes on `POST /runtime/entry` without a limit. This gate is mandatory before any real participant takes part, and it is not built (`docs/release-scope.md`).
+- No person ran the Full V1 steps, no screen reader was used, the browser zoom was not changed and no contrast was measured. No accessibility compliance is claimed.
+
 ## Spec 03, Runtime: chat hosting and layout parity (Batch 10)
 
 Same status values as above. `ChatHost` mounts a stub `ChatPanel` that draws the mock label and makes no request. The real component replaces it at the joint checkpoint Spec 04, Batch 7. Vitest covers the availability rule, the unmount after confirmation, the independence of the editor from chat requests and the layout parity under jsdom only.

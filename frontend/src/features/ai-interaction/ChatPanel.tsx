@@ -4,11 +4,14 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
+import { alpha } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ApiError } from '../../shared/api/index.ts';
+import { LoadingStatus } from '../../shared/components/index.ts';
+import { participantFocusRing } from '../../shared/theme/index.ts';
 import { readChatHistory, sendChatMessage } from './api/chatApi.ts';
 import type { InteractionMessage } from './api/chatApi.ts';
 import { chatReducer, initialChatState, orderedMessages } from './chatState.ts';
@@ -112,6 +115,17 @@ export function ChatPanel({ activityId }: { activityId: string }) {
     wasConfirming.current = confirmingDiscard;
   }, [confirmingDiscard]);
 
+  // The newest message stays in view inside the scrollable log. Only the log scrolls, never the
+  // page, and keyboard focus is not moved.
+  const messageCount = Object.keys(view.messages).length;
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, [messageCount, view.status]);
+
   /**
    * Gives up on the failed message. The text does not return to the composer and nothing is
    * resent. History is read once; a turn that commits later shows once in a later read (F-5).
@@ -198,93 +212,121 @@ export function ChatPanel({ activityId }: { activityId: string }) {
       component="section"
       variant="outlined"
       aria-labelledby={labelId}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: { xs: 2, sm: 3 } }}
     >
       <Typography id={labelId} variant="h3" component="h2">
         {chatMessages.label}
       </Typography>
-      <Box role="log" aria-live="polite" sx={{ maxHeight: 480, overflowY: 'auto' }}>
-        {view.status === 'loading' && <CircularProgress aria-label={chatMessages.loading} />}
-        {view.status === 'history_failed' && (
-          <Alert
-            severity="error"
-            action={
-              <Button
-                variant="outlined"
-                color="inherit"
-                onClick={() => {
-                  dispatch({ type: 'history_requested', activityId });
-                  setHistoryAttempt((attempt) => attempt + 1);
-                }}
-              >
-                {chatMessages.retry}
-              </Button>
-            }
-          >
-            {chatMessages.historyFailed}
-          </Alert>
-        )}
-        {view.status === 'ready' && messages.length === 0 && (
-          <Typography color="text.secondary">{chatMessages.empty}</Typography>
-        )}
-        {messages.length > 0 && (
-          <Box
-            component="ol"
-            sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
-          >
-            {messages.map((message) => (
-              <ChatMessage key={message.interaction_id} message={message} />
-            ))}
-          </Box>
-        )}
-        {pending && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
-            <CircularProgress size={20} aria-hidden />
-            <Typography color="text.secondary">{chatMessages.pending}</Typography>
-          </Box>
-        )}
-        {view.send.phase === 'send_failed' && (
-          // Retry resends the same key and text. It exists only in memory, so a refresh or an
-          // unmount removes it, and a refusal replaces the whole panel (14.11, 14.20). The
-          // buttons sit below the text and wrap, so they stay usable at 200 percent text size.
-          <Alert severity={confirmingDiscard ? 'warning' : 'error'} sx={{ mt: 2 }}>
-            {confirmingDiscard ? chatMessages.discardConfirm : chatMessages.sendFailed}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
-              {confirmingDiscard ? (
-                <>
-                  <Button
-                    ref={confirmDiscardRef}
-                    variant="outlined"
-                    color="inherit"
-                    onClick={discard}
-                  >
-                    {chatMessages.discardConfirmAction}
-                  </Button>
-                  <Button variant="outlined" color="inherit" onClick={() => setDiscardKey(null)}>
-                    {chatMessages.discardCancel}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="outlined" color="inherit" onClick={send}>
-                    {chatMessages.retry}
-                  </Button>
-                  <Button
-                    ref={discardRef}
-                    variant="outlined"
-                    color="inherit"
-                    onClick={() => setDiscardKey(view.send.requestKey)}
-                  >
-                    {chatMessages.discard}
-                  </Button>
-                </>
-              )}
+      {view.status === 'loading' && <LoadingStatus label={chatMessages.loading} />}
+      {view.status === 'history_failed' && (
+        <Alert
+          severity="error"
+          action={
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => {
+                dispatch({ type: 'history_requested', activityId });
+                setHistoryAttempt((attempt) => attempt + 1);
+              }}
+            >
+              {chatMessages.retry}
+            </Button>
+          }
+        >
+          {chatMessages.historyFailed}
+        </Alert>
+      )}
+      {/* Only the conversation is live, so a new message is announced once and a wait, an error
+          or a button never is. The history that is already there when the log appears is not
+          read out again. The log is focusable so that the keyboard can scroll it. */}
+      {(view.status === 'ready' || messages.length > 0) && (
+        <Box
+          ref={logRef}
+          role="log"
+          aria-live="polite"
+          aria-labelledby={labelId}
+          tabIndex={0}
+          sx={{
+            maxHeight: 480,
+            overflowY: 'auto',
+            borderRadius: 1,
+            '&:focus-visible': { outline: participantFocusRing, outlineOffset: 2 },
+          }}
+        >
+          {view.status === 'ready' && messages.length === 0 && (
+            <Typography color="text.secondary">{chatMessages.empty}</Typography>
+          )}
+          {messages.length > 0 && (
+            <Box
+              component="ol"
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              {messages.map((message) => (
+                <ChatMessage key={message.interaction_id} message={message} />
+              ))}
             </Box>
-          </Alert>
-        )}
-      </Box>
+          )}
+        </Box>
+      )}
       {view.status === 'ready' && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Box role="status">
+          {pending && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <CircularProgress size={20} aria-hidden />
+              <Typography color="text.secondary">{chatMessages.pending}</Typography>
+            </Box>
+          )}
+        </Box>
+      )}
+      {view.send.phase === 'send_failed' && (
+        // Retry resends the same key and text. It exists only in memory, so a refresh or an
+        // unmount removes it, and a refusal replaces the whole panel (14.11, 14.20). The
+        // buttons sit below the text and wrap, so they stay usable at 200 percent text size.
+        <Alert severity={confirmingDiscard ? 'warning' : 'error'}>
+          {confirmingDiscard ? chatMessages.discardConfirm : chatMessages.sendFailed}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+            {confirmingDiscard ? (
+              <>
+                <Button
+                  ref={confirmDiscardRef}
+                  variant="outlined"
+                  color="inherit"
+                  onClick={discard}
+                >
+                  {chatMessages.discardConfirmAction}
+                </Button>
+                <Button variant="outlined" color="inherit" onClick={() => setDiscardKey(null)}>
+                  {chatMessages.discardCancel}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outlined" color="inherit" onClick={send}>
+                  {chatMessages.retry}
+                </Button>
+                <Button
+                  ref={discardRef}
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => setDiscardKey(view.send.requestKey)}
+                >
+                  {chatMessages.discard}
+                </Button>
+              </>
+            )}
+          </Box>
+        </Alert>
+      )}
+      {view.status === 'ready' && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {/* The text stays here, read-only, while pending; it is not shown as sent (14.6). */}
           <TextField
             label={chatMessages.composerLabel}
@@ -324,8 +366,22 @@ export function ChatPanel({ activityId }: { activityId: string }) {
 function ChatMessage({ message }: { message: InteractionMessage }) {
   const fromParticipant = message.sender === 'participant';
   return (
-    <Box component="li">
-      <Typography variant="body2" color="text.secondary" component="p" sx={{ fontWeight: 500 }}>
+    // The participant's messages sit at the inline start and the replies at the inline end. The
+    // sender name above each one says who wrote it, so the side and the tint are not the only cue.
+    <Box
+      component="li"
+      sx={{
+        alignSelf: fromParticipant ? 'flex-start' : 'flex-end',
+        maxWidth: { xs: '100%', sm: '85%' },
+        minWidth: 0,
+      }}
+    >
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        component="p"
+        sx={{ fontWeight: 500, mb: 0.5 }}
+      >
         {fromParticipant ? chatMessages.senderParticipant : chatMessages.senderAssistant}
       </Typography>
       {/* One text node: markup is never interpreted, whitespace and line breaks are kept. */}
@@ -336,11 +392,16 @@ function ChatMessage({ message }: { message: InteractionMessage }) {
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
           unicodeBidi: 'plaintext',
-          p: 1,
-          borderRadius: 1,
-          bgcolor: fromParticipant ? 'background.default' : 'background.paper',
+          px: 2,
+          py: 1.5,
+          borderRadius: 2,
           border: 1,
-          borderColor: 'divider',
+          bgcolor: (theme) =>
+            fromParticipant
+              ? alpha(theme.palette.primary.main, 0.06)
+              : theme.palette.background.paper,
+          borderColor: (theme) =>
+            fromParticipant ? alpha(theme.palette.primary.main, 0.18) : theme.palette.divider,
         }}
       >
         {message.content}

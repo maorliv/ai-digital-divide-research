@@ -3,6 +3,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Component, type ReactNode } from 'react';
 import { runtimeCodeMessages } from './errorMessages.ts';
+import { ParticipantSurface } from './ParticipantSurface.tsx';
 
 interface Props {
   children: ReactNode;
@@ -39,12 +40,14 @@ export class ContentErrorBoundary extends Component<Props, State> {
       return this.props.children;
     }
     return (
-      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
-        <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
-        <Button variant="outlined" onClick={this.props.onRetry}>
-          ניסיון חוזר
-        </Button>
-      </Stack>
+      <ParticipantSurface>
+        <Stack spacing={2}>
+          <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
+          <Button variant="outlined" onClick={this.props.onRetry} sx={{ alignSelf: 'flex-start' }}>
+            ניסיון חוזר
+          </Button>
+        </Stack>
+      </ParticipantSurface>
     );
   }
 }

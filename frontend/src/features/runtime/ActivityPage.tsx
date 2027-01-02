@@ -2,6 +2,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
+import { alpha } from '@mui/material/styles';
 import Typography, { type TypographyProps } from '@mui/material/Typography';
 import { useRef, useState } from 'react';
 import { submitAnswer, type ActivityPayload, type SessionState } from './api/runtimeApi.ts';
@@ -9,7 +10,9 @@ import { AnswerEditor } from './AnswerEditor.tsx';
 import { ChatHost } from './ChatHost.tsx';
 import { ContentErrorBoundary } from './ContentErrorBoundary.tsx';
 import { hasPresentation } from './contentPresentation.ts';
+import { ParticipantSurface } from './ParticipantSurface.tsx';
 import { TaskContentView } from './TaskContentView.tsx';
+import { useDocumentTitle } from './useDocumentTitle.ts';
 import {
   classifySubmissionFailure,
   runtimeCodeMessages,
@@ -34,12 +37,22 @@ interface ActivityPageProps {
 function PlainTextBlock({
   value,
   variant,
+  sx,
 }: {
   value: string;
   variant: TypographyProps['variant'];
+  sx?: TypographyProps['sx'];
 }) {
   return (
-    <Typography variant={variant} component="div" dir="auto" sx={{ whiteSpace: 'pre-wrap' }}>
+    <Typography
+      variant={variant}
+      component="div"
+      dir="auto"
+      sx={[
+        { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '72ch' },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
       {value}
     </Typography>
   );
@@ -58,6 +71,8 @@ export function ActivityPage({
   // The confirmed activity is no longer in progress, so the chat unmounts at once.
   const [confirmed, setConfirmed] = useState(false);
   const inFlight = useRef(false);
+  const heading = `פעילות ${activity.position} מתוך ${activity.total}`;
+  useDocumentTitle(heading);
 
   async function handleSubmit() {
     if (inFlight.current) {
@@ -89,11 +104,20 @@ export function ActivityPage({
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h1" component="h1">
-        {`פעילות ${activity.position} מתוך ${activity.total}`}
+      <Typography variant="h1" component="h1" tabIndex={-1} data-stage-focus="">
+        {heading}
       </Typography>
       <PlainTextBlock value={activity.instructions} variant="taskInstructions" />
-      {activity.scenario && <PlainTextBlock value={activity.scenario} variant="body1" />}
+      {activity.scenario && (
+        <PlainTextBlock
+          value={activity.scenario}
+          variant="body1"
+          sx={{
+            borderInlineStart: (theme) => `3px solid ${alpha(theme.palette.primary.main, 0.3)}`,
+            paddingInlineStart: 2,
+          }}
+        />
+      )}
       {!hasPresentation(activity.content) ? (
         // A content type without a view is a content failure and is never shown as another type.
         <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
@@ -108,19 +132,24 @@ export function ActivityPage({
           >
             <Stack spacing={3}>
               <TaskContentView content={activity.content} />
-              <AnswerEditor value={answer} onChange={setAnswer} />
-              {failure !== null && (
-                <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
-              )}
-              <Button
-                variant="contained"
-                onClick={handleSubmit}
-                disabled={pending}
-                startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
-                sx={{ alignSelf: 'flex-start' }}
-              >
-                הגשה
-              </Button>
+              <ParticipantSurface>
+                <Stack spacing={2}>
+                  <AnswerEditor value={answer} onChange={setAnswer} />
+                  {failure !== null && (
+                    <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
+                  )}
+                  <Button
+                    variant="contained"
+                    size="large"
+                    onClick={handleSubmit}
+                    disabled={pending}
+                    startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
+                    sx={{ alignSelf: 'flex-start', minWidth: 144 }}
+                  >
+                    הגשה
+                  </Button>
+                </Stack>
+              </ParticipantSurface>
             </Stack>
           </ContentErrorBoundary>
           {/* Appended after the shared controls, so the content and editor keep their order

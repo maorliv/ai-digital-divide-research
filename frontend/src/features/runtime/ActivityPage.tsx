@@ -7,6 +7,9 @@ import { useRef, useState } from 'react';
 import { submitAnswer, type ActivityPayload, type SessionState } from './api/runtimeApi.ts';
 import { AnswerEditor } from './AnswerEditor.tsx';
 import { ChatHost } from './ChatHost.tsx';
+import { ContentErrorBoundary } from './ContentErrorBoundary.tsx';
+import { hasPresentation } from './contentPresentation.ts';
+import { TaskContentView } from './TaskContentView.tsx';
 import {
   classifySubmissionFailure,
   runtimeCodeMessages,
@@ -23,6 +26,8 @@ interface ActivityPageProps {
   onConfirmed: () => void;
   /** The server refused the submission because its state moved on. */
   onSuperseded: (error: unknown) => void;
+  /** Requests the content of this activity again, which resumes it. */
+  onReload: () => void;
 }
 
 /** Research text shown as plain text: line breaks kept, never interpreted as HTML or Markdown. */
@@ -40,20 +45,12 @@ function PlainTextBlock({
   );
 }
 
-/** The source materials of a `plain_text` variant; undefined for a type without a view here. */
-function plainTextSource(content: ActivityPayload['content']): string | null | undefined {
-  if (content.task_type !== 'plain_text') {
-    return undefined;
-  }
-  const source = (content as { source_materials?: unknown }).source_materials;
-  return typeof source === 'string' && source !== '' ? source : null;
-}
-
 export function ActivityPage({
   activity,
   activityState,
   onConfirmed,
   onSuperseded,
+  onReload,
 }: ActivityPageProps) {
   const [answer, setAnswer] = useState('');
   const [pending, setPending] = useState(false);
@@ -61,7 +58,6 @@ export function ActivityPage({
   // The confirmed activity is no longer in progress, so the chat unmounts at once.
   const [confirmed, setConfirmed] = useState(false);
   const inFlight = useRef(false);
-  const source = plainTextSource(activity.content);
 
   async function handleSubmit() {
     if (inFlight.current) {
@@ -98,25 +94,35 @@ export function ActivityPage({
       </Typography>
       <PlainTextBlock value={activity.instructions} variant="taskInstructions" />
       {activity.scenario && <PlainTextBlock value={activity.scenario} variant="body1" />}
-      {source === undefined ? (
+      {!hasPresentation(activity.content) ? (
         // A content type without a view is a content failure and is never shown as another type.
         <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
       ) : (
         <>
-          {source !== null && <PlainTextBlock value={source} variant="body1" />}
-          <AnswerEditor value={answer} onChange={setAnswer} />
-          {failure !== null && (
-            <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
-          )}
-          <Button
-            variant="contained"
-            onClick={handleSubmit}
-            disabled={pending}
-            startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
-            sx={{ alignSelf: 'flex-start' }}
+          {/* Without its content the task cannot be answered, so the editor is withheld with it.
+              The typed answer is kept in this component. */}
+          <ContentErrorBoundary
+            key={activity.activity_id}
+            content={activity.content}
+            onRetry={onReload}
           >
-            הגשה
-          </Button>
+            <Stack spacing={3}>
+              <TaskContentView content={activity.content} />
+              <AnswerEditor value={answer} onChange={setAnswer} />
+              {failure !== null && (
+                <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
+              )}
+              <Button
+                variant="contained"
+                onClick={handleSubmit}
+                disabled={pending}
+                startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                הגשה
+              </Button>
+            </Stack>
+          </ContentErrorBoundary>
           {/* Appended after the shared controls, so the content and editor keep their order
               and width in every condition (10.3). */}
           <ChatHost activity={activity} activityState={confirmed ? 'completed' : activityState} />

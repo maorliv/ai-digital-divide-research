@@ -188,23 +188,23 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
     - _Requirements: 14.3, 14.4, 14.10, 14.13, 14.14, 14.15, 14.19, 14.21_
     - _Design: States, Behavior rules, F-2, F-4, F-9, R5, R7_
 
-- [ ] 6. Batch 6: Failure, retry and accessibility behavior of the panel
+- [x] 6. Batch 6: Failure, retry and accessibility behavior of the panel
   - Deliverable: the participant-facing failure handling that never claims more than is known, the safe retry and discard behavior, the redirect presentation, the mock label and the accessibility pass.
   - Prerequisites: Batch 5 merged. Approval of the retry mechanism and the recovery rules (OD-1 to OD-4), recorded by DG-12. The Discard action stays deferrable under the trim order of "Scope and fallback".
   - Verification: Vitest and React Testing Library for the retry and discard flows, plus the manual checks named below.
   - Completion: after any failure the participant sees a message that does not state what is unknown, a retry never creates a duplicate, and the label appears exactly where chat is available.
   - Stop point: report and wait for approval. Peer review is mandatory (retry and failure semantics visible to the participant). Under time pressure the Discard action is trimmed before the retry.
-  - [ ] 6.1 Implement retry with the same key and the unknown-outcome message
+  - [x] 6.1 Implement retry with the same key and the unknown-outcome message
     - One request is in flight. The request key and text stay in memory only and a retry reuses the key and sends the same logical request, never a new message. A technical failure or an unknown outcome (a client timeout of 30 seconds counts) shows a Hebrew message that the operation failed or could not be confirmed, offers a retry of the same message only while chat access remains authorized and the recovery rules allow it, and never states or implies guaranteed recovery. The original messages returned through an authorized retry display once.
     - Tests: a failure offers Retry with the same key and text, and after a simulated refresh no Retry is offered (F-5). A retry that returns the original turn shows each message once (F-1).
     - _Requirements: 14.11, 14.16, 14.20_
     - _Design: Behavior rules, LD-10, F-5_
-  - [ ] 6.2 Implement Discard and the redirect presentation
+  - [x] 6.2 Implement Discard and the redirect presentation
     - Discard asks for confirmation, drops the key and text, reloads the history, never refills the composer and never resends, so a turn that commits after a Discard appears once. A redirect response is shown as an ordinary assistant message, never as an error or Refusal, and keeps the input enabled only while chat remains available. A redirect that arrives after chat became unavailable shows no content and does not re-enable the input.
     - Tests: Discard behavior including a turn that commits afterwards (F-5). A redirect displays as an assistant message and never as an error. A late redirect is discarded.
     - _Requirements: 14.22, 14.14, 14.15_
     - _Design: Behavior rules, LD-10, F-5_
-  - [ ] 6.3 Add the mock label, the Hebrew text catalog and the accessibility pass
+  - [x] 6.3 Add the mock label, the Hebrew text catalog and the accessibility pass
     - The component draws the single visible Hebrew label that marks the chat as mocked and synthetic, shows it only while chat is available, and never shows it or any chat element where chat is unavailable. All Hebrew messages come from one catalog by error code. The panel keeps Hebrew right-to-left layout, keyboard operation, visible focus indicators, contrast targets and 200 percent text size, with no claim of verified compliance.
     - Tests: the label and the input exist only in the available states (F-8). Manual: keyboard use, right-to-left layout and 200 percent text size (M-5), and a screen-reader pass over the message list and the status announcements. Record results and gaps.
     - _Requirements: 14.12, 14.23_

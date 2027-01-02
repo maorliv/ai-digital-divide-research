@@ -15,7 +15,7 @@ import { chatReducer, initialChatState, orderedMessages } from './chatState.ts';
 import type { ChatAction } from './chatState.ts';
 import { checkContent } from './contentRules.ts';
 import type { ContentProblem } from './contentRules.ts';
-import { chatMessages } from './messages.he.ts';
+import { chatMessages, contentProblemMessages } from './messages.he.ts';
 
 function isRefusal(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -46,10 +46,8 @@ function sendErrorAction(activityId: string, error: unknown): ChatAction {
     : { type: 'send_failed', activityId };
 }
 
-const problemMessages: Record<ContentProblem, string> = {
-  blank_content: chatMessages.blankContent,
-  too_long: chatMessages.tooLong,
-};
+/** A send without a response by then is aborted and treated as an unknown outcome (LD-10). */
+const SEND_TIMEOUT_MS = 30_000;
 
 /**
  * The chat of one activity. Runtime mounts it only while chat is available and passes nothing
@@ -59,6 +57,13 @@ export function ChatPanel({ activityId }: { activityId: string }) {
   const [state, dispatch] = useReducer(chatReducer, activityId, initialChatState);
   const [historyAttempt, setHistoryAttempt] = useState(0);
   const sendScope = useRef<AbortController | null>(null);
+  // The key of the failed message whose Discard awaits confirmation. Every send closes it,
+  // and a later failure has another key, so a stale confirmation never shows.
+  const [discardKey, setDiscardKey] = useState<string | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
+  const confirmDiscardRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
   const labelId = useId();
 
   // A send belongs to the activity it was made for. Changing the activity, unmounting or a
@@ -93,6 +98,29 @@ export function ChatPanel({ activityId }: { activityId: string }) {
   // Until the new activity's history arrives, nothing of the previous conversation shows.
   const view = state.activityId === activityId ? state : initialChatState(activityId);
   const pending = view.send.phase === 'pending';
+  const confirmingDiscard =
+    view.send.phase === 'send_failed' && discardKey !== null && discardKey === view.send.requestKey;
+
+  // Keyboard focus follows the confirmation, so it is never left on a removed button: to the
+  // confirm action when it opens, back to Discard on cancel, or to the composer after a discard.
+  useEffect(() => {
+    if (confirmingDiscard) {
+      confirmDiscardRef.current?.focus();
+    } else if (wasConfirming.current) {
+      (discardRef.current ?? composerRef.current)?.focus();
+    }
+    wasConfirming.current = confirmingDiscard;
+  }, [confirmingDiscard]);
+
+  /**
+   * Gives up on the failed message. The text does not return to the composer and nothing is
+   * resent. History is read once; a turn that commits later shows once in a later read (F-5).
+   */
+  function discard() {
+    dispatch({ type: 'discarded', activityId });
+    setDiscardKey(null);
+    setHistoryAttempt((attempt) => attempt + 1);
+  }
 
   function send() {
     const scope = sendScope.current;
@@ -110,17 +138,38 @@ export function ChatPanel({ activityId }: { activityId: string }) {
       view.send.phase === 'send_failed' && view.send.requestKey
         ? view.send.requestKey
         : crypto.randomUUID();
+    setDiscardKey(null);
     dispatch({ type: 'send_started', activityId, requestKey });
-    sendChatMessage(activityId, { request_key: requestKey, content }, scope.signal).then(
+    // The request is aborted by its scope or by the timeout. Either way its response is never
+    // applied; after a timeout the server may still store the turn, and a retry returns it.
+    const request = new AbortController();
+    const scopeSignal = scope.signal;
+    const abandon = () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+    const settle = () => {
+      clearTimeout(timer);
+      scopeSignal.removeEventListener('abort', abandon);
+    };
+    const timer = setTimeout(() => {
+      settle();
+      request.abort();
+      dispatch({ type: 'send_failed', activityId });
+    }, SEND_TIMEOUT_MS);
+    scopeSignal.addEventListener('abort', abandon, { once: true });
+    sendChatMessage(activityId, { request_key: requestKey, content }, request.signal).then(
       (turn) => {
-        if (!scope.signal.aborted) {
+        if (!request.signal.aborted) {
+          settle();
           dispatch({ type: 'turn_received', activityId, turn });
         }
       },
       (error: unknown) => {
-        if (scope.signal.aborted) {
+        if (request.signal.aborted) {
           return;
         }
+        settle();
         // After a refusal nothing of this activity is applied any more (14.15).
         if (isRefusal(error)) {
           scope.abort();
@@ -195,8 +244,42 @@ export function ChatPanel({ activityId }: { activityId: string }) {
           </Box>
         )}
         {view.send.phase === 'send_failed' && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            {chatMessages.sendFailed}
+          // Retry resends the same key and text. It exists only in memory, so a refresh or an
+          // unmount removes it, and a refusal replaces the whole panel (14.11, 14.20). The
+          // buttons sit below the text and wrap, so they stay usable at 200 percent text size.
+          <Alert severity={confirmingDiscard ? 'warning' : 'error'} sx={{ mt: 2 }}>
+            {confirmingDiscard ? chatMessages.discardConfirm : chatMessages.sendFailed}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+              {confirmingDiscard ? (
+                <>
+                  <Button
+                    ref={confirmDiscardRef}
+                    variant="outlined"
+                    color="inherit"
+                    onClick={discard}
+                  >
+                    {chatMessages.discardConfirmAction}
+                  </Button>
+                  <Button variant="outlined" color="inherit" onClick={() => setDiscardKey(null)}>
+                    {chatMessages.discardCancel}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="outlined" color="inherit" onClick={send}>
+                    {chatMessages.retry}
+                  </Button>
+                  <Button
+                    ref={discardRef}
+                    variant="outlined"
+                    color="inherit"
+                    onClick={() => setDiscardKey(view.send.requestKey)}
+                  >
+                    {chatMessages.discard}
+                  </Button>
+                </>
+              )}
+            </Box>
           </Alert>
         )}
       </Box>
@@ -214,7 +297,8 @@ export function ChatPanel({ activityId }: { activityId: string }) {
             }
             onKeyDown={handleComposerKeyDown}
             error={problem !== null}
-            helperText={problem ? problemMessages[problem] : chatMessages.sendHint}
+            inputRef={composerRef}
+            helperText={problem ? contentProblemMessages[problem] : chatMessages.sendHint}
             slotProps={{ input: { readOnly: pending }, htmlInput: { dir: 'auto' } }}
           />
           <Box>

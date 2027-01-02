@@ -291,16 +291,16 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 10.3_
     - _Design: Chat hosting, Layout parity_
 
-- [ ] 11. Batch 11: Spec 03 verification and demo readiness
+- [x] 11. Batch 11: Spec 03 verification and demo readiness
   - Deliverable: the evidence that the module meets its acceptance criteria and its part of the V1 verification list, its section of the manual end-to-end demo checklist and its known gaps, including the entry-limiting gate.
   - Prerequisites: Batches 1 to 10 merged. The shared CI jobs. For the Full V1 manual acceptance (Task 11.1 Full V1 run and Task 11.2 Full V1 steps) two joint checkpoints must have passed: Spec 04, Batch 7 (the real `ChatPanel` mounted by this module's host, replacing the stub) and Spec 05, Batch 8 with Task 8.2 (real Monitoring history read from the real Spec 04 provider, not a fake and not Spec 04, Batch 4 alone). The Minimum V1 checkpoint (Batch 8) never waits for them. Neither checkpoint requires Batch 11, so the graph has no cycle: Spec 04, Batch 7 needs Batch 10, and Spec 05, Task 8.2 needs Spec 04, Batch 7.
   - Verification: the full backend and frontend suites, lint, type checks, the migration and generation checks, and the Full V1 run with the real chat component and the real Monitoring history.
   - Completion: results are reported with actual commands, failures and skipped checks, and the demo checklist covers the participant steps of this module.
   - Stop point: report and wait for approval.
-  - [ ] 11.1 Run the module checks for Full V1
+  - [x] 11.1 Run the module checks for Full V1
     - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check, then the Full V1 flow with both conditions and a mobile-plan activity. Run the Minimum V1 setting again to show that the fallback holds. The Full V1 acceptance uses the real `ChatPanel` of Spec 04, Batch 7 and the real Monitoring history of Spec 05, Task 8.2 on data produced by real participant and chat flows, and any "no chat was attempted" conclusion from an empty history is not drawn. Report every command and result honestly, and list unrun checks as unrun.
     - _Requirements: 4.2, 10.3, 16.4_
     - _Design: Testing Strategy, Minimum V1 and Full V1_
-  - [ ] 11.2 Write the module's demo checklist section and known gaps
+  - [x] 11.2 Write the module's demo checklist section and known gaps
     - Add the Full V1 steps to the section written in Task 8.2: confirm that the AI condition shows the chat and the no-AI condition shows nothing, complete a mobile-plan activity, and read the results and the history in Monitoring. Known gaps to add to those of Task 8.2: provisional timing semantics (A1 to A6), the stopped-path dead end, no abandonment detection or time-limit enforcement, no consent or withdrawal screens, no autosave, and the gate that limiting entry attempts by code is mandatory before any real participant and is not built.
     - _Design: Testing Strategy, Items disclosed, Implementation Blockers_

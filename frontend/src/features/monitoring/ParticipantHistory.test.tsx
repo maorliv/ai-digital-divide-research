@@ -158,7 +158,8 @@ describe('Participant history presentation (FT-7, FT-8)', () => {
     renderDetail();
     await historySection();
     expect(vi.mocked(api.readParticipantDetail)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.readParticipantHistory)).toHaveBeenCalledTimes(1);
+    // The section commits before the passive effect that starts the history request has run.
+    await waitFor(() => expect(vi.mocked(api.readParticipantHistory)).toHaveBeenCalledTimes(1));
     const detailOrder = vi.mocked(api.readParticipantDetail).mock.invocationCallOrder[0];
     const historyOrder = vi.mocked(api.readParticipantHistory).mock.invocationCallOrder[0];
     expect(detailOrder).toBeLessThan(historyOrder ?? 0);

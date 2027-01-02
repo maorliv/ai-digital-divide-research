@@ -210,21 +210,21 @@ Concrete mock replies and the Hebrew texts of the chat are written and reviewed 
     - _Requirements: 14.12, 14.23_
     - _Design: Hebrew text catalog, Accessibility and RTL, F-8, M-5_
 
-- [ ] 7. Batch 7: Integration with Runtime, Participants and Monitoring and Full V1 verification
+- [x] 7. Batch 7: Integration with Runtime, Participants and Monitoring and Full V1 verification
   - Deliverable: the chat running inside the real activity view with the real identification and activity context, the records read by Monitoring, and the module's evidence and demo checklist section.
   - Prerequisites: Batches 1 to 6 merged. Spec 02, Batch 4 and Spec 03, Batch 10 merged. Spec 05's records reader or a contract-conforming reader. Shared CI jobs for tests, drift check and migration head.
   - Verification: the contract-conformance suite run against the real modules, the full backend and frontend suites, and the Full V1 manual run with synthetic data.
   - Joint checkpoint: this batch needs Spec 03, Batch 10 and Spec 02, Batch 4 and not Spec 05, Batch 8 or Spec 03, Batch 11, which both wait for this batch, so the dependency graph has no cycle.
   - Completion: an AI-condition activity shows the chat and persists its history, a no-AI activity shows nothing and a direct request is refused, and the history is readable by Monitoring.
   - Stop point: report and wait for approval. Peer review is mandatory (integration of shared contracts).
-  - [ ] 7.1 Replace the fakes and run the contract conformance suite
+  - [x] 7.1 Replace the fakes and run the contract conformance suite
     - Run the gateway tests against the real `identify_participant` and `get_activity_context`, fix drift through the contract change process and never by bypassing a boundary, confirm that the real Runtime host mounts the component with only `activityId` and unmounts it when the activity is confirmed, and that exactly one mock label shows in an eligible activity and none otherwise. Confirm the ordering of authorization against the end of an activity with both orderings (I-17 against the real Runtime commit) and run the two-tab check of F-9 against the real host, recording the stale-tab window before the second tab learns of the completion.
     - _Requirements: 3.1, 14.3, 14.23_
     - _Design: Ordering of chat authorization against the Runtime end boundary, Testing Strategy_
-  - [ ] 7.2 Run the module checks and the Full V1 verification
+  - [x] 7.2 Run the module checks and the Full V1 verification
     - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check with the `full` schema, an invariant scan on a mixed workload, and the manual items: an AI activity with send, reload and no duplicates, a no-AI activity with no chat element and a refused direct request, a submission while a chat request is pending, a Minimum V1 build with no chat and no endpoint, keyboard and zoom checks, and a backend stop during a send followed by a retry with no duplicate (M-1 to M-6). Report every command and result honestly and list unrun checks as unrun.
     - _Requirements: 1.1, 10.1, 13.4_
     - _Design: Testing Strategy, Manual checklist items_
-  - [ ] 7.3 Write the module's demo checklist section and known gaps
+  - [x] 7.3 Write the module's demo checklist section and known gaps
     - Steps as the manual items above. Known gaps to list: a failed turn loses its prompt, the analysis treatment of a request that overlaps the end of an activity, the stale second-tab display window before the tab learns of the completion, retention of unrelated questions, no recording of refused attempts, no pagination or rate limit, no production access control, and a mock that is not pilot-ready.
     - _Design: Manual checklist items, Items for pull request disclosure_

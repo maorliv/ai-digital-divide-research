@@ -414,3 +414,72 @@ Automated checks on the same commit:
 | CI on `main` | Green |
 
 Not run: a pass by a person, a screen reader, contrast measurement, and a stopped backend during a submission. The known gaps are those of the module sections above and of `docs/known-gaps.md`. This run is a synthetic demonstration. It claims neither accessibility compliance nor readiness for real participants.
+
+## Spec 04, AI interaction: Full V1 integration, demo steps and known gaps (Batch 7)
+
+Runtime's `ChatHost` now mounts the real `ChatPanel` from `ai-interaction`, and the stub of Spec 03, Batch 10 is removed. The statuses of the Spec 03 (Batch 10) and Spec 04 (Batch 6) sections above still describe their own runs. `Verified (API)` means the server responses and the stored rows were checked. It does not cover the rendered page.
+
+### Automated evidence
+
+| Check | Where | Covers |
+| --- | --- | --- |
+| Real providers | `backend/tests/integration/ai_interaction/test_real_runtime_context.py` | The chat routes with the real `identify_participant` and `get_activity_context` on the request's session: served in the active AI activity, refused in every other state, in another path and after completion, 401 before any context read, and fail-closed 503 when the context read fails. |
+| I-17 against the real Runtime commit | Same file | A chat read held inside the real submission transaction, after `ended_at` and before the commit, is authorized and stored. A read after the commit is refused with no row and no source call. After the commit no send, retry or history request returns content. |
+| Host with the real panel | `frontend/src/features/runtime/ChatHost.realPanel.test.tsx` | The host passes only `activityId`, exactly one mock label shows in an eligible activity, and no chat element and no chat request exist when Full V1 is off, access is false, or the activity is not in progress. On confirmation the panel unmounts, aborts its pending send and never shows the response. |
+| F-9 against the real host | Same file | Two real `ActivityPage` tabs on one fake backend in both orderings and with a host unmount. Tab A's submission is confirmed while tab B's chat request is pending. |
+| Invariant scan (I-15) | `backend/tests/integration/ai_interaction/test_chat_concurrency.py` | A randomized mixed workload of turns, retries, key reuse, source failures and uncertain commits keeps complete turns, no gaps, adjacent pairs and one turn per key. |
+
+Ruff, pytest on real PostgreSQL, the migration head check, ESLint, Prettier, TypeScript, Vitest and the `gen:api` drift check (the export always uses the `full` composition) run through `scripts/implementation_workflow/cli.py verify` and CI on pull request #97. Their results are reported there and are not repeated here.
+
+### Stale-tab window (F-9, recorded under jsdom)
+
+Tab B learns that tab A's submission completed the activity only from a refusal of its own next chat request or when its own host unmounts the panel (for example after a reload). Nothing else tells it. Until then tab B shows the activity, its editor and submit control, and the chat.
+
+| Ordering | From tab A's confirmation | Until tab B learns | What tab B showed in between |
+| --- | --- | --- | --- |
+| 1. Tab B's request is authorized before the commit | Tab B still shows the chat with its request pending | Its next request is refused, then it shows only the unavailable notice | The response authorized before the commit (two messages), with the composer enabled. The turn is stored. |
+| 2. Tab B's request is read after the commit | Tab B still shows the chat with its request pending | That same request is refused | Nothing of the request. No turn is stored. |
+| 3. Tab B's host unmounts the panel | Tab B still shows the chat with its request pending | The unmount | Nothing. The late response of the authorized, stored turn is discarded. |
+
+The window has no time bound. It lasts until one of those events happens.
+
+### Manual Full V1 run
+
+Run on 2027-01-02 at commit `e74ea2f`, with `release_scope` set to `full`, a scratch database seeded with `seed --profile full`, and the synthetic participants 200002 (path 0: activity 1 without AI access, activity 2 with it) and 200003 (path 1: activity 1 with AI access). The steps used the HTTP API from PowerShell. Stored rows were read with `psql`. No browser was used in that run. The scratch database was dropped afterwards.
+
+The browser rows come from two later runs. In both, Claude ran Chrome with a script, not a person, against the real backend with synthetic seed data only. `Verified (manual)` below means such a scripted run.
+
+- **Run A.** Claude's scripted Chrome run (not a person) on Maor's locally merged tree (c0c9d22 merged with b9e982a, plus his test-only patch), 2027-01-02, `release_scope=full`, scratch databases. Its results are reported in [PR #97, comment 8306160814](https://github.com/maorliv/ai-digital-divide-research/pull/97#issuecomment-8306160814) and are recorded here as reported. This was not the final head. `git merge-tree --write-tree c0c9d22 b9e982a` gives tree `6a466ad`, which differs from the tree of `6323549` only in `ChatHost.realPanel.test.tsx` and `PlanCatalogView.test.tsx`. The non-test files of that merge therefore equal those of `6323549`.
+- **Run B.** On 2027-01-02 from 12:14 to 12:16 UTC at commit `6323549`, against a scratch database seeded with `--profile full` and `--profile minimum` and dropped afterwards, with no mock delay. It covered only what run A did not: M-4 and the `mobile_plan` start on this head. The browser tooling was installed outside the repository. The logs and screenshots, each with its UTC time and the commit tested, are on Yehli's machine under `C:\Users\User\s04-b07-browser-evidence\` and are not committed.
+
+| Check | What was done and seen | Status |
+| --- | --- | --- |
+| M-1 AI activity: send, reload, no duplicates | History was empty. A send returned 200 with both messages. The same key and text sent again returned 200 with an identical body. The history read that a reload makes returned two messages with sequences 1 and 2, and `interaction_record` held one participant row and one assistant row. | Verified (API) |
+| M-1 in the browser | Run A: a send and a page reload showed the same conversation once. After a lost response, Retry used the same key and stored one turn. | Verified (manual), run A |
+| M-2 no-AI activity | In activity 1 of participant 200002, `GET` and `POST` on the chat route both returned 403. After activity 2 was submitted, both returned 403 there too. | Verified (API) |
+| M-2 no chat element | Run A: the no-AI activities showed no chat element and no mock label. | Verified (manual), run A |
+| M-3 submission while a chat request is pending | For participant 200003, a chat request and the submission were sent together. Both returned 200. At the server, the participant message was received 6 ms before `ended_at` and the reply was stored 3 ms after it (the late-response case). A later history read returned 403. The mock replies within milliseconds, so the overlap was only a few milliseconds. Submission latency was not measured in a browser. | Verified (API), short overlap only |
+| M-3 in the browser | Run A: with a mock delay of 2.5 s, a submission made while the chat request was pending was confirmed in about 0.1 s. The chat left the page, the late reply never showed, and the turn was stored. The comment does not say how the delay was made. Run B did not repeat this check. | Verified (manual), run A, as reported |
+| M-4 Minimum V1 build | A backend with `release_scope` `minimum` listed 18 paths in `/api/v1/openapi.json` and none under `ai-interaction`. `GET` and `POST` on the chat route returned 404. The page is covered by the next row. | Verified (API) |
+| M-4 in the browser | Run B, backend with `release_scope` `minimum`. Participant 100002 opened activity 1 of the Minimum experiment, and participant 200002 opened activity 4 of the Full experiment, a `mobile_plan` activity. Both activities have AI access assigned. Neither page showed a chat element, the mock label or any chat wording. The start payloads had no `ai_access_allowed` field, and the pages sent no chat or history request. Direct `GET` and `POST` on the chat route returned 404 for both activities. `/api/v1/openapi.json` listed 18 paths, none under `ai-interaction` and no history route, and `interaction_record` stayed empty. | Verified (manual), run B |
+| M-5 keyboard, right-to-left layout and 200 percent text size | Run A: the Tab order was the answer editor, submit, the composer and Send. The direction was right to left. At a root text size of 200 percent the page did not scroll sideways. Run A reported nothing else of M-5: not Retry, Discard or the confirmation by keyboard, Ctrl+Enter, the focus indicator, the send icon or the failure buttons at 200 percent. | Partly verified (manual), run A |
+| M-5 browser zoom, screen reader and contrast | The browser zoom itself was not changed, no screen reader was used and no contrast was measured. | Not verified |
+| M-6 backend stopped during a send | The backend was stopped before the send, not during it, because the mock replies within milliseconds. The send failed with a connection error. After the restart, a retry with the same key and text returned 200, a second retry returned an identical body, and the history held two messages with sequences 1 and 2. The panel's failure message and Retry were not seen in a browser in that run. | Verified (API), stop before the send |
+| M-6 in the browser | Run A: the backend was killed while the send was pending. The failure message showed, the answer stayed editable and nothing was stored. After a restart, Retry stored one turn. Run B did not repeat this check. | Verified (manual), run A |
+| Full seed in the browser | Run A: participant 200002 completed all four activities, both `mobile_plan` activities included. Monitoring read completed and 4 of 4, and showed messages only in the two AI activities. | Verified (manual), run A |
+| `mobile_plan` start on `6323549` | Run B, backend with `release_scope` `full`: participant 200002 submitted activities 1 and 2, then started activity 3 (`mobile_plan`, no AI access) and activity 4 (`mobile_plan`, AI access). Both starts returned 200. Each page showed both offers and the answer editor and no content error, and activity 4 showed one chat panel. | Verified (manual), run B |
+| History readable by Monitoring | `GET /researcher/experiments/{id}/monitoring/participants/{id}/history` for participant 200002 returned 200. The AI activity's occurrence listed its two messages with sequences 1 and 2, and the other occurrences listed none. | Verified (API) |
+
+Resolved finding: in the API run at `e74ea2f`, starting activity 3 (a `mobile_plan` task) on the seeded `full` path returned 503 `content_unavailable`, so that run covered only the two `plain_text` activities of participant 200002. PR #96 (S03-B09, merged as `b9e982a`) resolved it. In run A participant 200002 completed both `mobile_plan` activities, and in run B both `mobile_plan` starts returned 200 at `6323549`.
+
+### Known gaps (Batch 7)
+
+- A failed turn loses its prompt. A send that fails technically stores nothing, and the text exists only in the panel's memory, so a refresh or an unmount loses it (OD-3, XD-9).
+- The analysis treatment of a request that overlaps the end of an activity is open. Such a turn is stored, and its assistant message can be timestamped after `ended_at`, as in M-3 (OD-1, RD-1).
+- A stale second tab can display a response that was authorized before the commit, for as long as the window above lasts. No cross-tab mechanism exists (R7).
+- Unrelated questions are kept. Every stored message is retained whatever its relation to the task (OD-15, OD-16).
+- Refused attempts are not recorded. A 401, a 403 or a validation failure leaves no research record (OD-6, OD-8).
+- History has no pagination (OD-12), and neither chat route has a rate limit.
+- There is no production access control. The participant credential is the only check on the chat routes, and the researcher routes, including the Monitoring history, have no authentication (KG-01).
+- The mock is not pilot-ready. Its replies are deterministic synthetic fixtures, not a model, and the Hebrew wording has not been reviewed.
+- M-1 to M-6 ran in a browser only as scripted runs, not by a person. Run A was not on the final head, and the comment does not say how its M-3 delay was made. The browser zoom itself was not changed, no screen reader was used and no contrast was measured. No accessibility compliance is claimed.

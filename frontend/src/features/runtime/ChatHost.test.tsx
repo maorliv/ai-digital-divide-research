@@ -10,21 +10,30 @@ const ACTIVITY_ID = '7d3f1c2a-0b4e-4a51-9c7e-2f8d6b1a3e90';
 const NEXT_ID = '5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e';
 const MOCK_LABEL = 'תווית צ׳אט מדומה';
 
-// A stub with the props of the real `ChatPanel`: it draws the one mock label, requests its
-// history through the shared API layer on mount and shows a pending request that never ends.
-const panel = vi.hoisted(() => ({ mounts: [] as string[], unmounts: [] as string[] }));
+// Stands in for the `ChatPanel` export of `ai-interaction`, so the host logic is tested alone
+// (`ChatHost.realPanel.test.tsx` mounts the real component). It records the props it gets,
+// draws the one mock label, requests its history through the shared API layer on mount and
+// shows a pending request that never ends.
+const panel = vi.hoisted(() => ({
+  mounts: [] as string[],
+  unmounts: [] as string[],
+  propNames: [] as string[],
+}));
 
-vi.mock('./ChatPanelStub.tsx', async () => {
+vi.mock('../ai-interaction/index.ts', async () => {
   const { useEffect } = await import('react');
   const { apiRequest } = await import('../../shared/api/index.ts');
-  function StubChatPanel({ activityId }: { activityId: string }) {
+  function StubChatPanel(props: { activityId: string }) {
+    const { activityId } = props;
+    const propNames = Object.keys(props).join(',');
     useEffect(() => {
       panel.mounts.push(activityId);
+      panel.propNames.push(propNames);
       apiRequest('GET', `/ai-interaction/activities/${activityId}/messages`).catch(() => {});
       return () => {
         panel.unmounts.push(activityId);
       };
-    }, [activityId]);
+    }, [activityId, propNames]);
     return (
       <div data-panel={activityId}>
         <p>{MOCK_LABEL}</p>
@@ -108,6 +117,7 @@ afterEach(() => {
   sessionStorage.clear();
   panel.mounts.length = 0;
   panel.unmounts.length = 0;
+  panel.propNames.length = 0;
 });
 
 describe('ChatHost availability', () => {
@@ -136,6 +146,7 @@ describe('ChatHost availability', () => {
     expect(container.querySelectorAll('[data-chat-host]')).toHaveLength(1);
     expect(screen.getAllByText(MOCK_LABEL)).toHaveLength(1);
     expect(panel.mounts).toEqual([ACTIVITY_ID]);
+    expect(panel.propNames).toEqual(['activityId']);
     const calls = chatCalls(fetchMock);
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe(`/api/v1/ai-interaction/activities/${ACTIVITY_ID}/messages`);

@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box';
+import { ChatPanel } from '../ai-interaction/index.ts';
 import type { ActivityPayload, SessionState } from './api/runtimeApi.ts';
-// Spec 04, Batch 7 replaces this import with the `ChatPanel` export of `../ai-interaction`.
-import { ChatPanel } from './ChatPanelStub.tsx';
 
 interface ChatHostProps {
   activity: ActivityPayload;

@@ -106,7 +106,10 @@ describe('PlanCatalogView', () => {
     const cardsWithout = screen.getAllByRole('region').map((card) => card.textContent);
     without.unmount();
     renderActivity(payload('a1', true));
-    const cardsWith = screen.getAllByRole('region').map((card) => card.textContent);
+    // With AI access the chat panel appends exactly one region after the offer cards.
+    const regionsWith = screen.getAllByRole('region').map((card) => card.textContent);
+    expect(regionsWith).toHaveLength(cardsWithout.length + 1);
+    const cardsWith = regionsWith.slice(0, cardsWithout.length);
     expect(cardsWith).toEqual(cardsWithout);
   });
 

@@ -212,6 +212,32 @@ Run on 2026-12-27 against the real `participants` and `experiments` modules, wit
 - An activity that is started and never submitted stays `in_progress`. V1 has no time limit, no abandonment state and no researcher action (XD-6, AD-1).
 - `list_submissions` and `get_progress` have no HTTP route. Researcher result screens belong to Spec 05.
 
+### Full V1 steps (Batch 11, Task 11.2)
+
+Run these steps with `release_scope` set to `full` on a database seeded with `--profile full`, using the participant screens on `/participant` and the Monitoring pages on `/researcher`. The statuses come from the Task 11.1 run on 2027-01-02, recorded in the Spec 03, Batch 11 section below. That run used a Playwright script in headless Chrome, and no person ran it.
+
+| Step | What to look at | Status |
+| --- | --- | --- |
+| The AI condition shows the chat | Enter with a code whose path gives the current activity AI access and start it. The page shows one chat host with one mock label, and a sent message shows the participant message and the assistant reply. | Verified (manual) |
+| The no-AI condition shows nothing | Start an activity without AI access. The page shows no chat host, no mock label and no chat or AI wording, and it sends no chat request. A direct chat request for that activity returns 403. | Verified (manual) |
+| Same task presentation in both conditions | Compare the same position on two paths with the opposite condition. Apart from the chat region, the heading, the task content, the editor and the submit button are the same. | Verified (manual) by an HTML comparison. No research reader has reviewed it |
+| Complete a mobile-plan activity | Start a `mobile_plan` activity, open an offer card, read its tabs, close the dialog with Escape, write an answer and submit it. After the confirmation the chat region, if shown, is gone and the next activity is offered. | Verified (manual) |
+| Finish the path | Complete every activity of the path. The completion message is shown, and a re-entry with the code returns the finished state. | Verified (API) for `session_finished_at` only. The Full V1 run did not record the completion message or a re-entry |
+| Read the results in Monitoring | Open the participant in Monitoring. The roster shows the completed count, and the detail page lists every activity as completed with its confirmed answer, its assigned AI access and its server times. | Verified (manual) |
+| Read the history in Monitoring | On the same detail page, each activity with AI access lists its messages in order, and each activity without AI access lists none. An empty history means only that a valid read returned no recorded messages, and it is never read as evidence that no chat was attempted. | Verified (manual) |
+
+### Known gaps (Full V1, Batch 11)
+
+These are added to the Minimum V1 gaps above.
+
+- The timing semantics are provisional. The start and end capture points (A1, A2), the state definitions (A3), the progression policy (A4), late submissions (A5) and the retention of partial output (A6) are not research-approved.
+- The stopped-path dead end stays open. A participant whose activity reached a non-completed terminal state cannot continue and cannot finish, and there is no researcher action. V1 transitions never reach such a state (XD-6, A4).
+- No abandonment detection and no time-limit enforcement. An activity that is never submitted stays `in_progress`, and `timed_out` is never applied (AD-1, PD-1).
+- No welcome, consent, withdrawal or closing screens. Requirements 12 to 15 are proposals and are not built (PD-2).
+- No autosave. An answer that was typed and not submitted exists only in the page and is lost on a refresh. Only persisted-state restoration is built.
+- Entry attempts by code are not limited. Any caller can try participant codes on `POST /runtime/entry` without a limit. This gate is mandatory before any real participant takes part, and it is not built (`docs/release-scope.md`).
+- No person ran the Full V1 steps, no screen reader was used, the browser zoom was not changed and no contrast was measured. No accessibility compliance is claimed.
+
 ## Spec 03, Runtime: chat hosting and layout parity (Batch 10)
 
 Same status values as above. `ChatHost` mounts a stub `ChatPanel` that draws the mock label and makes no request. The real component replaces it at the joint checkpoint Spec 04, Batch 7. Vitest covers the availability rule, the unmount after confirmation, the independence of the editor from chat requests and the layout parity under jsdom only.
@@ -525,3 +551,50 @@ The two failures of MT-4 were made by changing the scratch database, and it was 
 - No review flags, no cancelled state and no researcher authorization (KG-01). The state-card filter is not built.
 - The mock history is not pilot-ready.
 - No person ran these scenarios, no screen reader was used and no contrast was measured. No accessibility compliance is claimed.
+
+## Spec 03, Runtime: Full V1 verification (Batch 11, Task 11.1)
+
+On 2027-01-02 these checks ran on `36aa9ea` (main after Spec 05, Batch 8 Full V1, PR #98), with the real `ChatPanel` of Spec 04, Batch 7 and the real Monitoring history of Spec 05, Task 8.2. `Verified (manual)` means that the Kiro agent ran the check with a Playwright script in headless Chrome, not that a person ran it. `Verified (API)` means the server responses and the stored rows were checked.
+
+### Automated checks
+
+| Command | Result |
+| --- | --- |
+| `uv run ruff check .` and `uv run ruff format --check .` | Passed, 214 files formatted |
+| `uv run pytest` on real PostgreSQL | 1577 passed |
+| `uv run python scripts/check_single_head.py` | One head `0006` |
+| `npm run lint`, `format:check`, `typecheck`, `build` | Passed |
+| `npx vitest run` | 45 files, 364 tests passed |
+| `npm run gen:api` | No drift in the working tree |
+| `python scripts/contract_sync.py check --require-agreed` | OK for the five specs |
+
+### Full V1 run
+
+The backend ran with `release_scope` set to `full` and no mock delay, on a scratch database seeded with `--profile full` and `--profile minimum`. All progress, submissions and messages came from the participant screens. Participants 200002 (path "מסלול א") and 200003 (path "מסלול ב") each completed all four activities. At each position the two paths hold the same variant with the opposite condition. The participant sent one chat message in every activity with AI access.
+
+| Check | What the run showed | Status |
+| --- | --- | --- |
+| AI condition shows the chat | In the four activities with AI access (two `plain_text`, two `mobile_plan`) the start payload carried `ai_access_allowed` true, the page showed one chat host and one mock label, and a sent message showed the participant and assistant messages. | Verified (manual) |
+| No-AI condition shows nothing | In the four activities without AI access the page showed no chat host and no mock label, and the page sent no chat request while the activity was open. Direct `GET` and `POST` on the chat route for the no-AI activities of 200002 returned 403. | Verified (manual) |
+| Same presentation in both conditions (10.3, 16.4) | For each position, the activity region of 200002 and 200003 without the chat host, with generated element ids and the heading text removed, was identical HTML. This holds for both `plain_text` and both `mobile_plan` positions. | Verified (manual) |
+| Mobile-plan activity | Every `mobile_plan` activity showed two offer cards and the answer editor. The first dialog showed the tabs in the order פרטי החבילה, גלישה בארץ, הבהרות, מדינות and closed with Escape. | Verified (manual) |
+| Chat removed after the confirmation | After each confirmation the chat host was gone, and no chat request followed within 0.8 s. | Verified (manual) |
+| Stored rows | All eight activities are `completed` with one submission and a `duration_ms` value, both sessions have `session_finished_at`, `ai_access_allowed` matches the path, and `interaction_record` holds two rows for each AI activity and none for the others. | Verified (API) |
+| Results in Monitoring | The roster read 1, 1, 0, 2, 0 and 0 on the state cards, "4 מתוך 4" for 200002 and 200003 and "0 מתוך 4" for 200004. Each detail page listed the four activities as completed and showed the selected fourth activity with its confirmed answer, its assigned AI access and its server times. | Verified (manual) |
+| History in Monitoring | Both detail pages showed the recorded history heading. Each AI activity listed its two messages with sequences 1 and 2, and each no-AI activity showed zero messages with the wording that a valid read returned no recorded messages. The history endpoint returned 200 with the same occurrences. | Verified (manual) |
+
+The script's own check that the detail page sent a history request failed, because it matched the URL without its query string. The history shown on both pages and the history endpoint response show that the history was read. Every AI activity in this run had a chat turn, so no AI occurrence with an empty history was produced, and no conclusion that a chat was not attempted is drawn from any empty history. That case is covered by the Spec 05, Task 8.2 section above.
+
+### Minimum V1 fallback
+
+The same backend was restarted with `release_scope` set to `minimum`. Participants 100002 and 100003 each completed both activities. Each has one activity with AI access assigned.
+
+| Check | What the run showed | Status |
+| --- | --- | --- |
+| No chat route | `/api/v1/openapi.json` listed 18 paths, none under `ai-interaction` and no history route. Direct `GET` and `POST` on the chat route for both activities of 100003 returned 404. | Verified (API) |
+| No AI element | No start payload carried `ai_access_allowed`. No page showed a chat host, the mock label or chat or AI wording, and the pages sent no chat request. `interaction_record` holds no row for these participants. | Verified (manual) |
+| Results in Monitoring | Both detail pages listed two completed activities and showed the selected second activity with its confirmed answer. For 100003 that activity has AI access, and the page stated that the chat is not available in this version and that the value shown is the assigned access only. The pages sent no history request. | Verified (manual) |
+
+The scratch database was dropped after the run. The script, its log and the screenshots are on Yehli's machine under `C:\Users\User\s03-b11-browser-evidence\` and are not committed.
+
+Not run: a pass by a person, a screen reader, contrast measurement, the browser zoom, a stopped backend during a submission or a send, and a research reader review of the chat region.

@@ -242,6 +242,7 @@ Same status values as above. Vitest covers the offer order, the tab order and la
 | Nothing recorded | With the browser network log open, opening a dialog and switching tabs produce no request, and a refresh shows the cards with every dialog closed. | Not verified |
 
 No accessibility compliance is claimed.
+
 ## Spec 04, AI interaction: panel failure, retry and accessibility (Batch 6)
 
 Same status values as above. Until the joint checkpoint Spec 04, Batch 7, Runtime mounts a stub, so the real `ChatPanel` cannot be opened in the running app and none of these checks was run in a browser. Vitest covers Retry with the same key, the 30-second timeout, the refresh that offers no Retry, Discard with its confirmation and focus moves, the Redirect Response and the mock label states (F-1, F-5, F-8) under jsdom only. The module's full checklist section follows in Batch 7.

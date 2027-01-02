@@ -26,7 +26,12 @@ function payload(activityId = 'a1', aiAccessAllowed = false): ActivityPayload {
           advertised_price: '50',
           data_allowance: '100GB',
           marketing_text: 'שיווק ב',
-          tabs: { plan_details: 'פירוט ב', domestic_browsing: '', clarifications: 'הבהרה', countries: [] },
+          tabs: {
+            plan_details: 'פירוט ב',
+            domestic_browsing: '',
+            clarifications: 'הבהרה',
+            countries: [],
+          },
         },
         {
           company: 'חברת א',

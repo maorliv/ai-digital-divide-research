@@ -48,12 +48,7 @@ function TabPanel({ offer, tab }: { offer: MobilePlanOffer; tab: TabKey }) {
     // A plain scrollable list: no search, filter or letter-range control (16.2).
     // Focusable so that keyboard users can scroll it.
     return (
-      <List
-        dense
-        tabIndex={0}
-        aria-label="רשימת מדינות"
-        sx={{ maxHeight: 240, overflowY: 'auto' }}
-      >
+      <List dense tabIndex={0} aria-label="רשימת מדינות" sx={{ maxHeight: 240, overflowY: 'auto' }}>
         {countries.map((country, index) => (
           <ListItem key={`${index}-${country}`} dir="auto">
             {country}
@@ -102,12 +97,7 @@ function OfferDialog({
             />
           ))}
         </Tabs>
-        <Box
-          role="tabpanel"
-          id={`${id}-panel`}
-          aria-labelledby={`${id}-tab-${tab}`}
-          sx={{ pt: 2 }}
-        >
+        <Box role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} sx={{ pt: 2 }}>
           <TabPanel offer={offer} tab={tab} />
         </Box>
       </DialogContent>

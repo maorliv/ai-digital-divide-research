@@ -7,13 +7,14 @@ routes, and every chat request is authorized by the real `get_activity_context` 
 request's session (`shared-conventions.md`, decision 9), with the real `identify_participant`.
 """
 
+import threading
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -132,12 +133,15 @@ class Participant:
         assert response.status_code == 200, response.text
         return response.json()
 
-    def submit(self, activity_id: uuid.UUID) -> None:
-        response = self.client.post(
+    def post_submission(self, activity_id: uuid.UUID):
+        return self.client.post(
             f"{RUNTIME}/activities/{activity_id}/submission",
             json={"raw_output": "synthetic answer"},
             headers={**self.headers, "Idempotency-Key": str(uuid.uuid4())},
         )
+
+    def submit(self, activity_id: uuid.UUID) -> None:
+        response = self.post_submission(activity_id)
         assert response.status_code == 200, response.text
 
     def history(self, activity_id: uuid.UUID):
@@ -278,4 +282,134 @@ def test_a_failing_context_read_fails_closed(app, client, db, definition, commit
             assert response.json() == {"detail": {"code": "technical_failure"}}
     finally:
         broken.dispose()
+    assert _records(db.engine, participant.id) == []
+
+
+# I-17 against the real Runtime commit (Spec 04 task 7.1). `test_activity_end_ordering.py` covers
+# the same rules with a fake boundary; here the end boundary is the real submission transaction.
+
+
+class SubmissionCommitGate:
+    """Request sessions that hold a Runtime submission transaction open just before its commit.
+
+    The hold starts once the `submission` row is flushed, so `ended_at` is written but not yet
+    committed, and a chat read in that window sees the committed state from before the
+    submission. The gate only observes the session; it changes nothing Runtime writes.
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        self._sessions = sessionmaker(bind=engine, expire_on_commit=False)
+        self.holding = threading.Event()
+        self.release = threading.Event()
+
+    def session(self) -> Iterator[Session]:
+        with self._sessions() as session:
+            event.listen(session, "after_flush", self._note_submission)
+            event.listen(session, "before_commit", self._hold)
+            yield session
+
+    @staticmethod
+    def _note_submission(session: Session, _flush_context: object) -> None:
+        if any(getattr(obj, "__tablename__", None) == "submission" for obj in session.new):
+            session.info["submission_flushed"] = True
+
+    def _hold(self, session: Session) -> None:
+        if session.info.pop("submission_flushed", False):
+            self.holding.set()
+            self.release.wait(10)
+
+
+def _in_ai_activity(client, db, definition) -> tuple[Participant, uuid.UUID]:
+    participant = Participant(client, db, definition, path=0)
+    first, second = participant.activities
+    participant.start()
+    participant.submit(first)
+    participant.start(second)
+    return participant, second
+
+
+def _participant_message_received_at(engine: Engine, participant_id: uuid.UUID):
+    with engine.connect() as conn:
+        return conn.scalar(
+            text(
+                "SELECT created_at FROM interaction_record"
+                " WHERE participant_id = :p AND sender = 'participant'"
+            ),
+            {"p": participant_id},
+        )
+
+
+def _ended_at(engine: Engine, participant_id: uuid.UUID, activity_id: uuid.UUID):
+    with engine.connect() as conn:
+        return conn.scalar(
+            text(
+                "SELECT ap.ended_at FROM activity_progress ap"
+                " JOIN participation p ON p.id = ap.participation_id"
+                " WHERE p.participant_id = :p AND ap.activity_id = :a"
+            ),
+            {"p": participant_id, "a": activity_id},
+        )
+
+
+def test_a_chat_read_before_the_submission_commits_is_authorized(
+    app,
+    client,
+    db,
+    definition,
+    committed_engine,  # noqa: F811
+):
+    """I-17 R1 and R3: the chat request is received after `ended_at`, inside the commit window,
+    and is authorized because its context read sees the state before the commit. R4: once the
+    commit is visible, no send, retry or history request returns content."""
+    participant, activity = _in_ai_activity(client, db, definition)
+    gate = SubmissionCommitGate(committed_engine)
+    source = FakeSource()
+    app.dependency_overrides[get_session] = gate.session
+    app.dependency_overrides[get_mock_source] = lambda: source
+
+    turn = {"request_key": str(uuid.uuid4()), "content": "synthetic question in the commit window"}
+    outcome: dict = {}
+    worker = threading.Thread(
+        target=lambda: outcome.setdefault("response", participant.post_submission(activity))
+    )
+    worker.start()
+    try:
+        assert gate.holding.wait(10)
+        sent = client.post(URL.format(activity), json=turn, headers=participant.headers)
+    finally:
+        gate.release.set()
+        worker.join(10)
+    assert not worker.is_alive()
+    assert outcome["response"].status_code == 200, outcome["response"].text
+
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["assistant_message"]["content"] == source.reply
+    assert [r[1:3] for r in _records(db.engine, participant.id)] == [
+        (1, "participant"),
+        (2, "assistant"),
+    ]
+    ended_at = _ended_at(db.engine, participant.id, activity)
+    assert ended_at is not None
+    assert _participant_message_received_at(db.engine, participant.id) > ended_at
+    assert len(source.calls) == 1
+
+    participant.assert_refused(activity)
+    retry = client.post(URL.format(activity), json=turn, headers=participant.headers)
+    assert retry.status_code == 403, retry.text
+    assert retry.json() == REFUSED
+    assert len(source.calls) == 1
+    assert len(_records(db.engine, participant.id)) == 2
+
+
+def test_a_chat_read_after_the_submission_commits_is_refused(app, client, db, definition):
+    """I-17 R2: the submission commits first, so the chat request is refused with no row and
+    no source call."""
+    participant, activity = _in_ai_activity(client, db, definition)
+    source = FakeSource()
+    app.dependency_overrides[get_mock_source] = lambda: source
+
+    participant.submit(activity)
+
+    participant.assert_refused(activity)
+    assert source.calls == []
     assert _records(db.engine, participant.id) == []

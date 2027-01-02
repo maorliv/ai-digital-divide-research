@@ -230,16 +230,17 @@ No accessibility compliance is claimed.
 
 ## Spec 03, Runtime: interactive mobile-plan task (Batch 9)
 
-Same status values as above. Vitest covers the offer order, the tab order and labels, the empty-tab line, the local-only state, focus entry and return, right-to-left arrow keys, the failure containment and the unsupported-type message under jsdom only. No person has run the checks below, so each is recorded as not verified and no gap result is known yet.
+Same status values as above, plus `Verified (manual)`, which means that on 2027-01-02 Claude ran the check in Chrome with a script, not that a person ran it. The run used the real backend with `release_scope` set to `full` and a scratch database seeded with `--profile full`. Participants 200002 and 200003 each completed all four activities, two of them `mobile_plan`, with and without AI access.
 
 | Check | What to look at | Status |
 | --- | --- | --- |
-| Keyboard only | Read both offers and every tab of each details dialog without a pointer. Focus is always visible, Escape closes the dialog and focus returns to the opening button. | Not verified |
+| Keyboard only | Both offers opened with Enter and every tab was read with the arrow keys and Enter. The left arrow moved to the next tab. Tab stayed inside the dialog and each stop showed a focus indicator. Escape closed the dialog and focus returned to the opening button. | Verified (manual) |
 | Screen reader | The dialog is announced with the plan name, the tabs are announced as a tab list with the selected tab, and the countries list can be read. Record the reader and browser used. | Not verified |
-| 200 percent zoom | At 200 percent zoom, no card or dialog content is cut off, and the tabs and the countries list remain usable. | Not verified |
-| Mixed Hebrew and Latin text | Company names, plan names and prices with Latin letters or digits display in a readable order in the cards and the tabs. | Not verified |
-| Select and copy | Card and dialog text can be selected and copied. No button or control sends the text anywhere. | Not verified |
-| Nothing recorded | With the browser network log open, opening a dialog and switching tabs produce no request, and a refresh shows the cards with every dialog closed. | Not verified |
+| Enlarged text | At a root text size of 200 percent neither the page nor the dialog scrolled sideways, and the tab row offered a scroll arrow for the tabs that did not fit. The browser zoom itself was not changed. | Verified (manual) |
+| Mixed Hebrew and Latin text | Hebrew with digits and prices read in order in the cards and tabs. The seed holds no Latin text in the offers. | Verified for digits only |
+| Select and copy | Text of a dialog tab was selected and copied to the clipboard. No control sends the text anywhere. | Verified (manual) |
+| Nothing recorded | Opening both dialogs and all tabs sent no request and changed no browser storage. A refresh showed both cards with every dialog closed. | Verified (manual) |
+| Content that fails to render | A start response without its offers, made in the browser, showed the error and no editor. The retry resumed the same activity with both offers, and the stored `started_at` did not change. | Verified (manual) |
 
 No accessibility compliance is claimed.
 

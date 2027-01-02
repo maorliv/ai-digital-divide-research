@@ -228,6 +228,20 @@ Layout parity finding (Task 10.3, 2026-12-31): the chat region is appended to th
 
 No accessibility compliance is claimed.
 
+## Spec 03, Runtime: interactive mobile-plan task (Batch 9)
+
+Same status values as above. Vitest covers the offer order, the tab order and labels, the empty-tab line, the local-only state, focus entry and return, right-to-left arrow keys, the failure containment and the unsupported-type message under jsdom only. No person has run the checks below, so each is recorded as not verified and no gap result is known yet.
+
+| Check | What to look at | Status |
+| --- | --- | --- |
+| Keyboard only | Read both offers and every tab of each details dialog without a pointer. Focus is always visible, Escape closes the dialog and focus returns to the opening button. | Not verified |
+| Screen reader | The dialog is announced with the plan name, the tabs are announced as a tab list with the selected tab, and the countries list can be read. Record the reader and browser used. | Not verified |
+| 200 percent zoom | At 200 percent zoom, no card or dialog content is cut off, and the tabs and the countries list remain usable. | Not verified |
+| Mixed Hebrew and Latin text | Company names, plan names and prices with Latin letters or digits display in a readable order in the cards and the tabs. | Not verified |
+| Select and copy | Card and dialog text can be selected and copied. No button or control sends the text anywhere. | Not verified |
+| Nothing recorded | With the browser network log open, opening a dialog and switching tabs produce no request, and a refresh shows the cards with every dialog closed. | Not verified |
+
+No accessibility compliance is claimed.
 ## Spec 04, AI interaction: panel failure, retry and accessibility (Batch 6)
 
 Same status values as above. Until the joint checkpoint Spec 04, Batch 7, Runtime mounts a stub, so the real `ChatPanel` cannot be opened in the running app and none of these checks was run in a browser. Vitest covers Retry with the same key, the 30-second timeout, the refresh that offers no Retry, Discard with its confirmation and focus moves, the Redirect Response and the mock label states (F-1, F-5, F-8) under jsdom only. The module's full checklist section follows in Batch 7.

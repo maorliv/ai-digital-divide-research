@@ -1,4 +1,4 @@
-# Manual end-to-end demo checklist
+﻿# Manual end-to-end demo checklist
 
 Each module adds its own section. The location of this combined file is still open (UD-27 in `docs/integration-plan.md`); this file starts it with the Spec 01 section written by batch `S01-B07`.
 
@@ -483,3 +483,29 @@ Resolved finding: in the API run at `e74ea2f`, starting activity 3 (a `mobile_pl
 - There is no production access control. The participant credential is the only check on the chat routes, and the researcher routes, including the Monitoring history, have no authentication (KG-01).
 - The mock is not pilot-ready. Its replies are deterministic synthetic fixtures, not a model, and the Hebrew wording has not been reviewed.
 - M-1 to M-6 ran in a browser only as scripted runs, not by a person. Run A was not on the final head, and the comment does not say how its M-3 delay was made. The browser zoom itself was not changed, no screen reader was used and no contrast was measured. No accessibility compliance is claimed.
+
+## Spec 05, Monitoring: Full V1 acceptance gate (Batch 8, Task 8.2, first increment)
+
+This section records the automated evidence for the history part of the gate. The browser scenarios are not run yet, so none of them is marked verified. On 2027-01-02 the commands below ran once on this branch at `76618c2` (main after Spec 04, Batch 7, PR 97) against the local PostgreSQL container, with the real Experiments, Participants, Runtime and AI interaction providers.
+
+| Command | Result |
+| --- | --- |
+| `uv run pytest tests/integration/monitoring tests/unit/monitoring` (backend) | 373 passed, 1 warning (httpx deprecation in Starlette's test client) |
+| `npx vitest run src/features/monitoring` (frontend) | 8 files, 104 tests passed |
+
+The backend modules cover UT-7 and IT-11, IT-12, IT-14, IT-15 and IT-16 of `test_history_endpoint.py` and `test_history.py`. The no-AI occurrence with messages exists only as a synthetic integrity-test fixture at the provider level, and no test produces it through the participant authorization path.
+
+### Scenarios still to run for the gate
+
+| Scenario | What to do | Status |
+| --- | --- | --- |
+| MT-10, AI occurrence with messages | Run the Full V1 seed profile, let a participant complete both mobile-plan activities with chat, then open the detail page of that participant. The AI occurrence lists its messages in order and the others list none. | Not verified |
+| MT-10, started occurrence without a submission | Start an activity, chat, and do not submit. The occurrence shows the messages and no output. | Not verified |
+| MT-10, AI occurrence with an empty history | Open an AI occurrence where the participant never sent a message. The page says only that no messages are recorded and never that no chat was attempted. | Not verified |
+| MT-4 to MT-6 with history | Failed history read, offline refresh and a changed participant while a refresh is held, each with history on. | Not verified |
+
+### Known gaps (Batch 8, Full V1)
+
+- Unknown states under unapproved contracts, and history withheld without the linkage guarantees.
+- No review flags, no cancelled state and no researcher authorization (KG-01).
+- The mock history is not pilot-ready.

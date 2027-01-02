@@ -252,22 +252,22 @@ These are provided once by the coordinated shared-foundation batch that the futu
     - Tests: filter round trip through the URL holds only `status` and `path`, create-another is available only after a confirmed or definitely rejected outcome, and no path is ever preselected.
     - _Design: Roster and summary, Dialogs, DD-15, DD-17_
 
-- [ ] 9. Batch 9: Seed, module verification and demo readiness
+- [x] 9. Batch 9: Seed, module verification and demo readiness
   - Deliverable: the synthetic participant seed, the evidence that the module meets its acceptance criteria and its part of the V1 verification list, and its section of the manual end-to-end demo checklist.
   - Prerequisites: Minimum V1 (Tasks 9.1 to 9.3 apart from the Full V1 additions): Batches 1 to 7 merged, with no dependency on Batch 8. Full V1 additions: Batch 8 merged as well, and the Full V1 Experiments seed profile (Spec 01, Task 9.4) for the Full V1 participant set. The Experiments seed. Shared CI jobs for tests, drift check and migration head.
   - Verification: Minimum V1: the full backend and frontend suites, lint, type checks, the migration and generation checks, and the researcher flow without the Batch 8 features. Full V1 adds: the Batch 8 tests and the checks over the Batch 8 features.
   - Completion: Minimum V1: results are reported with actual commands, failures and skipped checks, and the demo checklist covers the core researcher steps. Full V1 adds: the same reporting for Batch 8 and its checklist steps. Minimum V1 completion never waits for Batch 8.
   - Stop point: report and wait for approval.
-  - [ ] 9.1 Provide the idempotent synthetic seed
+  - [x] 9.1 Provide the idempotent synthetic seed
     - `seed.py` builds participants through the service functions after the Experiments seed, with fixed request identifiers per experiment so a rerun finds its own rows as replays, and fixed demonstration codes inserted by the seed only. The set is built per Experiments seed profile: the Minimum V1 set (one unassigned participant, two assigned participants on different paths and one locked participant) uses the Minimum experiment, and the Full V1 set uses only the separate Full V1 experiment of Spec 01, Task 9.4, which was created complete before any assignment because assignment freezes a definition. The seed never extends or edits an experiment that already has assignments, and the Full V1 profile has its own fixed request identifiers and codes. A separate reset command limited to development and test databases removes them. No real person or personal data.
     - Test: running each profile twice leaves one set per profile, the replay never touches an assignment set by a later step, the Full V1 set assigns only after its experiment is complete, and the Minimum V1 experiment is not changed by the Full V1 seed. The seed order (Experiments profile, then Participants profile, per profile) is recorded for the integration plan.
     - _Requirements: 15.6_
     - _Design: Migration and seed, DD-10_
-  - [ ] 9.2 Run the module checks and the Minimum V1 fallback
+  - [x] 9.2 Run the module checks and the Minimum V1 fallback
     - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check. Then run the researcher flow without the Batch 8 features to show that the fallback holds. This part needs only Batches 1 to 7. Once Batch 8 is merged, repeat the checks and run the Batch 8 features as the Full V1 addition. Report every command and result honestly, and list unrun checks as unrun.
     - _Requirements: 15.1, 15.3, 15.4_
     - _Design: Testing strategy_
-  - [ ] 9.3 Write the module's demo checklist section and known gaps
+  - [x] 9.3 Write the module's demo checklist section and known gaps
     - Minimum V1 steps (Batches 1 to 7): create a participant without a path and read the code, assign a path, see the freeze warning, confirm, and see the header change to read-only without a reload. Enter the code in Runtime, reassign before the lock, start the first activity, and confirm that the row shows locked and that reassign and unassign are unavailable. Confirm that no text says a locked participant started.
     - Known gaps to list: guessable six-digit codes and no entry-attempt limit, no credential revocation, no authorization, no assignment history, no cancellation or bulk creation, and integration depends on Specs 01, 03, 04 and 05.
     - Full V1 additions (after Batch 8): copy the code with the copy button, find a participant by code search, filter by status and path, and create several participants with create-another, confirming that no path is preselected.

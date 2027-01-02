@@ -1,4 +1,5 @@
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { useRef, useState } from 'react';
@@ -37,7 +38,7 @@ export function CodeWithCopy({ code }: { code: string }) {
   }
 
   return (
-    <>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
       <span ref={codeRef}>{code}</span>
       <IconButton size="small" aria-label={`${copyCodeLabel} ${code}`} onClick={() => void copy()}>
         <ContentCopyOutlinedIcon fontSize="small" />
@@ -46,10 +47,10 @@ export function CodeWithCopy({ code }: { code: string }) {
         component="span"
         variant="body2"
         role="status"
-        sx={{ fontFamily: 'inherit', ms: 1 }}
+        sx={{ fontFamily: 'inherit', whiteSpace: 'normal' }}
       >
         {outcome === 'copied' ? codeCopiedText : outcome === 'manual' ? copyFallbackText : ''}
       </Typography>
-    </>
+    </Box>
   );
 }

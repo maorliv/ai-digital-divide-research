@@ -7,6 +7,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import { createVariant, updateVariant, type VariantOut } from './api.ts';
 import { FormField } from './FormField.tsx';
+import { nestedSurfaceSx } from './surfaces.ts';
 import { useFocusOnFreeze } from './useFocusOnFreeze.ts';
 import { useSave } from './useSave.ts';
 import { useSavedBaseline } from './useUnsavedChangesGuard.ts';
@@ -114,7 +115,7 @@ export function PlainTextVariantForm({ taskId, variant, readOnly, onSaved }: Var
     return form;
   }
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" sx={nestedSurfaceSx}>
       <Stack spacing={2}>
         <Typography variant="subtitle1" component="h4">
           גרסה חדשה

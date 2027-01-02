@@ -1,6 +1,8 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
@@ -81,9 +83,12 @@ function MessageView({
   const created = formatPreciseTime(message.created_at);
   return (
     <Stack spacing={0.5} data-message-sender={message.sender} data-sequence={message.sequence}>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {senderLabels[message.sender]} · {sequenceLabel}: <bdi>{message.sequence}</bdi> ·{' '}
-        {createdAtLabel}: <bdi title={`UTC ${created.utc}`}>{created.text}</bdi>
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+          {senderLabels[message.sender]}
+        </Box>{' '}
+        · {sequenceLabel}: <bdi>{message.sequence}</bdi> · {createdAtLabel}:{' '}
+        <bdi title={`UTC ${created.utc}`}>{created.text}</bdi>
       </Typography>
       <PlainText text={message.content} label={messagesRegionLabel} />
       {message.unanswered ? (
@@ -136,12 +141,13 @@ function OccurrenceHistoryView({
 }) {
   const title = planned ? occurrenceTitle(planned) : activityTitle(group.position, null);
   return (
-    <Stack
-      spacing={1}
+    <Paper
+      variant="outlined"
       component="section"
       aria-label={title}
       data-activity-id={group.activity_id}
       data-history-class={group.message_class}
+      sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 1 }}
     >
       <Typography variant="h4" component="h4" sx={{ fontSize: '1.125rem' }}>
         {title}
@@ -165,7 +171,7 @@ function OccurrenceHistoryView({
       ) : (
         <MessageText messageClass={group.message_class} />
       )}
-    </Stack>
+    </Paper>
   );
 }
 

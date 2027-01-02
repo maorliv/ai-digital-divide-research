@@ -20,6 +20,7 @@ import type { ConditionOut, PathOut, TaskWithVariants } from './api.ts';
 import { savePath } from './api.ts';
 import { describeIssue } from '../../shared/messages/reasonMessages.he.ts';
 import { FormField } from './FormField.tsx';
+import { nestedSurfaceSx } from './surfaces.ts';
 import {
   addActivity,
   changeCondition,
@@ -195,55 +196,64 @@ export function PathEditor({
               key={row.key}
               component="li"
               variant="outlined"
-              sx={{ p: 2 }}
+              sx={nestedSurfaceSx}
               aria-label={`פעילות ${position}`}
             >
               <Stack spacing={2}>
                 <Typography variant="h3" component="h3">
                   {`פעילות ${position}`}
                 </Typography>
-                <FormControl fullWidth>
-                  <InputLabel id={`${row.key}-task`} shrink>
-                    {taskLabel}
-                  </InputLabel>
-                  <Select
-                    labelId={`${row.key}-task`}
-                    label={taskLabel}
-                    notched
-                    value={row.taskId ?? ''}
-                    readOnly={readOnly || busy}
-                    onChange={(event) => {
-                      setRows(changeTask(rows, index, event.target.value || null));
-                    }}
-                  >
-                    {tasks.map((task) => (
-                      <MenuItem key={task.id} value={task.id}>
-                        {task.name}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                <FormControl fullWidth disabled={row.taskId === null}>
-                  <InputLabel id={`${row.key}-variant`} shrink>
-                    {variantLabel}
-                  </InputLabel>
-                  <Select
-                    labelId={`${row.key}-variant`}
-                    label={variantLabel}
-                    notched
-                    value={row.variantId ?? ''}
-                    readOnly={readOnly || busy}
-                    onChange={(event) => {
-                      setRows(changeVariant(rows, index, event.target.value || null));
-                    }}
-                  >
-                    {variantsForTask(tasks, row.taskId).map((variant) => (
-                      <MenuItem key={variant.id} value={variant.id}>
-                        {variant.name}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                {/* Task and variant sit side by side on wide screens, in the same order. */}
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 2,
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                  }}
+                >
+                  <FormControl fullWidth>
+                    <InputLabel id={`${row.key}-task`} shrink>
+                      {taskLabel}
+                    </InputLabel>
+                    <Select
+                      labelId={`${row.key}-task`}
+                      label={taskLabel}
+                      notched
+                      value={row.taskId ?? ''}
+                      readOnly={readOnly || busy}
+                      onChange={(event) => {
+                        setRows(changeTask(rows, index, event.target.value || null));
+                      }}
+                    >
+                      {tasks.map((task) => (
+                        <MenuItem key={task.id} value={task.id}>
+                          {task.name}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormControl fullWidth disabled={row.taskId === null}>
+                    <InputLabel id={`${row.key}-variant`} shrink>
+                      {variantLabel}
+                    </InputLabel>
+                    <Select
+                      labelId={`${row.key}-variant`}
+                      label={variantLabel}
+                      notched
+                      value={row.variantId ?? ''}
+                      readOnly={readOnly || busy}
+                      onChange={(event) => {
+                        setRows(changeVariant(rows, index, event.target.value || null));
+                      }}
+                    >
+                      {variantsForTask(tasks, row.taskId).map((variant) => (
+                        <MenuItem key={variant.id} value={variant.id}>
+                          {variant.name}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Box>
                 {row.variantCleared && (
                   <Typography variant="body2" role="status">
                     המשימה שונתה ולכן הגרסה נוקתה. יש לבחור גרסה מחדש.

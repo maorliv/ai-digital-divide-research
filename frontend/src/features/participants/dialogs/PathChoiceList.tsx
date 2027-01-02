@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
@@ -28,7 +29,18 @@ export function PathChoiceList({
         {choices.map((choice) => {
           const describedBy = `path-choice-${choice.pathId}-details`;
           return (
-            <div key={choice.pathId}>
+            // Every option has the same frame: none is highlighted or recommended.
+            <Box
+              key={choice.pathId}
+              sx={{
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+                px: 1.5,
+                py: 1,
+                mt: 1,
+              }}
+            >
               <FormControlLabel
                 value={choice.pathId}
                 disabled={!choice.assignable}
@@ -45,7 +57,7 @@ export function PathChoiceList({
                   </Typography>
                 ))}
               </FormHelperText>
-            </div>
+            </Box>
           );
         })}
       </RadioGroup>

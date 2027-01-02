@@ -1,6 +1,7 @@
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
@@ -105,7 +106,12 @@ export function ParticipantDetail({
 
   return (
     <Stack spacing={3}>
-      <Stack spacing={1} component="section" aria-label={detailHeading}>
+      <Paper
+        variant="outlined"
+        component="section"
+        aria-label={detailHeading}
+        sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 1 }}
+      >
         <Typography variant="h3" component="h3" sx={{ fontSize: '1.375rem' }}>
           {detailHeading}
           {row ? (
@@ -179,7 +185,7 @@ export function ParticipantDetail({
             <MessageText messageClass="MC-22" />
           </Alert>
         ) : null}
-      </Stack>
+      </Paper>
       <FreshnessBar
         snapshot={detail.snapshot}
         sources={detail.sources}
@@ -199,7 +205,16 @@ export function ParticipantDetail({
           <Typography>{noActivitiesText}</Typography>
         ) : (
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} useFlexGap>
-            <Stack sx={{ flexShrink: 0, width: { md: 280 } }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                flexShrink: 0,
+                width: { md: 280 },
+                alignSelf: { xs: 'stretch', md: 'flex-start' },
+                overflow: 'hidden',
+                maxWidth: '100%',
+              }}
+            >
               <ActivityList
                 occurrences={occurrences}
                 selectedId={selected?.activity_id ?? null}
@@ -211,10 +226,10 @@ export function ParticipantDetail({
                   }
                 }}
               />
-            </Stack>
-            <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
+            </Paper>
+            <Paper variant="outlined" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
               {selected ? <ActivityDetail occurrence={selected} headingRef={headingRef} /> : null}
-            </Stack>
+            </Paper>
           </Stack>
         )}
         {occurrences === null && planUnavailable ? (

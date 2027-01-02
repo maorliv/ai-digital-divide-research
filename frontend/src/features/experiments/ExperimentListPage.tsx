@@ -1,13 +1,17 @@
+import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Divider from '@mui/material/Divider';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { Link, useLoaderData, useNavigate } from 'react-router';
 
 import { createExperiment, type ExperimentSummary } from './api.ts';
@@ -45,37 +49,82 @@ export function ExperimentListPage() {
         ניסויים
       </Typography>
 
-      <Stack component="form" direction="row" spacing={2} onSubmit={handleSubmit}>
-        <TextField
-          label="שם הניסוי"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          error={Boolean(nameError)}
-          helperText={nameError?.message}
-          slotProps={{ htmlInput: { dir: 'auto' } }}
-          sx={{ flexGrow: 1 }}
-        />
-        <Button type="submit" variant="contained" disabled={pending}>
-          יצירת ניסוי
-        </Button>
-      </Stack>
-      {error !== null && !nameError && (
-        <Alert severity="error">{getExperimentErrorMessage(error)}</Alert>
-      )}
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack
+          component="form"
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          onSubmit={handleSubmit}
+          sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
+        >
+          <TextField
+            label="שם הניסוי"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            error={Boolean(nameError)}
+            helperText={nameError?.message}
+            slotProps={{ htmlInput: { dir: 'auto' } }}
+            sx={{ flexGrow: 1 }}
+          />
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={pending}
+            sx={{ minHeight: 56, flexShrink: 0 }}
+          >
+            יצירת ניסוי
+          </Button>
+        </Stack>
+        {error !== null && !nameError && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {getExperimentErrorMessage(error)}
+          </Alert>
+        )}
+      </Paper>
 
       {experiments.length === 0 ? (
-        <Typography>אין עדיין ניסויים. ניתן ליצור את הניסוי הראשון באמצעות השדה למעלה.</Typography>
+        <Paper
+          variant="outlined"
+          sx={{ p: { xs: 3, sm: 4 }, display: 'flex', gap: 2, alignItems: 'center' }}
+        >
+          <Box aria-hidden sx={{ color: 'primary.main', display: 'flex' }}>
+            <ScienceOutlinedIcon />
+          </Box>
+          <Typography>
+            אין עדיין ניסויים. ניתן ליצור את הניסוי הראשון באמצעות השדה למעלה.
+          </Typography>
+        </Paper>
       ) : (
-        <List aria-label="רשימת ניסויים">
-          {experiments.map((experiment) => (
-            <ListItem key={experiment.id} disablePadding>
-              <ListItemButton component={Link} to={`${EXPERIMENTS_PATH}/${experiment.id}`}>
-                <ListItemText primary={experiment.name} />
-                <EditabilityChip frozen={experiment.frozen} />
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
+        <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+          <List aria-label="רשימת ניסויים" disablePadding>
+            {experiments.map((experiment, index) => (
+              <Fragment key={experiment.id}>
+                {index > 0 ? <Divider component="li" aria-hidden /> : null}
+                <ListItem disablePadding>
+                  <ListItemButton
+                    component={Link}
+                    to={`${EXPERIMENTS_PATH}/${experiment.id}`}
+                    sx={{
+                      px: { xs: 2, sm: 3 },
+                      py: 2,
+                      gap: 2,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <ListItemText
+                      primary={experiment.name}
+                      slotProps={{
+                        primary: { sx: { fontWeight: 500, overflowWrap: 'anywhere' } },
+                      }}
+                      sx={{ my: 0, flex: '1 1 12rem' }}
+                    />
+                    <EditabilityChip frozen={experiment.frozen} />
+                  </ListItemButton>
+                </ListItem>
+              </Fragment>
+            ))}
+          </List>
+        </Paper>
       )}
     </Stack>
   );

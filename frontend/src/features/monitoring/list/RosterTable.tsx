@@ -2,6 +2,7 @@ import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import Chip from '@mui/material/Chip';
+import MuiLink from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -35,7 +36,7 @@ import type { RosterRowView } from '../model/rosterModel.ts';
 export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
   return (
     <TableContainer component={Paper} variant="outlined">
-      <Table aria-label={rosterTableLabel}>
+      <Table aria-label={rosterTableLabel} sx={{ minWidth: 760 }}>
         <TableHead>
           <TableRow>
             <TableCell>{columnLabels.code}</TableCell>
@@ -48,15 +49,19 @@ export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.key}>
-              <TableCell component="th" scope="row">
-                <Link to={`participants/${encodeURIComponent(row.key)}`}>
+              <TableCell component="th" scope="row" sx={{ whiteSpace: 'nowrap' }}>
+                <MuiLink component={Link} to={`participants/${encodeURIComponent(row.key)}`}>
                   <bdi>{row.code}</bdi>
-                </Link>
+                </MuiLink>
               </TableCell>
               <TableCell>{row.path}</TableCell>
               <TableCell>
                 <Stack spacing={0.5}>
-                  <Typography component="span" data-state={row.state.value}>
+                  <Typography
+                    component="span"
+                    data-state={row.state.value}
+                    sx={{ fontWeight: 500 }}
+                  >
                     {row.state.label}
                   </Typography>
                   {row.state.messageClass ? (
@@ -86,7 +91,7 @@ export function RosterTable({ rows }: { rows: readonly RosterRowView[] }) {
                   ) : null}
                 </Stack>
               </TableCell>
-              <TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
                 <bdi aria-label={row.count.label}>{row.count.text}</bdi>
               </TableCell>
               <TableCell>

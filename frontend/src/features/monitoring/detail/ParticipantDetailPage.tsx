@@ -1,3 +1,4 @@
+import ArrowForwardOutlinedIcon from '@mui/icons-material/ArrowForwardOutlined';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -22,7 +23,14 @@ import { ParticipantHistory } from './ParticipantHistory.tsx';
 function BackLink() {
   // One route segment up is the list. The list keeps its retained data and is not read again.
   return (
-    <Button component={Link} to=".." variant="outlined" sx={{ alignSelf: 'flex-start' }}>
+    <Button
+      component={Link}
+      to=".."
+      variant="outlined"
+      // Back points to the inline start, which is the right in a right-to-left page.
+      startIcon={<ArrowForwardOutlinedIcon />}
+      sx={{ alignSelf: 'flex-start' }}
+    >
       {detailBackLabel}
     </Button>
   );

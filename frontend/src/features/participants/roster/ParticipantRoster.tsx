@@ -70,22 +70,22 @@ export function ParticipantRoster({
   return (
     <>
       {participants.length === 0 ? (
-        <>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
           <Typography>
             {hasParticipants
               ? 'אין משתתפים שמתאימים לסינון. יש לנקות את הסינון כדי לראות את כולם.'
               : 'עדיין לא נוצרו משתתפים בניסוי הזה.'}
           </Typography>
           {hasParticipants && onClearFilters ? (
-            <Button variant="outlined" onClick={onClearFilters} sx={{ mt: 1 }}>
+            <Button variant="outlined" onClick={onClearFilters} sx={{ mt: 2 }}>
               {clearFiltersLabel}
             </Button>
           ) : null}
-        </>
+        </Paper>
       ) : (
         <>
           <TableContainer component={Paper} variant="outlined">
-            <Table aria-label="רשימת המשתתפים">
+            <Table aria-label="רשימת המשתתפים" sx={{ minWidth: 720 }}>
               <TableHead>
                 <TableRow>
                   <TableCell>קוד</TableCell>
@@ -100,7 +100,11 @@ export function ParticipantRoster({
                   const locked = participant.status === 'locked';
                   return (
                     <TableRow key={participant.participant_id}>
-                      <TableCell component="th" scope="row" sx={{ fontFamily: 'monospace' }}>
+                      <TableCell
+                        component="th"
+                        scope="row"
+                        sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}
+                      >
                         <CodeWithCopy code={participant.code} />
                       </TableCell>
                       <TableCell>
@@ -111,7 +115,9 @@ export function ParticipantRoster({
                           ? (pathNames.get(participant.assigned_path_id) ?? 'מסלול לא ידוע')
                           : 'ללא מסלול'}
                       </TableCell>
-                      <TableCell>{dateFormat.format(new Date(participant.created_at))}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        <bdi>{dateFormat.format(new Date(participant.created_at))}</bdi>
+                      </TableCell>
                       <TableCell>
                         <Button
                           variant="outlined"
@@ -133,7 +139,7 @@ export function ParticipantRoster({
               </TableBody>
             </Table>
           </TableContainer>
-          <Typography variant="body2" sx={{ mt: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             {lockNote}
           </Typography>
         </>

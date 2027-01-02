@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { useRef, useState, type FormEvent } from 'react';
 import { createTask, updateTask, type TaskOut } from './api.ts';
 import { FormField } from './FormField.tsx';
+import { cardSx } from './surfaces.ts';
 import { TASK_TYPE_OPTIONS, taskTypeLabel } from './taskTypes.ts';
 import { useFocusOnFreeze } from './useFocusOnFreeze.ts';
 import { useSave } from './useSave.ts';
@@ -110,7 +111,7 @@ export function TaskEditor({ experimentId, task, readOnly, onSaved }: TaskEditor
     return editor;
   }
   return (
-    <Paper variant="outlined" sx={{ p: 3 }}>
+    <Paper variant="outlined" sx={cardSx}>
       <Stack spacing={2}>
         <Typography variant="h2" component="h2">
           משימה חדשה

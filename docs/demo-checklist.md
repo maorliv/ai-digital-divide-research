@@ -1,4 +1,4 @@
-﻿# Manual end-to-end demo checklist
+# Manual end-to-end demo checklist
 
 Each module adds its own section. The location of this combined file is still open (UD-27 in `docs/integration-plan.md`); this file starts it with the Spec 01 section written by batch `S01-B07`.
 
@@ -484,28 +484,44 @@ Resolved finding: in the API run at `e74ea2f`, starting activity 3 (a `mobile_pl
 - The mock is not pilot-ready. Its replies are deterministic synthetic fixtures, not a model, and the Hebrew wording has not been reviewed.
 - M-1 to M-6 ran in a browser only as scripted runs, not by a person. Run A was not on the final head, and the comment does not say how its M-3 delay was made. The browser zoom itself was not changed, no screen reader was used and no contrast was measured. No accessibility compliance is claimed.
 
-## Spec 05, Monitoring: Full V1 acceptance gate (Batch 8, Task 8.2, first increment)
+## Spec 05, Monitoring: Full V1 acceptance gate (Batch 8, Task 8.2)
 
-This section records the automated evidence for the history part of the gate. The browser scenarios are not run yet, so none of them is marked verified. On 2027-01-02 the commands below ran once on this branch at `76618c2` (main after Spec 04, Batch 7, PR 97) against the local PostgreSQL container, with the real Experiments, Participants, Runtime and AI interaction providers.
+On 2027-01-02 this gate ran on `76618c2` (main after Spec 04, Batch 7, PR 97), with the real Experiments, Participants, Runtime and AI interaction providers. `Verified (manual)` means that Claude ran the check in Chrome with a script, not that a person ran it.
+
+### Automated checks
 
 | Command | Result |
 | --- | --- |
-| `uv run pytest tests/integration/monitoring tests/unit/monitoring` (backend) | 373 passed, 1 warning (httpx deprecation in Starlette's test client) |
-| `npx vitest run src/features/monitoring` (frontend) | 8 files, 104 tests passed |
+| `uv run pytest` on real PostgreSQL | 1577 passed |
+| `uv run ruff check .`, `uv run ruff format --check .`, `uv run alembic heads` | Passed, one head `0006` |
+| `npx vitest run` | 45 files, 364 tests passed |
+| `npm run lint`, `format:check`, `typecheck`, `build`, `gen:api` | Passed, no API drift |
+| `python scripts/contract_sync.py check --require-agreed` | OK |
 
 The backend modules cover UT-7 and IT-11, IT-12, IT-14, IT-15 and IT-16 of `test_history_endpoint.py` and `test_history.py`. The no-AI occurrence with messages exists only as a synthetic integrity-test fixture at the provider level, and no test produces it through the participant authorization path.
 
-### Scenarios still to run for the gate
+### Manual scenarios with history on
 
-| Scenario | What to do | Status |
+The backend ran with `release_scope` set to `full` on a scratch database seeded with `--profile full`. All progress, submissions and messages came from the participant screens. Participant 200002 completed all four activities and chatted in both activities with AI access. Participant 200003 submitted two activities, started the third (`mobile_plan` with AI access), chatted there and did not submit. Participant 200001 stayed unassigned and 200004 did not start.
+
+| Scenario | What the run showed | Status |
 | --- | --- | --- |
-| MT-10, AI occurrence with messages | Run the Full V1 seed profile, let a participant complete both mobile-plan activities with chat, then open the detail page of that participant. The AI occurrence lists its messages in order and the others list none. | Not verified |
-| MT-10, started occurrence without a submission | Start an activity, chat, and do not submit. The occurrence shows the messages and no output. | Not verified |
-| MT-10, AI occurrence with an empty history | Open an AI occurrence where the participant never sent a message. The page says only that no messages are recorded and never that no chat was attempted. | Not verified |
-| MT-4 to MT-6 with history | Failed history read, offline refresh and a changed participant while a refresh is held, each with history on. | Not verified |
+| Roster | The cards read 1, 1, 1, 1, 0 and 0. The counts read "4 מתוך 4", "2 מתוך 4" and "0 מתוך 4", and a dash for the participant without a path. | Verified (manual) |
+| MT-10, mobile-plan occurrence with AI access | Activity 4 of 200002 listed its two messages beside its confirmed answer. Activity 2 listed four messages in order 1 to 4. | Verified (manual) |
+| MT-10, started occurrence without a submission | Activity 3 of 200003 read in progress, listed its two messages and showed no output. After one more chat turn, the page refresh showed four messages. | Verified (manual) |
+| MT-10, AI occurrence with an empty history | Activity 1 of 200003 said only that a valid read returned no recorded messages. The page never said that no chat was attempted. | Verified (manual) |
+| No-AI occurrences | They listed no messages, and a direct chat request by the participant returned 403. | Verified (manual) |
+| MT-11 in the history | A message with markup, a blank line and mixed Hebrew and English showed exactly as sent, with no element created from it. | Verified (manual) |
+| MT-4, history read fails | With the records table unreadable, every occurrence stated the read failure with a retry and claimed no message count. The rest of the detail stayed. The retry restored the history. | Verified (manual) |
+| MT-4, progress read fails for one participant | (a) On a first load 200003 read unknown with the retry wording. (b) After a success the row also showed the earlier state and its time. (c) A second failure kept both. The other rows did not change. The detail page of 200003 stated the read problem above the history with a retry, which recovered. | Verified (manual) |
+| MT-5 | Offline, the detail and the history stayed on screen marked stale with their time, and a refresh recovered both. | Verified (manual) |
+| MT-6 | A double press of refresh sent one detail and one history request. A late response of 200003 after a switch to 200002 showed nothing of 200003. | Verified (manual) |
+
+The two failures of MT-4 were made by changing the scratch database, and it was restored after each.
 
 ### Known gaps (Batch 8, Full V1)
 
 - Unknown states under unapproved contracts, and history withheld without the linkage guarantees.
-- No review flags, no cancelled state and no researcher authorization (KG-01).
+- No review flags, no cancelled state and no researcher authorization (KG-01). The state-card filter is not built.
 - The mock history is not pilot-ready.
+- No person ran these scenarios, no screen reader was used and no contrast was measured. No accessibility compliance is claimed.

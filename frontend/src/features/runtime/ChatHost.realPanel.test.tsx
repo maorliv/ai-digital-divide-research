@@ -185,6 +185,7 @@ function activityPage(
       activityState={activityState}
       onConfirmed={onConfirmed}
       onSuperseded={vi.fn()}
+      onReload={() => undefined}
     />
   );
 }

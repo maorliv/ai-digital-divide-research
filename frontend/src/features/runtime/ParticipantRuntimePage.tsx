@@ -102,6 +102,7 @@ export function ParticipantRuntimePage() {
           leave(activity.activity_id, { text: getErrorMessage(refusal), severity: 'info' });
           runtime.resync(refusal);
         }}
+        onReload={runtime.start}
       />
     );
   } else if (starting) {

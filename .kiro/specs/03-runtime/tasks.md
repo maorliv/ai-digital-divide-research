@@ -248,23 +248,23 @@ Concrete stimulus wording and the participant-visible Hebrew text of tabs and me
     - _Requirements: 4.2, 10.4_
     - _Design: Minimum V1 and Full V1, Testing Strategy_
 
-- [ ] 9. Batch 9: Interactive mobile-plan task presentation (mandatory Full V1)
+- [x] 9. Batch 9: Interactive mobile-plan task presentation (mandatory Full V1)
   - Deliverable: the participant view for the `mobile_plan` task type: two offer cards, a details dialog per offer with four tabs, local state only, no tracking, identical in every condition.
   - Prerequisites: Batch 8 merged. Spec 01, Batch 9 or its fake with the typed content DTO. Contract approval of typed content and the presentation requirements (I-1, I-3, I-7) before the batch is authorized.
   - Verification: Vitest and React Testing Library for the view and its keyboard behavior, plus the manual checks named below.
   - Completion: a participant can open each offer's details and read every tab by keyboard or pointer, with nothing recorded about which was opened.
   - Stop point: report and wait for approval. Under time pressure the polish of this view is trimmed before the task itself, and the mocked chat of Batch 10 keeps priority.
-  - [ ] 9.1 Build `PlanCatalogView` and the type-selected content view
+  - [x] 9.1 Build `PlanCatalogView` and the type-selected content view
     - `TaskContentView` selects a view from the typed content's `task_type`, never from the condition, task id or variant id. `PlanCatalogView` shows exactly two cards in stored order (company, marketing text, plan name, data allowance, advertised price and one button that implies no purchase), one dialog per offer titled with the plan name, four tabs in the fixed order and with fixed Hebrew labels, a scrollable countries list without search, filter or letter-range control, and one fixed neutral Hebrew line for an empty tab. All content text is selectable and no copy event is intercepted. No structured answer or selection control exists. The same free-text editor is used.
     - Tests: stored offer order is preserved, the tab order and labels are fixed, no search control exists, the empty-tab line shows for an empty tab, the same content renders identically with and without AI access, and the view is keyed by `activity_id` so its state is discarded when the activity changes.
     - _Requirements: 16.1, 16.2, 16.4_
     - _Design: Participant presentation, Condition parity_
-  - [ ] 9.2 Keep the dialog local, accessible and failure-safe
+  - [x] 9.2 Keep the dialog local, accessible and failure-safe
     - Dialog and tab state live in React state only: no request, no server write, no storage, no restoration after a refresh, and no tab, dialog or clipboard event collected. The dialog is modal with a focus trap, focus moves in on open and returns to the opening button on close, Escape closes it, the accessible name is the plan title, tabs follow the tablist pattern with arrow keys that respect right-to-left direction and a visible focus indicator, and the country list is keyboard reachable. Malformed content, or a `task_type` or `schema_version` without a presentation, starts no activity and returns the content-unavailable error with nothing substituted. A rendering failure after a successful start leaves the persisted state and `started_at` untouched and offers a retry that resumes.
     - Tests: opening a dialog and switching a tab send no request and write no storage. Focus enters and returns. Arrow keys move between tabs in right-to-left order. Text is selectable. A malformed or unsupported type returns `content_unavailable` and starts nothing. A render failure after a start changes no persisted value and the retry resumes with the original `started_at`.
     - _Requirements: 16.3, 16.5, 16.6, 5.4_
     - _Design: Participant presentation, Content failures, I-6_
-  - [ ] 9.3 Record the manual checks for this batch
+  - [x] 9.3 Record the manual checks for this batch
     - Manual: read both offers by keyboard only, screen-reader pass over the dialog and tabs, 200 percent zoom, mixed Hebrew and Latin text direction, and a check that the participant text can be selected and copied while no control transfers it anywhere. Record results and gaps. Do not claim accessibility compliance.
     - _Requirements: 16.5_
     - _Design: Participant presentation, Accessibility and RTL_

@@ -4,6 +4,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef } from 'react';
@@ -52,7 +53,12 @@ export function FreshnessBar({
   const time = formatReadTime(snapshot.read_marker);
   const refreshRef = useRef<HTMLButtonElement>(null);
   return (
-    <Stack spacing={1.5} component="section" aria-label={sourcesHeading}>
+    <Paper
+      variant="outlined"
+      component="section"
+      aria-label={sourcesHeading}
+      sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 1.5 }}
+    >
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <Button
           ref={refreshRef}
@@ -67,7 +73,7 @@ export function FreshnessBar({
         >
           {refreshing ? refreshingText : refreshLabel}
         </Button>
-        <Typography>
+        <Typography sx={{ fontWeight: 500 }}>
           {lastUpdateLabel} <bdi>{time}</bdi> {timeZoneNote}
         </Typography>
       </Stack>
@@ -122,7 +128,7 @@ export function FreshnessBar({
           );
         })}
       </Stack>
-    </Stack>
+    </Paper>
   );
 }
 

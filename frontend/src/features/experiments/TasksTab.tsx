@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -7,6 +8,7 @@ import { useRevalidator, useRouteLoaderData } from 'react-router';
 import type { ExperimentDetail, TaskWithVariants } from './api.ts';
 import { EXPERIMENT_ROUTE_ID } from './loaders.ts';
 import { PlainText } from './PlainText.tsx';
+import { cardSx, nestedSurfaceSx } from './surfaces.ts';
 import { TaskEditor } from './TaskEditor.tsx';
 import { variantForms } from './variantForms.ts';
 
@@ -21,7 +23,7 @@ function TaskCard({
 }) {
   const VariantForm = variantForms[task.task_type];
   return (
-    <Paper variant="outlined" sx={{ p: 3 }} component="section" aria-label={`משימה: ${task.name}`}>
+    <Paper variant="outlined" sx={cardSx} component="section" aria-label={`משימה: ${task.name}`}>
       <Stack spacing={3}>
         <Typography variant="h2" component="h2">
           {task.name}
@@ -39,7 +41,7 @@ function TaskCard({
             </Typography>
             {task.variants.length === 0 && <Typography>אין עדיין גרסאות למשימה זו.</Typography>}
             {task.variants.map((variant) => (
-              <Paper key={variant.id} variant="outlined" sx={{ p: 2 }}>
+              <Paper key={variant.id} variant="outlined" sx={nestedSurfaceSx}>
                 <Stack spacing={2}>
                   <VariantForm
                     taskId={task.id}
@@ -47,6 +49,7 @@ function TaskCard({
                     readOnly={readOnly}
                     onSaved={onSaved}
                   />
+                  <Divider />
                   <Typography variant="subtitle2" component="h4">
                     הוראות כפי ששמורות
                   </Typography>

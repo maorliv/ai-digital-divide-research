@@ -1,11 +1,14 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useRef, useState, type FormEvent } from 'react';
 import { createVariant, updateVariant } from './api.ts';
 import { FormField } from './FormField.tsx';
+import { nestedSurfaceSx } from './surfaces.ts';
 import {
   OFFER_COUNT,
   allRequiredKeys,
@@ -138,22 +141,33 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
           key={index}
           component="fieldset"
           variant="outlined"
-          sx={{ p: 2, m: 0, minInlineSize: 0 }}
+          sx={{ p: { xs: 2, sm: 3 }, m: 0, minInlineSize: 0, boxShadow: 'none' }}
         >
-          <Typography variant="subtitle1" component="legend" sx={{ px: 1 }}>
+          <Typography variant="subtitle1" component="legend" sx={{ px: 1, fontWeight: 700 }}>
             {`הצעה ${index + 1}`}
           </Typography>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            {OFFER_FIELDS.map((field) => (
-              <FormField
-                key={field.key}
-                label={`${field.label} (הצעה ${index + 1})`}
-                value={offer[field.key]}
-                onChange={(value) => setOfferField(index, field.key, value)}
-                multiline={field.multiline}
-                {...control(`offers.${index}.${field.serverKey}`)}
-              />
-            ))}
+            {/* Short fields sit two per row on wide screens. The reading order is unchanged. */}
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+              }}
+            >
+              {OFFER_FIELDS.map((field) => (
+                <Box key={field.key} sx={field.multiline ? { gridColumn: '1 / -1' } : undefined}>
+                  <FormField
+                    label={`${field.label} (הצעה ${index + 1})`}
+                    value={offer[field.key]}
+                    onChange={(value) => setOfferField(index, field.key, value)}
+                    multiline={field.multiline}
+                    {...control(`offers.${index}.${field.serverKey}`)}
+                  />
+                </Box>
+              ))}
+            </Box>
+            <Divider />
             <Typography variant="subtitle2" component="h4">
               {`פרטים נוספים (הצעה ${index + 1})`}
             </Typography>
@@ -198,7 +212,7 @@ export function MobilePlanVariantForm({ taskId, variant, readOnly, onSaved }: Va
     return form;
   }
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" sx={nestedSurfaceSx}>
       <Stack spacing={2}>
         <Typography variant="subtitle1" component="h4">
           גרסה חדשה

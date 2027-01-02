@@ -25,6 +25,11 @@ export function ActivityList({
             <ListItemButton
               selected={selected}
               aria-current={selected ? 'true' : undefined}
+              // The chosen activity has a bar at its start edge as well as the tint, so the choice
+              // does not rest on a light background alone.
+              sx={(theme) => ({
+                borderInlineStart: `4px solid ${selected ? theme.palette.primary.main : 'transparent'}`,
+              })}
               onClick={() => onSelect(occurrence.activity_id)}
             >
               <ListItemText

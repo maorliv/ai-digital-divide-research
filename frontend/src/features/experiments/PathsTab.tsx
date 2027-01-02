@@ -9,6 +9,7 @@ import { createPath, type ExperimentDetail } from './api.ts';
 import { FormField } from './FormField.tsx';
 import { EXPERIMENT_ROUTE_ID } from './loaders.ts';
 import { PathEditor } from './PathEditor.tsx';
+import { cardSx } from './surfaces.ts';
 import { useSave } from './useSave.ts';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard.ts';
 
@@ -32,7 +33,7 @@ function NewPathForm({ experimentId, readOnly }: { experimentId: string; readOnl
     );
   }
   return (
-    <Paper variant="outlined" sx={{ p: 3 }}>
+    <Paper variant="outlined" sx={cardSx}>
       <Stack component="form" spacing={2} onSubmit={handleSubmit}>
         <Typography variant="h2" component="h2">
           מסלול חדש
@@ -77,7 +78,7 @@ export function PathsTab() {
         <Paper
           key={path.id}
           variant="outlined"
-          sx={{ p: 3 }}
+          sx={cardSx}
           component="section"
           aria-label={`מסלול: ${path.name}`}
         >

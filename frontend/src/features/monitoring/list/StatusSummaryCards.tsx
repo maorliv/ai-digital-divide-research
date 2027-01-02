@@ -70,6 +70,7 @@ export function StatusSummaryCards({
             <Typography
               component="span"
               variant="h4"
+              color="primary"
               data-card-count={card.count === null ? 'unavailable' : card.count}
             >
               {card.count === null ? unavailableText : card.count}

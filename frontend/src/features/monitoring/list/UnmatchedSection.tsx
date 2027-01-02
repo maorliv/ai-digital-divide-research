@@ -46,7 +46,7 @@ export function UnmatchedSection({ records }: { records: readonly UnmatchedRecor
       </Typography>
       <MessageText messageClass="MC-24" />
       <TableContainer component={Paper} variant="outlined">
-        <Table aria-labelledby="monitoring-unmatched-heading">
+        <Table aria-labelledby="monitoring-unmatched-heading" sx={{ minWidth: 640 }}>
           <TableHead>
             <TableRow>
               <TableCell>{unmatchedColumnLabels.kind}</TableCell>

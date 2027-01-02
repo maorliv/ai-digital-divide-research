@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { submitAnswer, type ActivityPayload, type SessionState } from './api/runtimeApi.ts';
 import { AnswerEditor } from './AnswerEditor.tsx';
 import { ChatHost } from './ChatHost.tsx';
+import { ContentErrorBoundary } from './ContentErrorBoundary.tsx';
 import { hasPresentation } from './contentPresentation.ts';
 import { TaskContentView } from './TaskContentView.tsx';
 import {
@@ -95,7 +96,9 @@ export function ActivityPage({
         <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
       ) : (
         <>
-          <TaskContentView key={activity.activity_id} content={activity.content} />
+          <ContentErrorBoundary key={activity.activity_id}>
+            <TaskContentView content={activity.content} />
+          </ContentErrorBoundary>
           <AnswerEditor value={answer} onChange={setAnswer} />
           {failure !== null && (
             <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>

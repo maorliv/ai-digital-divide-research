@@ -26,6 +26,8 @@ interface ActivityPageProps {
   onConfirmed: () => void;
   /** The server refused the submission because its state moved on. */
   onSuperseded: (error: unknown) => void;
+  /** Requests the content of this activity again, which resumes it. */
+  onReload: () => void;
 }
 
 /** Research text shown as plain text: line breaks kept, never interpreted as HTML or Markdown. */
@@ -48,6 +50,7 @@ export function ActivityPage({
   activityState,
   onConfirmed,
   onSuperseded,
+  onReload,
 }: ActivityPageProps) {
   const [answer, setAnswer] = useState('');
   const [pending, setPending] = useState(false);
@@ -96,22 +99,30 @@ export function ActivityPage({
         <Alert severity="error">{runtimeCodeMessages.content_unavailable}</Alert>
       ) : (
         <>
-          <ContentErrorBoundary key={activity.activity_id}>
-            <TaskContentView content={activity.content} />
-          </ContentErrorBoundary>
-          <AnswerEditor value={answer} onChange={setAnswer} />
-          {failure !== null && (
-            <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
-          )}
-          <Button
-            variant="contained"
-            onClick={handleSubmit}
-            disabled={pending}
-            startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
-            sx={{ alignSelf: 'flex-start' }}
+          {/* Without its content the task cannot be answered, so the editor is withheld with it.
+              The typed answer is kept in this component. */}
+          <ContentErrorBoundary
+            key={activity.activity_id}
+            content={activity.content}
+            onRetry={onReload}
           >
-            הגשה
-          </Button>
+            <Stack spacing={3}>
+              <TaskContentView content={activity.content} />
+              <AnswerEditor value={answer} onChange={setAnswer} />
+              {failure !== null && (
+                <Alert severity="warning">{submissionFailureMessage(failure)}</Alert>
+              )}
+              <Button
+                variant="contained"
+                onClick={handleSubmit}
+                disabled={pending}
+                startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                הגשה
+              </Button>
+            </Stack>
+          </ContentErrorBoundary>
           {/* Appended after the shared controls, so the content and editor keep their order
               and width in every condition (10.3). */}
           <ChatHost activity={activity} activityState={confirmed ? 'completed' : activityState} />

@@ -59,6 +59,7 @@ function renderActivity(activity: ActivityPayload) {
         activityState="in_progress"
         onConfirmed={() => undefined}
         onSuperseded={() => undefined}
+        onReload={() => undefined}
       />
     </AppThemeProvider>
   );

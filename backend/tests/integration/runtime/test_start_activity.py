@@ -239,7 +239,7 @@ def test_no_assignment_at_the_lock_stays_no_path_assigned(client, session, flow,
 
 @pytest.mark.parametrize(
     ("task_type", "version"),
-    [("unknown_type", 1), ("plain_text", 2), ("mobile_plan", 9), ("mobile_plan", 1)],
+    [("unknown_type", 1), ("plain_text", 2), ("mobile_plan", 9)],
 )
 def test_unsupported_content_is_a_content_failure(
     client, session, flow, experiments, task_type, version
@@ -251,6 +251,35 @@ def test_unsupported_content_is_a_content_failure(
     assert response.status_code == 503
     assert response.json()["detail"] == {"code": "content_unavailable"}
     assert _states(session) == ["not_started"] * 3
+
+
+@pytest.mark.parametrize("position", [1, 2])
+def test_mobile_plan_content_passes_through_unchanged(client, session, flow, experiments, position):
+    # Position 2 has AI access and position 1 does not: the content is the same either way.
+    offers = [{"plan_name": "B", "advertised_price": "49.90"}, {"plan_name": "A", "tabs": {}}]
+    activity = flow.activities[position - 1]
+    experiments.add_content(
+        activity.task_variant_id, flow.ref, plain_content("x", "mobile_plan", 1, offers=offers)
+    )
+    if position == 2:
+        _start(client, flow)
+        client.post(
+            f"/api/v1/runtime/activities/{flow.id(1)}/submission",
+            json={"raw_output": "answer"},
+            headers={
+                "Authorization": f"Bearer {flow.credential}",
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+        )
+    response = _start(client, flow, flow.id(2) if position == 2 else None)
+    assert response.status_code == 200
+    assert response.json()["content"] == {
+        "task_type": "mobile_plan",
+        "schema_version": 1,
+        "text": "x",
+        "offers": offers,
+    }
+    assert _states(session)[position - 1] == "in_progress"
 
 
 def test_resume_failure_keeps_state_and_original_started_at(

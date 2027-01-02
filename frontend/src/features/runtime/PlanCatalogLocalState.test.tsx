@@ -46,6 +46,7 @@ function renderActivity(activity: ActivityPayload) {
         activityState="in_progress"
         onConfirmed={() => undefined}
         onSuperseded={() => undefined}
+        onReload={() => undefined}
       />
     </AppThemeProvider>,
   );
@@ -119,19 +120,5 @@ describe('PlanCatalogView local state and accessibility', () => {
       expect(screen.getByRole('alert')).toBeTruthy();
       view.unmount();
     }
-  });
-
-  it('contains a render failure, sends nothing and retry renders again', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
-    const broken = { task_type: 'mobile_plan', schema_version: 1 };
-    renderActivity(payload(broken));
-    expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'ניסיון חוזר' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'ניסיון חוזר' }));
-    expect(screen.getByRole('button', { name: 'ניסיון חוזר' })).toBeTruthy();
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(localStorage.length).toBe(0);
   });
 });

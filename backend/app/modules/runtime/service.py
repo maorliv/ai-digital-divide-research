@@ -105,8 +105,8 @@ class ActivityClosed(Exception):
 
 
 # Runtime's own presentation mapping: a capability check, not business validation.
-# `mobile_plan` is deliberately absent: it fails closed until its participant view exists (S03-B09).
-SUPPORTED_CONTENT = frozenset({("plain_text", 1)})
+# It lists what the participant view can render (`contentPresentation.ts` in the frontend).
+SUPPORTED_CONTENT = frozenset({("plain_text", 1), ("mobile_plan", 1)})
 
 
 class RuntimeService:

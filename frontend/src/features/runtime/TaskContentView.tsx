@@ -1,6 +1,7 @@
 import Typography from '@mui/material/Typography';
 import type { ActivityPayload } from './api/runtimeApi.ts';
 import type { components } from '../../shared/api/index.ts';
+import { ParticipantSurface } from './ParticipantSurface.tsx';
 import { PlanCatalogView } from './PlanCatalogView.tsx';
 
 type Content = ActivityPayload['content'];
@@ -17,9 +18,15 @@ export function TaskContentView({ content }: { content: Content }) {
   const source = (content as { source_materials?: unknown }).source_materials;
   if (typeof source === 'string' && source !== '') {
     return (
-      <Typography component="div" dir="auto" sx={{ whiteSpace: 'pre-wrap' }}>
-        {source}
-      </Typography>
+      <ParticipantSurface>
+        <Typography
+          component="div"
+          dir="auto"
+          sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '72ch' }}
+        >
+          {source}
+        </Typography>
+      </ParticipantSurface>
     );
   }
   return null;

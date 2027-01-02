@@ -333,18 +333,18 @@ Concrete task content and wording of any real stimulus need research approval be
     - _Requirements: 19.4_
     - _Design: Manual checklist items_
 
-- [ ] 11. Batch 11: Spec 01 verification and demo readiness
+- [x] 11. Batch 11: Spec 01 verification and demo readiness
   - Deliverable: the evidence that the module meets its acceptance criteria and its part of the V1 verification list, and its section of the manual end-to-end demo checklist.
   - Prerequisites: Minimum V1 (Task 11.1 and the Minimum V1 part of 11.2): Batches 1 to 8 merged, with no dependency on Batches 9 and 10. Full V1 additions (the Full V1 parts of 11.1 and 11.2): Batches 9 and 10 merged as well. Shared CI jobs for tests, drift check and migration head.
   - Verification: Minimum V1: the full backend and frontend suites, lint, type checks, the migration and generation checks, and the researcher flow with `plain_text` only. Full V1 adds: the same checks over the `mobile_plan` code and the mobile-plan researcher flow.
   - Completion: Minimum V1: results are reported with actual commands, failures and skipped checks, and the demo checklist covers the `plain_text` researcher steps. Full V1 adds: the same reporting for the `mobile_plan` work and the mobile-plan steps of the checklist. Minimum V1 completion never waits for Full V1 additions.
   - Stop point: report and wait for approval.
-  - [ ] 11.1 Run the module checks and the Minimum V1 fallback
+  - [x] 11.1 Run the module checks and the Minimum V1 fallback
     - Run Ruff, pytest (unit and integration against real PostgreSQL), ESLint, Prettier, TypeScript and Vitest, the migration single-head check and the `gen:api` drift check. Then run the researcher flow with `plain_text` variants only to show that the fallback holds. This part needs only Batches 1 to 8. Once Batches 9 and 10 are merged, repeat the checks and run the mobile-plan flow as the Full V1 addition.
     - Report every command and result honestly. List unrun checks as unrun.
     - _Requirements: 17.1, 17.2, 17.3_
     - _Design: Testing strategy_
-  - [ ] 11.2 Write the module's demo checklist section and known gaps
+  - [x] 11.2 Write the module's demo checklist section and known gaps
     - Minimum V1 steps (Batches 1 to 8): create an experiment, a `plain_text` task and two variants, two paths, see the report and the header counts, fix every reason code, reorder by keyboard, assign through Spec 02, see the freeze, confirm that a second open tab is rejected with the Hebrew read-only message and keeps its input, and confirm the header changes without a reload after assignment. Full V1 additions (after Batches 9 and 10): create a mobile-plan task with two variants and use them in both paths.
     - Known gaps to list: no researcher authorization (D6), no unfreezing, no deletion, no duplication, assignment adoption and Runtime presentation depend on Specs 02 and 03.
     - _Design: Manual checklist items, Items for pull request disclosure_

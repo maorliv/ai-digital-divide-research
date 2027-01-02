@@ -598,3 +598,35 @@ The same backend was restarted with `release_scope` set to `minimum`. Participan
 The scratch database was dropped after the run. The script, its log and the screenshots are on Yehli's machine under `C:\Users\User\s03-b11-browser-evidence\` and are not committed.
 
 Not run: a pass by a person, a screen reader, contrast measurement, the browser zoom, a stopped backend during a submission or a send, and a research reader review of the chat region.
+
+## Full V1 acceptance run (ACC-1)
+
+On 2027-01-02 Claude ran the Full V1 acceptance on `main` at `3b8ed58`, in Chrome with a script, not a person, with the real screens, the real backend and scratch PostgreSQL databases. The run used the seeded `full` profile and, for authoring, a new experiment, because the seeded one is already frozen. The numbers follow Section 9.2 of `docs/integration-plan.md`. Both developers sign off in the pull request that adds this section.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| 1. All nodes merged | The 55 nodes before `ACC-1` are merged. `S03-B08` (PR 64) counts as reviewed through the retrospective exception DEC-002. | Met |
+| 2. Contracts | `python scripts/contract_sync.py check --require-agreed` is OK for the five specs. | Met |
+| 3. Minimum V1 flow | With `release_scope` set to `minimum`, the whole flow ran from defining an experiment to reading the results, also with a lost submission response. No participant page mentioned AI or chat, the 18 mounted paths held no chat or history route, direct chat requests returned 404, the browser sent no chat or history request, and `interaction_record` stayed empty. | Passed |
+| 4. Full flow, both conditions | Four participants completed 12 activities. The six with AI access showed one chat with one mock label. In four of them one turn was sent, and it was still there after a reload. The six without AI access showed no chat and no AI wording, the page sent no chat request, and direct `GET` and `POST` returned 403. The database held four participant messages and four replies, none in a no-AI activity. Monitoring listed each conversation beside its own activity. | Passed |
+| 5. Empty history | Participant 200003 sent nothing in two activities with AI access. Monitoring said only that a valid read returned no recorded messages. | Passed |
+| 6. Mobile plan end to end | A `mobile_plan` task with two variants was authored in the form and used in two paths with opposite conditions. Two new participants were created and assigned, read the offers and a details dialog, and submitted. Their answers, with markup, a blank line and mixed Hebrew and English, showed in Monitoring exactly as typed. | Passed |
+| 7. Submission resolution and fault injection | `test_submission_verification.py`, `test_submission_classification.py`, `test_submission_concurrency.py` and `test_submission_confirmation.py` in `backend/tests/integration/runtime/`. | Passed |
+| 8. Two-tab ordering | `test_real_runtime_context.py` and `ChatHost.realPanel.test.tsx`. The stale-tab window is a known gap of the Spec 04, Batch 7 section. | Passed |
+| 9. No-AI history anomaly | It exists only as a labeled synthetic fixture at the provider level (UT-7, IT-11). | Met |
+| 10. CI and checks | CI on `main` is green. The local results are in the next table. | Passed |
+| 11. Demo checklist | The module sections of `S01-B11`, `S02-B09`, `S03-B11`, `S04-B07` and `S05-B08` are in this file and were executed, with each unrun check marked. | Met |
+| 12. Known gaps | They are listed in each section and in `docs/known-gaps.md`. | Met |
+
+The end of a path was also checked. After the last submission the page said that all activities are complete. A reload and a second entry with the same code showed the same end page with no editor.
+
+| Check on `3b8ed58` | Result |
+| --- | --- |
+| `uv run ruff check .`, `uv run ruff format --check .` | Passed |
+| `uv run pytest` on real PostgreSQL | 1577 passed |
+| `uv run alembic heads`, `upgrade head` on an empty database, `check` | One head `0006`, applied, no new operations |
+| `npm run lint`, `format:check`, `typecheck`, `build`, `gen:api` | Passed, no API drift |
+| `npx vitest run` | 45 files, 364 tests passed |
+| Repository-wide `npx markdownlint-cli2` | 55 existing findings in three files: `steering-decisions.md`, `.kiro/steering/product.md` and a reference file of the `impact-analysis` skill. CI checks changed files only |
+
+Not run: a recorded pass by a person, a screen reader, contrast measurement and the browser zoom. Full V1 acceptance is not a claim of pilot readiness, accessibility compliance, ethics approval or readiness for real participants. Entry-attempt limiting by code, researcher authorization and the open research decisions are required before any real study.
